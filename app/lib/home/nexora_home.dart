@@ -3,6 +3,7 @@ import 'package:supabase_flutter/supabase_flutter.dart';
 import 'destination_screen.dart';
 import 'wallet_screen.dart';
 import 'notification_screen.dart';
+import 'identity_screen.dart';
 
 class NexoraHome extends StatefulWidget {
   const NexoraHome({super.key});
@@ -29,8 +30,7 @@ class _NexoraHomeState extends State<NexoraHome> {
         actions: [
           IconButton(tooltip: 'Wallet', onPressed: () => Navigator.of(context).push(MaterialPageRoute<void>(builder: (_) => const WalletScreen())), icon: const Icon(Icons.account_balance_wallet_outlined)),
           IconButton(tooltip: 'Notifications', onPressed: () => Navigator.of(context).push(MaterialPageRoute<void>(builder: (_) => const NotificationScreen())), icon: const Icon(Icons.notifications_none)),
-          IconButton(tooltip: 'My identity', onPressed: () => _openUtility('Identity',
-            'Personal and Business identities share one login. Pages remain separate managed assets.'), icon: const Icon(Icons.account_circle_outlined)),
+          IconButton(tooltip: 'My identity', onPressed: () => Navigator.of(context).push(MaterialPageRoute<void>(builder: (_) => const IdentityScreen())), icon: const Icon(Icons.account_circle_outlined)),
           IconButton(tooltip: 'Control Center', onPressed: () => _openUtility('Control Center',
             'Account, security, privacy, devices, themes, accessibility, storage and permissions.'), icon: const Icon(Icons.tune)),
           IconButton(tooltip: 'Sign out', onPressed: () async {
