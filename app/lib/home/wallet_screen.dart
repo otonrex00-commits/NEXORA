@@ -50,7 +50,9 @@ class _WalletScreenState extends State<WalletScreen> {
 
   String money(int minor, {bool signed = false}) {
     final amount = (minor.abs() / 100).toStringAsFixed(2);
-    return '$currency ${signed && minor > 0 ? '+' : ''}${minor < 0 ? '-' : ''}$amount';
+    final sign = signed && minor > 0 ? '+' : '';
+    final negative = minor < 0 ? '-' : '';
+    return '$currency $sign$negative$amount';
   }
 
   @override
