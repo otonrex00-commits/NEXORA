@@ -119,18 +119,37 @@ class _DestinationScreenState extends State<DestinationScreen> {
       if (recipient == null) throw Exception('No NEXORA account found for @$username.');
       final me = db.auth.currentUser!.id;
       if (recipient['id'] == me) throw Exception('You cannot start a chat with yourself.');
-      final conversation = await db.from('conversations').insert({
-        'conversation_type': 'direct',
-        'created_by': me,
-      }).select('id').single();
-      await db.from('conversation_members').insert([
-        {'conversation_id': conversation['id'], 'user_id': me, 'member_role': 'owner'},
-        {'conversation_id': conversation['id'], 'user_id': recipient['id'], 'member_role': 'member'},
-      ]);
+      final existing = await db.from('conversation_members')
+        .select('conversation_id,conversations!inner(conversation_type)')
+        .eq('user_id', me)
+        .eq('conversations.conversation_type', 'direct');
+      String? conversationId;
+      for (final membership in List<Map<String, dynamic>>.from(existing)) {
+        final match = await db.from('conversation_members')
+          .select('conversation_id')
+          .eq('conversation_id', membership['conversation_id'])
+          .eq('user_id', recipient['id'])
+          .maybeSingle();
+        if (match != null) {
+          conversationId = membership['conversation_id'].toString();
+          break;
+        }
+      }
+      if (conversationId == null) {
+        final conversation = await db.from('conversations').insert({
+          'conversation_type': 'direct',
+          'created_by': me,
+        }).select('id').single();
+        conversationId = conversation['id'].toString();
+        await db.from('conversation_members').insert([
+          {'conversation_id': conversationId, 'user_id': me, 'member_role': 'owner'},
+          {'conversation_id': conversationId, 'user_id': recipient['id'], 'member_role': 'member'},
+        ]);
+      }
       composer.clear();
       if (!mounted) return;
       await Navigator.of(context).push(MaterialPageRoute<void>(builder: (_) =>
-        ConversationScreen(conversationId: conversation['id'].toString(), title: '@$username')));
+        ConversationScreen(conversationId: conversationId!, title: '@$username')));
       await load();
     } catch (e) {
       if (mounted) setState(() { error = e.toString(); loading = false; });
