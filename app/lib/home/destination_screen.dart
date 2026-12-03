@@ -1,6 +1,7 @@
 import 'package:material_ui/material_ui.dart';
 import 'package:supabase_flutter/supabase_flutter.dart';
 import 'lens_screen.dart';
+import 'arcade_screen.dart';
 
 final db = Supabase.instance.client;
 
@@ -187,6 +188,15 @@ class _DestinationScreenState extends State<DestinationScreen> {
           const SizedBox(height: 8),
           Text(descriptions[index], style: Theme.of(context).textTheme.titleMedium?.copyWith(color: Colors.white70)),
           const SizedBox(height: 22),
+          if (index == 4) ...[
+            Card(child: ListTile(
+              leading: const Icon(Icons.sports_esports_outlined),
+              title: const Text('Play Tic Tac Toe'),
+              subtitle: const Text('Two players can take turns on this device'),
+              trailing: const Icon(Icons.chevron_right),
+              onTap: () => Navigator.of(context).push(MaterialPageRoute<void>(builder: (_) => const ArcadeScreen())),
+            )),
+          ],
           if (index == 3) ...[
             Card(child: ListTile(
               leading: const Icon(Icons.camera_alt_outlined),
