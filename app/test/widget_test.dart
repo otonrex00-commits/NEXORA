@@ -9,16 +9,16 @@ void main() {
     SharedPreferences.setMockInitialValues({});
   });
 
-  testWidgets('shows the fixed NEXORA brand launch screen first',
+  testWidgets('shows the supplied NEXORA brand mark before app entry',
       (tester) async {
     await tester.pumpWidget(const NexoraApp(configurationMissing: true));
     expect(find.byType(NexoraLaunchScreen), findsOneWidget);
-    expect(find.text('NEXORA'), findsOneWidget);
-    expect(find.textContaining('Configuration is missing'), findsNothing);
+    expect(find.byType(Image), findsOneWidget);
+    expect(find.textContaining('could not connect'), findsNothing);
 
-    await tester.pump(const Duration(milliseconds: 1800));
+    await tester.pump(const Duration(milliseconds: 1900));
     await tester.pumpAndSettle();
-    expect(find.textContaining('Configuration is missing'), findsOneWidget);
+    expect(find.textContaining('could not connect'), findsOneWidget);
   });
 
   test('paid themes remain locked until server entitlement is connected', () async {
