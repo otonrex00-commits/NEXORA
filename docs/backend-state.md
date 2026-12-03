@@ -44,6 +44,7 @@ The original 23-table schema predates the repository and still needs a carefully
 - All 36 public tables have RLS enabled; every policy still requires functional tests with multiple accounts.
 - Call invitations are restricted to the session creator.
 - Conversation members can view the roster only for conversations they belong to, through a private security-definer membership check.
+- Private chat attachments are readable only by the uploader or members of the specific conversation; attachment paths are checked against the conversation membership helper.
 - Message and Circle-post access checks are correlated to the specific conversation or Circle; comments and reactions inherit post visibility.
 - Private Circles are visible to their members through a restricted security-definer membership check.
 - A partial unique index enforces at most one active identity per account.
@@ -59,3 +60,4 @@ The original 23-table schema predates the repository and still needs a carefully
 - `20261203181842_allow_message_sender_edit_delete`
 - `20261203182044_allow_conversation_members_to_view_shared_roster`
 - `20261203182108_harden_conversation_membership_helper_search_path`
+- `20261203182203_allow_conversation_members_to_read_shared_attachments`
