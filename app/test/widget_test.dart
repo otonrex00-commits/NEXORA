@@ -1,4 +1,4 @@
-import 'package:flutter/material.dart' show Brightness;
+import 'dart:ui' show Brightness;
 import 'package:flutter_test/flutter_test.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 import 'package:nexora/main.dart';
@@ -20,6 +20,7 @@ void main() {
     await tester.pumpAndSettle();
     expect(find.textContaining('Configuration is missing'), findsOneWidget);
   });
+
   test('paid themes remain locked until server entitlement is connected', () async {
     SharedPreferences.setMockInitialValues({});
     final controller = NexoraThemeController.instance;
@@ -32,6 +33,7 @@ void main() {
     expect(await controller.select(NexoraThemeKind.myTheme), isTrue);
     expect(controller.selected, NexoraThemeKind.myTheme);
   });
+
   test('light and dark appearance preference persists across reloads', () async {
     final controller = NexoraThemeController.instance;
     await controller.load();
@@ -51,5 +53,4 @@ void main() {
     expect(controller.isLight, isFalse);
     expect(controller.themeData.brightness, Brightness.dark);
   });
-
 }
