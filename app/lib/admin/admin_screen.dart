@@ -180,6 +180,50 @@ class _AdminDashboardScreenState extends State<AdminDashboardScreen> {
     });
   }
 
+  Future<void> removeReportedContent(Map<String, dynamic> report) async {
+    final controller = TextEditingController();
+    final reason = await showDialog<String>(
+      context: context,
+      builder: (ctx) => AlertDialog(
+        title: const Text('Remove reported content'),
+        content: TextField(
+          controller: controller,
+          minLines: 2,
+          maxLines: 5,
+          maxLength: 1000,
+          decoration: const InputDecoration(
+            labelText: 'Moderation reason',
+            border: OutlineInputBorder(),
+          ),
+        ),
+        actions: [
+          TextButton(onPressed: () => Navigator.pop(ctx), child: const Text('Cancel')),
+          FilledButton(
+            onPressed: () => Navigator.pop(ctx, controller.text.trim()),
+            child: const Text('Remove content'),
+          ),
+        ],
+      ),
+    );
+    controller.dispose();
+    if (reason == null) return;
+    if (reason.length < 3) {
+      if (mounted) setState(() => error = 'Enter a moderation reason of at least 3 characters.');
+      return;
+    }
+    try {
+      await _adminDb.functions.invoke('nexora-moderate-content', body: {
+        'target_type': report['target_type'],
+        'target_id': report['target_id'],
+        'report_id': report['id'],
+        'reason': reason,
+      });
+      await load();
+    } catch (e) {
+      if (mounted) setState(() => error = e.toString());
+    }
+  }
+
   Future<void> updateReport(Map<String, dynamic> report, String status) async {
     try {
       await _adminDb.from('content_reports').update({'status': status})
@@ -467,6 +511,9 @@ class _AdminDashboardScreenState extends State<AdminDashboardScreen> {
                   if (r['target_type'] == 'user')
                     TextButton(onPressed: () => restrictAccount(r),
                       child: const Text('Restrict account')),
+                  if (r['target_type'] != 'user')
+                    TextButton(onPressed: () => removeReportedContent(r),
+                      child: const Text('Remove content')),
                   TextButton(onPressed: () => updateReport(r, 'dismissed'),
                     child: const Text('Dismiss')),
                   TextButton(onPressed: () => updateReport(r, 'resolved'),
