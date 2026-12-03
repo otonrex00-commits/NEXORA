@@ -180,6 +180,49 @@ class _AdminDashboardScreenState extends State<AdminDashboardScreen> {
     });
   }
 
+  Future<void> issueWarning(Map<String, dynamic> report) async {
+    final controller = TextEditingController(text: report['reason'].toString());
+    final reason = await showDialog<String>(
+      context: context,
+      builder: (ctx) => AlertDialog(
+        title: const Text('Issue community-guidelines warning'),
+        content: TextField(
+          controller: controller,
+          minLines: 2,
+          maxLines: 5,
+          maxLength: 1000,
+          decoration: const InputDecoration(
+            labelText: 'Warning message',
+            border: OutlineInputBorder(),
+          ),
+        ),
+        actions: [
+          TextButton(onPressed: () => Navigator.pop(ctx), child: const Text('Cancel')),
+          FilledButton(
+            onPressed: () => Navigator.pop(ctx, controller.text.trim()),
+            child: const Text('Send warning'),
+          ),
+        ],
+      ),
+    );
+    controller.dispose();
+    if (reason == null) return;
+    if (reason.length < 3) {
+      if (mounted) setState(() => error = 'Enter a warning message of at least 3 characters.');
+      return;
+    }
+    try {
+      await _adminDb.functions.invoke('nexora-issue-warning', body: {
+        'user_id': report['target_id'],
+        'report_id': report['id'],
+        'reason': reason,
+      });
+      await load();
+    } catch (e) {
+      if (mounted) setState(() => error = e.toString());
+    }
+  }
+
   Future<void> removeReportedContent(Map<String, dynamic> report) async {
     final controller = TextEditingController();
     final reason = await showDialog<String>(
@@ -513,9 +556,12 @@ class _AdminDashboardScreenState extends State<AdminDashboardScreen> {
                 Wrap(spacing: 8, children: [
                   TextButton(onPressed: () => updateReport(r, 'reviewing'),
                     child: const Text('Review')),
-                  if (r['target_type'] == 'user')
+                  if (r['target_type'] == 'user') ...[
+                    TextButton(onPressed: () => issueWarning(r),
+                      child: const Text('Issue warning')),
                     TextButton(onPressed: () => restrictAccount(r),
                       child: const Text('Restrict account')),
+                  ],
                   if (r['target_type'] != 'user')
                     TextButton(onPressed: () => removeReportedContent(r),
                       child: const Text('Remove content')),
