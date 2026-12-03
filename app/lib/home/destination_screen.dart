@@ -1042,7 +1042,7 @@ class _ConversationScreenState extends State<ConversationScreen> {
                       else
                         Text((item['body'] ?? '').toString()),
                       if (item['edited_at'] != null)
-                        const Text('Edited', style: TextStyle(fontSize: 10, color: Colors.white54)),
+                        Text('Edited', style: TextStyle(fontSize: 11, color: Theme.of(context).colorScheme.onSurfaceVariant, fontWeight: FontWeight.w600)),
                     ]))),
                 );
               });
