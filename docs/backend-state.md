@@ -21,6 +21,9 @@ Safety, devices and assistant settings: `content_reports`, `user_devices`, `assi
 Applied additive migrations are tracked in Supabase and in `supabase/migrations/`:
 - `20261203175658_expand_media_calls_events_safety_and_assistant`
 - `20261203183000_restrict_call_participant_invites`
+- `20261203190000_tighten_membership_and_content_visibility_rls`
+- `20261203191500_allow_private_circle_membership_visibility`
+- `20261203193000_enforce_single_active_identity`
 
 The original 23-table schema predates the repository and still needs a carefully reviewed baseline export of its full DDL, indexes, triggers, grants and policies. Do not reset or replay the live database to reconstruct it.
 
@@ -33,6 +36,9 @@ The original 23-table schema predates the repository and still needs a carefully
 - Security advisor currently reports no security lints.
 - All 36 public tables have RLS enabled; every policy still requires functional tests with multiple accounts.
 - Call invitations are restricted to the session creator.
+- Message and Circle-post access checks are correlated to the specific conversation or Circle; comments and reactions inherit post visibility.
+- Private Circles are visible to their members through a restricted security-definer membership check.
+- A partial unique index enforces at most one active identity per account.
 - Assistant preferences have a database constraint that rejects the `wallet` permission. The assistant must also be denied Wallet routes, data access and action APIs in application architecture.
 - Client apps may use only the publishable key.
 - Service-role/provider secrets stay server-side.
