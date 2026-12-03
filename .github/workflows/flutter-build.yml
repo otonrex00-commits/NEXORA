@@ -1,8 +1,4 @@
 name: NEXORA Flutter builds
-concurrency:
-  group: nexora-cross-platform-build
-  cancel-in-progress: false
-
 on:
   workflow_dispatch:
   push:
