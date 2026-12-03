@@ -19,4 +19,16 @@ void main() {
     await tester.pumpAndSettle();
     expect(find.textContaining('Configuration is missing'), findsOneWidget);
   });
+  test('paid themes remain locked until server entitlement is connected', () async {
+    SharedPreferences.setMockInitialValues({});
+    final controller = NexoraThemeController.instance;
+    await controller.load();
+
+    expect(await controller.select(NexoraThemeKind.go), isFalse);
+    expect(await controller.select(NexoraThemeKind.premium), isFalse);
+    expect(controller.selected, NexoraThemeKind.defaultTheme);
+
+    expect(await controller.select(NexoraThemeKind.myTheme), isTrue);
+    expect(controller.selected, NexoraThemeKind.myTheme);
+  });
 }
