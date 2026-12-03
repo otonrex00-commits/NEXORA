@@ -13,6 +13,78 @@ import 'group_conversation_screen.dart';
 
 final db = Supabase.instance.client;
 
+Future<void> reportNexoraContent(
+  BuildContext context, {
+  required String targetType,
+  required String targetId,
+}) async {
+  final details = TextEditingController();
+  String reason = 'other';
+  final submitted = await showDialog<bool>(
+    context: context,
+    builder: (ctx) => StatefulBuilder(
+      builder: (ctx, refresh) => AlertDialog(
+        title: Text('Report $targetType'),
+        content: Column(mainAxisSize: MainAxisSize.min, children: [
+          DropdownButtonFormField<String>(
+            initialValue: reason,
+            decoration: const InputDecoration(labelText: 'Reason'),
+            items: const [
+              DropdownMenuItem(value: 'harassment', child: Text('Harassment or bullying')),
+              DropdownMenuItem(value: 'spam', child: Text('Spam or misleading content')),
+              DropdownMenuItem(value: 'hate', child: Text('Hateful or abusive content')),
+              DropdownMenuItem(value: 'sexual', child: Text('Sexual or explicit content')),
+              DropdownMenuItem(value: 'violence', child: Text('Violence or dangerous content')),
+              DropdownMenuItem(value: 'other', child: Text('Other')),
+            ],
+            onChanged: (value) => refresh(() => reason = value ?? 'other'),
+          ),
+          const SizedBox(height: 12),
+          TextField(
+            controller: details,
+            minLines: 2,
+            maxLines: 4,
+            decoration: const InputDecoration(
+              labelText: 'Additional details (optional)',
+              border: OutlineInputBorder(),
+            ),
+          ),
+        ]),
+        actions: [
+          TextButton(onPressed: () => Navigator.pop(ctx, false), child: const Text('Cancel')),
+          FilledButton(onPressed: () => Navigator.pop(ctx, true), child: const Text('Submit report')),
+        ],
+      ),
+    ),
+  );
+  if (submitted != true) {
+    details.dispose();
+    return;
+  }
+  try {
+    await db.from('content_reports').insert({
+      'reporter_user_id': db.auth.currentUser!.id,
+      'target_type': targetType,
+      'target_id': targetId,
+      'reason': reason,
+      'details': details.text.trim(),
+    });
+    if (context.mounted) {
+      ScaffoldMessenger.of(context).showSnackBar(
+        const SnackBar(content: Text('Report submitted for review.')),
+      );
+    }
+  } catch (e) {
+    if (context.mounted) {
+      ScaffoldMessenger.of(context).showSnackBar(
+        SnackBar(content: Text('Unable to submit report: $e')),
+      );
+    }
+  } finally {
+    details.dispose();
+  }
+}
+
 class DestinationScreen extends StatefulWidget {
   const DestinationScreen({super.key, required this.index});
   final int index;
@@ -207,7 +279,10 @@ class _DestinationScreenState extends State<DestinationScreen> {
           FilledButton(onPressed: () => Navigator.pop(ctx, true), child: const Text('Submit report')),
         ],
       )));
-    if (submitted != true) { details.dispose(); return; }
+    if (submitted != true) {
+      details.dispose();
+      return;
+    }
     try {
       await db.from('content_reports').insert({
         'reporter_user_id': db.auth.currentUser!.id,
@@ -1004,6 +1079,21 @@ class _PostCommentsScreenState extends State<PostCommentsScreen> {
               leading: const CircleAvatar(child: Icon(Icons.person_outline)),
               title: Text(items[index]['body'].toString()),
               subtitle: Text(items[index]['created_at'].toString()),
+              trailing: PopupMenuButton<String>(
+                tooltip: 'Comment actions',
+                onSelected: (value) {
+                  if (value == 'report') {
+                    reportNexoraContent(
+                      context,
+                      targetType: 'comment',
+                      targetId: items[index]['id'].toString(),
+                    );
+                  }
+                },
+                itemBuilder: (_) => const [
+                  PopupMenuItem(value: 'report', child: Text('Report comment')),
+                ],
+              ),
             ));
         })),
       if (error != null) Padding(padding: const EdgeInsets.all(8), child: Text(error!, style: const TextStyle(color: Colors.redAccent))),
