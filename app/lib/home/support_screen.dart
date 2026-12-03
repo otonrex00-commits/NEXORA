@@ -42,7 +42,9 @@ class _SupportScreenState extends State<SupportScreen> {
         loading = false;
       });
     } catch (e) {
-      if (mounted) setState(() { error = e.toString(); loading = false; });
+      if (mounted) {
+        setState(() { error = e.toString(); loading = false; });
+      }
     }
   }
 
@@ -66,7 +68,9 @@ class _SupportScreenState extends State<SupportScreen> {
       );
       await loadTickets();
     } catch (e) {
-      if (mounted) setState(() => error = e.toString());
+      if (mounted) {
+        setState(() => error = e.toString());
+      }
     } finally {
       if (mounted) setState(() => sending = false);
     }
