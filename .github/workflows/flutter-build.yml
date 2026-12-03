@@ -49,6 +49,17 @@ jobs:
       - run: flutter pub get
       - run: flutter analyze
       - run: flutter test
+      - name: Diagnose Android embedding metadata
+        run: |
+          echo "=== Main activity ==="
+          cat android/app/src/main/kotlin/com/example/nexora/MainActivity.kt
+          echo "=== App manifest ==="
+          cat android/app/src/main/AndroidManifest.xml
+          echo "=== Legacy embedding references in project ==="
+          grep -RInE 'io\\.flutter\\.app|FlutterApplication|flutterEmbedding[^>]*1' android || true
+          echo "=== Legacy embedding references in plugin manifests ==="
+          find "$HOME/.pub-cache/hosted/pub.dev" -path '*/android/src/main/AndroidManifest.xml' -print0 |
+            xargs -0 -r grep -nHE 'io\\.flutter\\.app|FlutterApplication|flutterEmbedding[^>]*1' || true
       - run: flutter build apk --release --dart-define=SUPABASE_URL=https://wjnhtxzdcsflbnvaihmt.supabase.co --dart-define=SUPABASE_PUBLISHABLE_KEY=sb_publishable_VSBem9Z4tlz7A9V1fQXxsg_m27236PE
       - uses: actions/upload-artifact@v4
         with:
