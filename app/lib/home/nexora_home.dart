@@ -2,6 +2,7 @@ import 'package:material_ui/material_ui.dart';
 import 'package:supabase_flutter/supabase_flutter.dart';
 import 'destination_screen.dart';
 import 'wallet_screen.dart';
+import 'digital_store_screen.dart';
 import 'notification_screen.dart';
 import 'identity_screen.dart';
 import 'pages_screen.dart';
@@ -57,6 +58,9 @@ class _NexoraHomeState extends State<NexoraHome> {
                 case 'themes':
                   Navigator.of(context).push(MaterialPageRoute<void>(builder: (_) => const ThemeSettingsScreen()));
                   break;
+                case 'store':
+                  Navigator.of(context).push(MaterialPageRoute<void>(builder: (_) => const DigitalStoreScreen()));
+                  break;
                 case 'support':
                   Navigator.of(context).push(MaterialPageRoute<void>(builder: (_) => const SupportScreen()));
                   break;
@@ -72,6 +76,7 @@ class _NexoraHomeState extends State<NexoraHome> {
               PopupMenuItem(value: 'events', child: Text('Events')),
               PopupMenuItem(value: 'control', child: Text('Control Center')),
               PopupMenuItem(value: 'themes', child: Text('Themes')),
+              PopupMenuItem(value: 'store', child: Text('Digital Store')),
               PopupMenuItem(value: 'support', child: Text('Help & Support')),
               PopupMenuItem(value: 'signout', child: Text('Sign out')),
             ],
