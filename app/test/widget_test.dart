@@ -1,6 +1,7 @@
 import 'package:flutter_test/flutter_test.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 import 'package:nexora/main.dart';
+import 'package:nexora/theme/nexora_theme_controller.dart';
 
 void main() {
   setUp(() {
