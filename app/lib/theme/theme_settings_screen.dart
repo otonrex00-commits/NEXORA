@@ -1,5 +1,6 @@
 import 'package:material_ui/material_ui.dart';
 import 'nexora_theme_controller.dart';
+import '../home/digital_store_screen.dart';
 
 class ThemeSettingsScreen extends StatelessWidget {
   const ThemeSettingsScreen({super.key});
@@ -31,6 +32,23 @@ class ThemeSettingsScreen extends StatelessWidget {
               style: Theme.of(context).textTheme.bodyMedium,
             ),
             const SizedBox(height: 20),
+            Card(
+              child: SwitchListTile(
+                contentPadding: const EdgeInsets.symmetric(horizontal: 16, vertical: 4),
+                title: const Text('Light appearance'),
+                subtitle: const Text('Switch between NEXORA dark and light themes.'),
+                value: controller.isLight,
+                onChanged: controller.setLightMode,
+              ),
+            ),
+            const SizedBox(height: 10),
+            FilledButton.icon(
+              onPressed: () => Navigator.of(context).push(MaterialPageRoute<void>(
+                builder: (_) => const DigitalStoreScreen())),
+              icon: const Icon(Icons.shopping_bag_outlined),
+              label: const Text('Explore Digital Store'),
+            ),
+            const SizedBox(height: 14),
             _themeTile(
               context,
               title: 'Default Theme',
@@ -91,14 +109,7 @@ class ThemeSettingsScreen extends StatelessWidget {
                   );
                 }).toList(),
               ),
-              const SizedBox(height: 18),
-              SwitchListTile(
-                contentPadding: EdgeInsets.zero,
-                title: const Text('Light appearance'),
-                subtitle: const Text('Use a light surface with your accent colour.'),
-                value: controller.myThemeLight,
-                onChanged: controller.setMyThemeLight,
-              ),
+
             ],
             _themeTile(
               context,
