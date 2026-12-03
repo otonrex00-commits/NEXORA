@@ -28,6 +28,7 @@ Applied additive migrations are tracked in Supabase and in `supabase/migrations/
 - `20261203180259_limit_account_to_personal_and_business_identities`
 - `20261203180356_enforce_post_visibility_on_interactions`
 - `20261203180519_allow_page_members_to_view_managed_pages`
+- `20261203180613_constrain_interaction_updates_to_visible_posts`
 
 The original 23-table schema predates the repository and still needs a carefully reviewed baseline export of its full DDL, indexes, triggers, grants and policies. Do not reset or replay the live database to reconstruct it.
 
