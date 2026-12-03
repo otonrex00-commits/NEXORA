@@ -2,6 +2,7 @@ import 'package:material_ui/material_ui.dart';
 
 /// Shared visual tokens for the mature-luxury NEXORA interface.
 abstract final class NexoraDesignTokens {
+  static const black = Color(0xFF000000);
   static const navy = Color(0xFF0B1020);
   static const charcoal = Color(0xFF121826);
   static const darkSurface = Color(0xFF192235);
