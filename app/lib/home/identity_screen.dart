@@ -34,7 +34,7 @@ class _IdentityScreenState extends State<IdentityScreen> {
     finally { if (mounted) setState(() { loading = false; }); }
   }
 
-  Future<void> activate(String id) async {
+  Future<void> switchIdentity(String id) async {
     try {
       final uid = Supabase.instance.client.auth.currentUser!.id;
       await Supabase.instance.client.from('identities').update({'is_active': false}).eq('owner_user_id', uid);
@@ -73,7 +73,7 @@ class _IdentityScreenState extends State<IdentityScreen> {
         title: Text(item['display_name'].toString()),
         subtitle: Text(item['identity_type'].toString().toUpperCase()),
         trailing: item['is_active'] == true ? const Icon(Icons.check_circle, color: Color(0xFF9BAAFF))
-          : TextButton(onPressed: () => activate(item['id'].toString()), child: const Text('Switch')),
+          : TextButton(onPressed: () => switchIdentity(item['id'].toString()), child: const Text('Switch')),
       ))),
       const SizedBox(height: 18),
       if (!hasBusiness) ...[
