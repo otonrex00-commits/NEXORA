@@ -1,5 +1,6 @@
 import 'package:material_ui/material_ui.dart';
 import 'package:shared_preferences/shared_preferences.dart';
+import 'nexora_design_tokens.dart';
 
 enum NexoraThemeKind { defaultTheme, go, myTheme, premium }
 
@@ -9,26 +10,27 @@ class NexoraThemeController extends ChangeNotifier {
 
   static const _themeKey = 'nexora.selected_theme';
   static const _accentKey = 'nexora.my_theme_accent';
-  static const _lightKey = 'nexora.my_theme_light';
+  static const _lightKey = 'nexora.color_mode_light';
 
   NexoraThemeKind _selected = NexoraThemeKind.defaultTheme;
-  int _myAccent = 0xFF6578F6;
-  bool _myThemeLight = false;
+  int _myAccent = 0xFF8293FF;
+  bool _isLight = false;
 
   NexoraThemeKind get selected => _selected;
   int get myAccent => _myAccent;
-  bool get myThemeLight => _myThemeLight;
+  bool get isLight => _isLight;
+  bool get myThemeLight => _isLight;
 
   Future<void> load() async {
     final prefs = await SharedPreferences.getInstance();
     final saved = prefs.getString(_themeKey);
     final parsed = NexoraThemeKind.values.where((v) => v.name == saved);
     _selected = parsed.isEmpty ? NexoraThemeKind.defaultTheme : parsed.first;
-    _myAccent = prefs.getInt(_accentKey) ?? 0xFF6578F6;
-    _myThemeLight = prefs.getBool(_lightKey) ?? false;
+    _myAccent = prefs.getInt(_accentKey) ?? 0xFF8293FF;
+    _isLight = prefs.getBool(_lightKey) ?? false;
 
     // Paid themes remain locked until a server-verified entitlement service
-    // is connected. A locally edited preference must never grant access.
+    // is connected. A local preference can never grant paid access.
     if (_selected == NexoraThemeKind.go ||
         _selected == NexoraThemeKind.premium) {
       _selected = NexoraThemeKind.defaultTheme;
@@ -55,35 +57,68 @@ class NexoraThemeController extends ChangeNotifier {
     if (_selected == NexoraThemeKind.myTheme) notifyListeners();
   }
 
-  Future<void> setMyThemeLight(bool light) async {
-    _myThemeLight = light;
+  Future<void> setLightMode(bool light) async {
+    _isLight = light;
     final prefs = await SharedPreferences.getInstance();
     await prefs.setBool(_lightKey, light);
-    if (_selected == NexoraThemeKind.myTheme) notifyListeners();
+    notifyListeners();
   }
 
+  Future<void> setMyThemeLight(bool light) => setLightMode(light);
+
   ThemeData get themeData {
-    final isMyTheme = _selected == NexoraThemeKind.myTheme;
-    final brightness = isMyTheme && _myThemeLight
-        ? Brightness.light
-        : Brightness.dark;
-    final seed = isMyTheme ? Color(_myAccent) : const Color(0xFF6578F6);
+    final accent = _selected == NexoraThemeKind.myTheme
+      ? Color(_myAccent)
+      : (_isLight ? const Color(0xFF3159C8) : NexoraDesignTokens.electricBlue);
     final scheme = ColorScheme.fromSeed(
-      seedColor: seed,
-      brightness: brightness,
+      seedColor: accent,
+      brightness: _isLight ? Brightness.light : Brightness.dark,
+    ).copyWith(
+      primary: accent,
+      secondary: _isLight ? const Color(0xFF6655A8) : NexoraDesignTokens.violet,
+      surface: _isLight ? NexoraDesignTokens.lightSurface : NexoraDesignTokens.darkSurface,
+      onSurface: _isLight ? NexoraDesignTokens.lightText : NexoraDesignTokens.softWhite,
     );
+
     return ThemeData(
       useMaterial3: true,
-      brightness: brightness,
+      brightness: _isLight ? Brightness.light : Brightness.dark,
       colorScheme: scheme,
-      scaffoldBackgroundColor: brightness == Brightness.dark
-          ? const Color(0xFF10131B)
-          : const Color(0xFFF5F6FA),
+      scaffoldBackgroundColor: _isLight
+        ? NexoraDesignTokens.lightBackground
+        : NexoraDesignTokens.navy,
+      dividerColor: _isLight ? const Color(0xFFDCE2EC) : const Color(0xFF2A3448),
       appBarTheme: AppBarTheme(
-        backgroundColor: brightness == Brightness.dark
-            ? const Color(0xFF10131B)
-            : const Color(0xFFF5F6FA),
+        backgroundColor: _isLight
+          ? NexoraDesignTokens.lightBackground
+          : NexoraDesignTokens.navy,
         foregroundColor: scheme.onSurface,
+        elevation: 0,
+        centerTitle: false,
+        titleTextStyle: TextStyle(
+          color: scheme.onSurface,
+          fontSize: 19,
+          fontWeight: FontWeight.w700,
+          letterSpacing: 0.2,
+        ),
+      ),
+      cardTheme: CardThemeData(
+        color: scheme.surface,
+        elevation: 0,
+        margin: const EdgeInsets.only(bottom: 8),
+        shape: RoundedRectangleBorder(
+          borderRadius: BorderRadius.circular(NexoraDesignTokens.radiusMedium),
+          side: BorderSide(
+            color: _isLight ? const Color(0xFFE2E7EF) : const Color(0xFF273247),
+          ),
+        ),
+      ),
+      inputDecorationTheme: InputDecorationTheme(
+        filled: true,
+        fillColor: _isLight ? const Color(0xFFFFFFFF) : NexoraDesignTokens.charcoal,
+        border: OutlineInputBorder(
+          borderRadius: BorderRadius.circular(NexoraDesignTokens.radiusSmall),
+        ),
       ),
     );
   }
