@@ -7,6 +7,7 @@ import 'identity_screen.dart';
 import 'pages_screen.dart';
 import 'events_screen.dart';
 import 'profile_screen.dart';
+import 'support_screen.dart';
 
 class NexoraHome extends StatefulWidget {
   const NexoraHome({super.key});
@@ -52,6 +53,9 @@ class _NexoraHomeState extends State<NexoraHome> {
                 case 'control':
                   _openUtility('Control Center', 'Account, security, privacy, devices, themes, accessibility, storage and permissions.');
                   break;
+                case 'support':
+                  Navigator.of(context).push(MaterialPageRoute<void>(builder: (_) => const SupportScreen()));
+                  break;
                 case 'signout':
                   Supabase.instance.client.auth.signOut();
                   break;
@@ -63,6 +67,7 @@ class _NexoraHomeState extends State<NexoraHome> {
               PopupMenuItem(value: 'pages', child: Text('Pages')),
               PopupMenuItem(value: 'events', child: Text('Events')),
               PopupMenuItem(value: 'control', child: Text('Control Center')),
+              PopupMenuItem(value: 'support', child: Text('Help & Support')),
               PopupMenuItem(value: 'signout', child: Text('Sign out')),
             ],
           ),
