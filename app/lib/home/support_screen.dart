@@ -34,7 +34,7 @@ class _SupportScreenState extends State<SupportScreen> {
   Future<void> loadTickets() async {
     try {
       final rows = await db.from('support_tickets').select(
-        'id,subject,category,priority,status,created_at,admin_response')
+        'id,subject,category,priority,status,created_at,admin_response,support_ticket_messages(id,sender_user_id,body,created_at)')
         .eq('owner_user_id', db.auth.currentUser!.id)
         .order('created_at', ascending: false).limit(50);
       if (mounted) setState(() {
@@ -45,6 +45,45 @@ class _SupportScreenState extends State<SupportScreen> {
       if (mounted) {
         setState(() { error = e.toString(); loading = false; });
       }
+    }
+  }
+
+  Future<void> replyToTicket(Map<String, dynamic> ticket) async {
+    final controller = TextEditingController();
+    final reply = await showDialog<String>(
+      context: context,
+      builder: (ctx) => AlertDialog(
+        title: const Text('Reply to support'),
+        content: TextField(
+          controller: controller,
+          minLines: 3,
+          maxLines: 6,
+          maxLength: 5000,
+          decoration: const InputDecoration(
+            labelText: 'Your message',
+            border: OutlineInputBorder(),
+          ),
+        ),
+        actions: [
+          TextButton(onPressed: () => Navigator.pop(ctx), child: const Text('Cancel')),
+          FilledButton(
+            onPressed: () => Navigator.pop(ctx, controller.text.trim()),
+            child: const Text('Send'),
+          ),
+        ],
+      ),
+    );
+    controller.dispose();
+    if (reply == null || reply.isEmpty) return;
+    try {
+      await db.from('support_ticket_messages').insert({
+        'ticket_id': ticket['id'],
+        'sender_user_id': db.auth.currentUser!.id,
+        'body': reply,
+      });
+      await loadTickets();
+    } catch (e) {
+      if (mounted) setState(() => error = e.toString());
     }
   }
 
@@ -120,13 +159,43 @@ class _SupportScreenState extends State<SupportScreen> {
         if (loading) const Center(child: Padding(
           padding: EdgeInsets.all(24), child: CircularProgressIndicator())),
         if (!loading && tickets.isEmpty) const Text('No support requests yet.'),
-        ...tickets.map((ticket) => Card(child: ListTile(
-          title: Text(ticket['subject'].toString()),
-          subtitle: Text('${ticket['category']} · ${ticket['status']}'
-            '${ticket['admin_response'] == null ? '' : '\nReply: ${ticket['admin_response']}'}'),
-          isThreeLine: ticket['admin_response'] != null,
-          trailing: const Icon(Icons.chevron_right),
-        ))),
+        ...tickets.map((ticket) {
+          final messages = (ticket['support_ticket_messages'] as List<dynamic>?) ?? [];
+          return Card(child: ExpansionTile(
+            title: Text(ticket['subject'].toString()),
+            subtitle: Text('${ticket['category']} · ${ticket['status']}'),
+            children: [
+              if (messages.isEmpty && ticket['admin_response'] != null)
+                ListTile(
+                  leading: const Icon(Icons.support_agent),
+                  title: const Text('NEXORA Support'),
+                  subtitle: Text(ticket['admin_response'].toString()),
+                ),
+              ...messages.map((message) => ListTile(
+                leading: Icon(
+                  message['sender_user_id'] == db.auth.currentUser!.id
+                      ? Icons.person_outline
+                      : Icons.support_agent,
+                ),
+                title: Text(
+                  message['sender_user_id'] == db.auth.currentUser!.id
+                      ? 'You'
+                      : 'NEXORA Support',
+                ),
+                subtitle: Text(message['body'].toString()),
+              )),
+              if (!['resolved', 'closed'].contains(ticket['status']))
+                Align(
+                  alignment: Alignment.centerRight,
+                  child: TextButton.icon(
+                    onPressed: () => replyToTicket(ticket),
+                    icon: const Icon(Icons.reply_outlined),
+                    label: const Text('Reply'),
+                  ),
+                ),
+            ],
+          ));
+        }),
       ],
     )),
   );
