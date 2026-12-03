@@ -431,11 +431,27 @@ class _DestinationScreenState extends State<DestinationScreen> {
                 if ((profile['username'] ?? '').toString().isNotEmpty)
                   Text('@${profile['username']}', style: const TextStyle(color: Colors.white54, fontSize: 12)),
               ])),
-              if (row['author_user_id'] != db.auth.currentUser!.id)
+              if (row['author_user_id'] != db.auth.currentUser!.id) ...[
                 TextButton(
                   onPressed: () => toggleFollow(row['author_user_id'].toString()),
                   child: Text(followedIds.contains(row['author_user_id'].toString()) ? 'Following' : 'Follow'),
                 ),
+                PopupMenuButton<String>(
+                  tooltip: 'Member actions',
+                  onSelected: (value) {
+                    if (value == 'report') {
+                      reportNexoraContent(
+                        context,
+                        targetType: 'user',
+                        targetId: row['author_user_id'].toString(),
+                      );
+                    }
+                  },
+                  itemBuilder: (_) => const [
+                    PopupMenuItem(value: 'report', child: Text('Report member')),
+                  ],
+                ),
+              ],
             ]),
             const SizedBox(height: 10),
             Text((row['body'] ?? '').toString()),
@@ -484,7 +500,18 @@ class _DestinationScreenState extends State<DestinationScreen> {
       leading: const CircleAvatar(child: Icon(Icons.groups_2_outlined)),
       title: Text((row['name'] ?? 'Circle').toString()),
       subtitle: Text((row['description'] ?? 'Public community').toString()),
-      trailing: FilledButton.tonal(onPressed: () => joinCircle(row['id'].toString()), child: const Text('Join')),
+      trailing: Wrap(spacing: 2, children: [
+        FilledButton.tonal(onPressed: () => joinCircle(row['id'].toString()), child: const Text('Join')),
+        IconButton(
+          tooltip: 'Report Circle',
+          onPressed: () => reportNexoraContent(
+            context,
+            targetType: 'circle',
+            targetId: row['id'].toString(),
+          ),
+          icon: const Icon(Icons.flag_outlined),
+        ),
+      ]),
     ));
   }
 
@@ -914,15 +941,36 @@ class _ConversationScreenState extends State<ConversationScreen> {
                 final mine = item['sender_user_id'] == db.auth.currentUser!.id;
                 return Align(alignment: mine ? Alignment.centerRight : Alignment.centerLeft,
                   child: GestureDetector(
-                    onLongPress: mine ? () => showModalBottomSheet<void>(context: context, builder: (ctx) => SafeArea(
-                      child: Wrap(children: [
-                        if (item['media_path'] == null)
-                          ListTile(leading: const Icon(Icons.edit_outlined), title: const Text('Edit message'),
-                            onTap: () { Navigator.pop(ctx); editMessage(item); }),
-                        ListTile(leading: const Icon(Icons.delete_outline), title: const Text('Delete message'),
-                          onTap: () { Navigator.pop(ctx); deleteMessage(item); }),
-                      ]),
-                    )) : null,
+                    onLongPress: () => showModalBottomSheet<void>(
+                      context: context,
+                      builder: (ctx) => SafeArea(child: Wrap(children: [
+                        if (mine && item['media_path'] == null)
+                          ListTile(
+                            leading: const Icon(Icons.edit_outlined),
+                            title: const Text('Edit message'),
+                            onTap: () { Navigator.pop(ctx); editMessage(item); },
+                          ),
+                        if (mine)
+                          ListTile(
+                            leading: const Icon(Icons.delete_outline),
+                            title: const Text('Delete message'),
+                            onTap: () { Navigator.pop(ctx); deleteMessage(item); },
+                          ),
+                        if (!mine)
+                          ListTile(
+                            leading: const Icon(Icons.flag_outlined),
+                            title: const Text('Report message'),
+                            onTap: () {
+                              Navigator.pop(ctx);
+                              reportNexoraContent(
+                                context,
+                                targetType: 'message',
+                                targetId: item['id'].toString(),
+                              );
+                            },
+                          ),
+                      ])),
+                    ),
                     child: Container(margin: const EdgeInsets.only(bottom: 10), padding: const EdgeInsets.all(12),
                     constraints: const BoxConstraints(maxWidth: 300),
                     decoration: BoxDecoration(color: mine ? const Color(0xFF34436B) : const Color(0xFF202635),
