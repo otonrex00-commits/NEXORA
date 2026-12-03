@@ -34,11 +34,13 @@ class _StreamScreenState extends State<StreamScreen> {
         db.from('video_channels').select('id,name,description,visibility,created_at')
           .eq('owner_user_id', userId).order('created_at', ascending: false).limit(30),
       ]);
-      if (mounted) setState(() {
-        videos = List<Map<String, dynamic>>.from(results[0]);
-        channels = List<Map<String, dynamic>>.from(results[1]);
-        if (selectedChannelId != null && !channels.any((c) => c['id'].toString() == selectedChannelId)) { selectedChannelId = null; }
-      });
+      if (mounted) {
+        setState(() {
+          videos = List<Map<String, dynamic>>.from(results[0]);
+          channels = List<Map<String, dynamic>>.from(results[1]);
+          if (selectedChannelId != null && !channels.any((c) => c['id'].toString() == selectedChannelId)) { selectedChannelId = null; }
+        });
+      }
     } catch (e) { if (mounted) setState(() => error = e.toString()); }
   }
 
