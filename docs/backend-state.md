@@ -55,3 +55,4 @@ The original 23-table schema predates the repository and still needs a carefully
 
 - `20261203181252_create_private_nexora_media_storage`
 - `20261203181521_index_uncovered_foreign_keys`
+- `20261203182000_allow_message_sender_edit_delete`
