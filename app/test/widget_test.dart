@@ -1,5 +1,5 @@
 import 'dart:ui' show Brightness;
-import 'package:flutter/material.dart' show Image;
+import 'package:material_ui/material_ui.dart' show Image;
 import 'package:flutter_test/flutter_test.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 import 'package:nexora/main.dart';
