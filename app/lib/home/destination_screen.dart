@@ -1,6 +1,10 @@
+import 'dart:async';
+import 'dart:io';
 import 'package:material_ui/material_ui.dart';
 import 'package:image_picker/image_picker.dart';
 import 'package:url_launcher/url_launcher.dart';
+import 'package:path_provider/path_provider.dart';
+import 'package:record/record.dart';
 import 'package:supabase_flutter/supabase_flutter.dart';
 import 'lens_screen.dart';
 import 'arcade_screen.dart';
@@ -414,10 +418,16 @@ class ConversationScreen extends StatefulWidget {
 class _ConversationScreenState extends State<ConversationScreen> {
   final message = TextEditingController();
   bool sending = false;
+  bool recording = false;
   String? error;
+  final AudioRecorder recorder = AudioRecorder();
 
   @override
-  void dispose() { message.dispose(); super.dispose(); }
+  void dispose() {
+    message.dispose();
+    unawaited(recorder.dispose());
+    super.dispose();
+  }
 
   Future<void> showMembers() async {
     try {
@@ -495,6 +505,63 @@ class _ConversationScreenState extends State<ConversationScreen> {
       await db.from('messages').delete()
         .eq('id', item['id']).eq('sender_user_id', db.auth.currentUser!.id);
     } catch (e) { if (mounted) setState(() => error = e.toString()); }
+  }
+
+  Future<void> startVoiceNote() async {
+    if (sending || recording) return;
+    try {
+      final allowed = await recorder.hasPermission();
+      if (!allowed) throw Exception('Microphone permission is required to record a voice note.');
+      final directory = await getTemporaryDirectory();
+      final path = '${directory.path}/nexora_voice_${DateTime.now().microsecondsSinceEpoch}.m4a';
+      await recorder.start(
+        const RecordConfig(
+          encoder: AudioEncoder.aacLc,
+          bitRate: 128000,
+          sampleRate: 44100,
+        ),
+        path: path,
+      );
+      if (mounted) setState(() { recording = true; error = null; });
+    } catch (e) {
+      if (mounted) setState(() => error = e.toString());
+    }
+  }
+
+  Future<void> stopVoiceNote() async {
+    if (!recording || sending) return;
+    String? path;
+    try {
+      path = await recorder.stop();
+      if (mounted) setState(() { recording = false; sending = true; error = null; });
+      if (path == null) return;
+      final file = File(path);
+      final bytes = await file.readAsBytes();
+      if (bytes.isEmpty || bytes.length > 20 * 1024 * 1024) {
+        throw Exception('Voice notes must be smaller than 20 MB.');
+      }
+      final userId = db.auth.currentUser!.id;
+      final storagePath = '$userId/chat/${widget.conversationId}/${DateTime.now().microsecondsSinceEpoch}.m4a';
+      await db.storage.from('nexora-media').uploadBinary(
+        storagePath,
+        bytes,
+        fileOptions: const FileOptions(contentType: 'audio/mp4', upsert: false),
+      );
+      await db.from('messages').insert({
+        'conversation_id': widget.conversationId,
+        'sender_user_id': userId,
+        'message_type': 'audio',
+        'body': 'Voice note',
+        'media_path': storagePath,
+      });
+    } catch (e) {
+      if (mounted) setState(() => error = e.toString());
+    } finally {
+      if (path != null) {
+        try { await File(path).delete(); } catch (_) {}
+      }
+      if (mounted) setState(() { sending = false; recording = false; });
+    }
   }
 
   Future<void> sendAttachment() async {
@@ -605,13 +672,13 @@ class _ConversationScreenState extends State<ConversationScreen> {
                               );
                             }
                             final mediaUrl = mediaSnapshot.data!;
-                            final isVideo = item['message_type'] == 'video';
-                            if (isVideo) {
+                            final type = item['message_type'];
+                            if (type == 'video' || type == 'audio') {
                               return TextButton.icon(
                                 onPressed: () => launchUrl(Uri.parse(mediaUrl),
                                   mode: LaunchMode.externalApplication),
-                                icon: const Icon(Icons.play_circle_outline),
-                                label: const Text('Play video'),
+                                icon: Icon(type == 'audio' ? Icons.graphic_eq : Icons.play_circle_outline),
+                                label: Text(type == 'audio' ? 'Play voice note' : 'Play video'),
                               );
                             }
                             return ClipRRect(
@@ -640,6 +707,12 @@ class _ConversationScreenState extends State<ConversationScreen> {
         if (error != null) Padding(padding: const EdgeInsets.symmetric(horizontal: 12), child: Text(error!, style: const TextStyle(color: Colors.redAccent))),
         SafeArea(top: false, child: Padding(padding: const EdgeInsets.fromLTRB(12, 8, 12, 12),
           child: Row(children: [
+            IconButton(
+              tooltip: recording ? 'Stop and send voice note' : 'Record voice note',
+              onPressed: sending ? null : (recording ? stopVoiceNote : startVoiceNote),
+              icon: Icon(recording ? Icons.stop_circle_outlined : Icons.mic_none_outlined,
+                color: recording ? Colors.redAccent : null),
+            ),
             IconButton(
               tooltip: 'Attach photo or video',
               onPressed: sending ? null : sendAttachment,
