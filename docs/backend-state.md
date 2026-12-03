@@ -46,6 +46,7 @@ The original 23-table schema predates the repository and still needs a carefully
 - Conversation members can view the roster only for conversations they belong to, through a private security-definer membership check.
 - Private chat attachments are readable only by the uploader or members of the specific conversation; attachment paths are checked against the conversation membership helper.
 - Message and Circle-post access checks are correlated to the specific conversation or Circle; comments and reactions inherit post visibility.
+- Connect supports private photo/video attachments and voice-note uploads; image previews are rendered in chat and video/audio files open through the device media handler. Voice notes use temporary local files and private object storage.
 - Private Circles are visible to their members through a restricted security-definer membership check.
 - A partial unique index enforces at most one active identity per account.
 - Assistant preferences have a database constraint that rejects the `wallet` permission. The assistant must also be denied Wallet routes, data access and action APIs in application architecture.
