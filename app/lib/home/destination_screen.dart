@@ -47,6 +47,13 @@ class _DestinationScreenState extends State<DestinationScreen> {
           final data = await db.from('posts').select('id,author_user_id,body,media_paths,created_at,profiles!posts_author_user_id_fkey(username,display_name,avatar_path)').eq('visibility', 'public').order('created_at', ascending: false).limit(40);
           rows = List<Map<String, dynamic>>.from(data);
           break;
+        case 1:
+          final videos = await db.from('video_library_items')
+            .select('id,title,description,created_at,video_channels(name)')
+            .eq('status', 'ready').eq('visibility', 'public')
+            .order('created_at', ascending: false).limit(40);
+          rows = List<Map<String, dynamic>>.from(videos);
+          break;
         case 2:
           final memberships = await db.from('conversation_members').select('conversation_id,member_role,conversations(id,conversation_type,title,created_at)').eq('user_id', db.auth.currentUser!.id).order('joined_at', ascending: false).limit(50);
           rows = List<Map<String, dynamic>>.from(memberships);
@@ -255,6 +262,14 @@ class _DestinationScreenState extends State<DestinationScreen> {
             ]),
           ])));
     }
+    if (index == 1) {
+      final channel = row['video_channels'] as Map<String, dynamic>? ?? {};
+      return Card(color: const Color(0xFF191F2D), child: ListTile(
+        leading: const CircleAvatar(child: Icon(Icons.play_arrow_rounded)),
+        title: Text((row['title'] ?? 'Video').toString()),
+        subtitle: Text('${channel['name'] ?? 'NEXORA creator'} · ${row['description'] ?? ''}'),
+      ));
+    }
     if (index == 2) {
       final c = row['conversations'] as Map<String, dynamic>? ?? {};
       return Card(color: const Color(0xFF191F2D), child: ListTile(
@@ -277,7 +292,7 @@ class _DestinationScreenState extends State<DestinationScreen> {
     child: Column(children: [
       Icon(index == 0 ? Icons.dynamic_feed_outlined : index == 2 ? Icons.forum_outlined : Icons.explore_outlined, size: 34, color: Colors.white38),
       const SizedBox(height: 10),
-      Text(index == 0 ? 'No public posts yet' : index == 2 ? 'Your conversations will appear here' : 'No public Circles yet',
+      Text(index == 0 ? 'No public posts yet' : index == 1 ? 'No public videos yet' : index == 2 ? 'Your conversations will appear here' : 'No public Circles yet',
         style: const TextStyle(color: Colors.white70)),
       const SizedBox(height: 4),
       const Text('Pull down to refresh', style: TextStyle(color: Colors.white38, fontSize: 12)),
