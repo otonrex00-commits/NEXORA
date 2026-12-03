@@ -1,0 +1,141 @@
+import 'package:flutter/material.dart';
+import 'package:supabase_flutter/supabase_flutter.dart';
+
+class PhoneAuthScreen extends StatefulWidget {
+  const PhoneAuthScreen({super.key});
+  @override
+  State<PhoneAuthScreen> createState() => _PhoneAuthScreenState();
+}
+
+class _PhoneAuthScreenState extends State<PhoneAuthScreen> {
+  final phone = TextEditingController();
+  final password = TextEditingController();
+  final code = TextEditingController();
+  bool registering = false;
+  bool waitingForCode = false;
+  bool busy = false;
+  String? errorText;
+
+  @override
+  void dispose() {
+    phone.dispose();
+    password.dispose();
+    code.dispose();
+    super.dispose();
+  }
+
+  Future<void> submitCredentials() async {
+    setState(() { busy = true; errorText = null; });
+    try {
+      final number = phone.text.trim();
+      if (!number.startsWith('+') || number.length < 8) {
+        throw const FormatException('Enter a valid international number, including +country code.');
+      }
+      if (password.text.length < 8) {
+        throw const FormatException('Password must contain at least 8 characters.');
+      }
+      final auth = Supabase.instance.client.auth;
+      if (registering) {
+        final result = await auth.signUp(phone: number, password: password.text);
+        if (result.session == null) {
+          setState(() { waitingForCode = true; });
+        } else {
+          await Supabase.instance.client.functions.invoke('nexora-bootstrap');
+        }
+      } else {
+        await auth.signInWithPassword(phone: number, password: password.text);
+        await Supabase.instance.client.functions.invoke('nexora-bootstrap');
+      }
+    } on AuthException catch (e) {
+      setState(() { errorText = e.message; });
+    } on FunctionException catch (e) {
+      setState(() { errorText = 'Your session is active, but account setup failed. Check backend logs.'; });
+    } catch (e) {
+      setState(() { errorText = e.toString().replaceFirst('FormatException: ', ''); });
+    } finally {
+      if (mounted) setState(() { busy = false; });
+    }
+  }
+
+  Future<void> verifyPhone() async {
+    setState(() { busy = true; errorText = null; });
+    try {
+      await Supabase.instance.client.auth.verifyOTP(
+        phone: phone.text.trim(),
+        token: code.text.trim(),
+        type: OtpType.sms,
+      );
+      await Supabase.instance.client.functions.invoke('nexora-bootstrap');
+    } on AuthException catch (e) {
+      setState(() { errorText = e.message; });
+    } on FunctionException catch (e) {
+      setState(() { errorText = 'Phone verified, but account initialization failed. Check backend logs.'; });
+    } catch (e) {
+      setState(() { errorText = e.toString(); });
+    } finally {
+      if (mounted) setState(() { busy = false; });
+    }
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    final title = waitingForCode ? 'Verify your number' :
+        (registering ? 'Create your account' : 'Welcome back');
+    return Scaffold(
+      body: SafeArea(
+        child: Center(
+          child: SingleChildScrollView(
+            padding: const EdgeInsets.all(24),
+            child: ConstrainedBox(
+              constraints: const BoxConstraints(maxWidth: 440),
+              child: Column(
+                crossAxisAlignment: CrossAxisAlignment.stretch,
+                children: [
+                  const Text('NEXORA', textAlign: TextAlign.center,
+                    style: TextStyle(fontSize: 30, fontWeight: FontWeight.w900, letterSpacing: 3)),
+                  const SizedBox(height: 12),
+                  Text(title, textAlign: TextAlign.center,
+                    style: Theme.of(context).textTheme.headlineSmall),
+                  const SizedBox(height: 28),
+                  if (!waitingForCode) ...[
+                    TextField(controller: phone, keyboardType: TextInputType.phone,
+                      decoration: const InputDecoration(
+                        labelText: 'Phone number', hintText: '+234...',
+                        helperText: 'Include your international country code',
+                        border: OutlineInputBorder())),
+                    const SizedBox(height: 14),
+                    TextField(controller: password, obscureText: true,
+                      decoration: const InputDecoration(
+                        labelText: 'Password', border: OutlineInputBorder())),
+                    const SizedBox(height: 20),
+                    FilledButton(onPressed: busy ? null : submitCredentials,
+                      child: Padding(
+                        padding: const EdgeInsets.symmetric(vertical: 14),
+                        child: Text(busy ? 'Please wait...' :
+                          (registering ? 'Create account' : 'Sign in')))),
+                    TextButton(onPressed: busy ? null : () =>
+                      setState(() { registering = !registering; errorText = null; }),
+                      child: Text(registering ? 'Already registered? Sign in' :
+                        'New to NEXORA? Create an account')),
+                  ] else ...[
+                    TextField(controller: code, keyboardType: TextInputType.number,
+                      decoration: const InputDecoration(
+                        labelText: 'SMS verification code', border: OutlineInputBorder())),
+                    const SizedBox(height: 18),
+                    FilledButton(onPressed: busy ? null : verifyPhone,
+                      child: Text(busy ? 'Verifying...' : 'Verify phone')),
+                  ],
+                  if (errorText != null) ...[
+                    const SizedBox(height: 16),
+                    Text(errorText!, textAlign: TextAlign.center,
+                      style: const TextStyle(color: Colors.redAccent)),
+                  ],
+                ],
+              ),
+            ),
+          ),
+        ),
+      ),
+    );
+  }
+}
