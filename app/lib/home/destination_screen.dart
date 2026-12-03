@@ -1,5 +1,6 @@
 import 'package:material_ui/material_ui.dart';
 import 'package:supabase_flutter/supabase_flutter.dart';
+import 'lens_screen.dart';
 
 final db = Supabase.instance.client;
 
@@ -186,6 +187,15 @@ class _DestinationScreenState extends State<DestinationScreen> {
           const SizedBox(height: 8),
           Text(descriptions[index], style: Theme.of(context).textTheme.titleMedium?.copyWith(color: Colors.white70)),
           const SizedBox(height: 22),
+          if (index == 3) ...[
+            Card(child: ListTile(
+              leading: const Icon(Icons.camera_alt_outlined),
+              title: const Text('Open NEXORA Lens'),
+              subtitle: const Text('Capture photos and videos or choose media from your library'),
+              trailing: const Icon(Icons.chevron_right),
+              onTap: () => Navigator.of(context).push(MaterialPageRoute<void>(builder: (_) => const LensScreen())),
+            )),
+          ],
           if (index == 0) _composer('Share an update with your audience', publishPost, 'Post'),
           if (index == 2) _composer('Enter a NEXORA username to start a direct chat', createDirectConversation, 'Start chat'),
           if (index == 5) _composer('Create a public Circle', createCircle, 'Create Circle'),
