@@ -112,11 +112,15 @@ class _WalletScreenState extends State<WalletScreen> {
             final amount = (row['amount_minor'] as num).toInt();
             final type = row['transaction_type'].toString();
             final incoming = ['deposit','transfer_in','refund'].contains(type);
+            final prefix = incoming ? '+' : '-';
+            final amountLabel = '$prefix${money(amount)}';
+            final transactionStatus = row['status'].toString();
+            final createdAt = row['created_at'].toString();
             return Card(child: ListTile(
               leading: Icon(incoming ? Icons.south_west : Icons.north_east),
               title: Text(type.replaceAll('_', ' ').toUpperCase()),
-              subtitle: Text('${row['status']} · ${row['created_at']}'),
-              trailing: Text('${incoming ? '+' : '-}${money(amount)}',
+              subtitle: Text('$transactionStatus · $createdAt'),
+              trailing: Text(amountLabel,
                 style: TextStyle(fontWeight: FontWeight.w700,
                   color: incoming ? Colors.green : Theme.of(context).colorScheme.onSurface)),
             ));
