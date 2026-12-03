@@ -32,15 +32,36 @@ class _NexoraHomeState extends State<NexoraHome> {
         actions: [
           IconButton(tooltip: 'Wallet', onPressed: () => Navigator.of(context).push(MaterialPageRoute<void>(builder: (_) => const WalletScreen())), icon: const Icon(Icons.account_balance_wallet_outlined)),
           IconButton(tooltip: 'Notifications', onPressed: () => Navigator.of(context).push(MaterialPageRoute<void>(builder: (_) => const NotificationScreen())), icon: const Icon(Icons.notifications_none)),
-          IconButton(tooltip: 'My identity', onPressed: () => Navigator.of(context).push(MaterialPageRoute<void>(builder: (_) => const IdentityScreen())), icon: const Icon(Icons.account_circle_outlined)),
-          IconButton(tooltip: 'Events', onPressed: () => Navigator.of(context).push(MaterialPageRoute<void>(builder: (_) => const EventsScreen())), icon: const Icon(Icons.event_outlined)),
-          IconButton(tooltip: 'Pages', onPressed: () => Navigator.of(context).push(MaterialPageRoute<void>(builder: (_) => const PagesScreen())), icon: const Icon(Icons.flag_outlined)),
-          IconButton(tooltip: 'Control Center', onPressed: () => _openUtility('Control Center',
-            'Account, security, privacy, devices, themes, accessibility, storage and permissions.'), icon: const Icon(Icons.tune)),
-          IconButton(tooltip: 'Sign out', onPressed: () async {
-            await Supabase.instance.client.auth.signOut();
-          }, icon: const Icon(Icons.logout)),
-          const SizedBox(width: 4),
+          PopupMenuButton<String>(
+            tooltip: 'More',
+            onSelected: (value) {
+              switch (value) {
+                case 'identity':
+                  Navigator.of(context).push(MaterialPageRoute<void>(builder: (_) => const IdentityScreen()));
+                  break;
+                case 'pages':
+                  Navigator.of(context).push(MaterialPageRoute<void>(builder: (_) => const PagesScreen()));
+                  break;
+                case 'events':
+                  Navigator.of(context).push(MaterialPageRoute<void>(builder: (_) => const EventsScreen()));
+                  break;
+                case 'control':
+                  _openUtility('Control Center', 'Account, security, privacy, devices, themes, accessibility, storage and permissions.');
+                  break;
+                case 'signout':
+                  Supabase.instance.client.auth.signOut();
+                  break;
+              }
+            },
+            itemBuilder: (context) => const [
+              PopupMenuItem(value: 'identity', child: Text('Identity switcher')),
+              PopupMenuItem(value: 'pages', child: Text('Pages')),
+              PopupMenuItem(value: 'events', child: Text('Events')),
+              PopupMenuItem(value: 'control', child: Text('Control Center')),
+              PopupMenuItem(value: 'signout', child: Text('Sign out')),
+            ],
+          ),
+          const SizedBox(width: 8),
         ],
       ),
       body: SafeArea(child: DestinationScreen(key: ValueKey(selected), index: selected)),
