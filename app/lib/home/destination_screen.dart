@@ -468,6 +468,8 @@ class _ConversationScreenState extends State<ConversationScreen> {
         .eq('id', widget.conversationId).maybeSingle();
       final canAddMembers = conversation?['conversation_type'] == 'group'
         && ownMembership?['member_role'] == 'owner';
+      final canLeaveGroup = conversation?['conversation_type'] == 'group'
+        && ownMembership != null && ownMembership['member_role'] != 'owner';
       if (!mounted) return;
       await showModalBottomSheet<void>(
         context: context,
@@ -488,21 +490,93 @@ class _ConversationScreenState extends State<ConversationScreen> {
                     unawaited(addMembers());
                   },
                 ),
+              if (canLeaveGroup)
+                ListTile(
+                  leading: const Icon(Icons.exit_to_app_outlined),
+                  title: const Text('Leave group'),
+                  onTap: () {
+                    Navigator.pop(ctx);
+                    unawaited(leaveGroup());
+                  },
+                ),
               ...rows.map((row) {
                 final profile = byId[row['user_id'].toString()] ?? {};
                 final username = profile['username']?.toString();
                 final display = profile['display_name']?.toString();
+                final memberId = row['user_id'].toString();
+                final isOwner = row['member_role'] == 'owner';
+                final canRemove = canAddMembers && !isOwner && memberId != db.auth.currentUser!.id;
                 return ListTile(
                   leading: const CircleAvatar(child: Icon(Icons.person_outline)),
                   title: Text((display?.isNotEmpty == true ? display : username) ?? 'NEXORA member'),
                   subtitle: Text(username == null ? row['member_role'].toString() : '@$username · ${row['member_role']}'),
-                  trailing: row['member_role'] == 'owner' ? const Icon(Icons.shield_outlined) : null,
+                  trailing: isOwner
+                    ? const Icon(Icons.shield_outlined)
+                    : canRemove
+                      ? IconButton(
+                          tooltip: 'Remove from group',
+                          onPressed: () {
+                            Navigator.pop(ctx);
+                            unawaited(removeGroupMember(memberId, username ?? 'this member'));
+                          },
+                          icon: const Icon(Icons.person_remove_outlined),
+                        )
+                      : null,
                 );
               }),
             ],
           ),
         ),
       );
+    } catch (e) {
+      if (mounted) setState(() => error = e.toString());
+    }
+  }
+
+  Future<void> removeGroupMember(String userId, String label) async {
+    final confirm = await showDialog<bool>(
+      context: context,
+      builder: (ctx) => AlertDialog(
+        title: const Text('Remove group member?'),
+        content: Text('Remove $label from this group? They will lose access to its messages and shared media.'),
+        actions: [
+          TextButton(onPressed: () => Navigator.pop(ctx, false), child: const Text('Cancel')),
+          FilledButton(onPressed: () => Navigator.pop(ctx, true), child: const Text('Remove')),
+        ],
+      ),
+    );
+    if (confirm != true) return;
+    try {
+      await db.from('conversation_members').delete()
+        .eq('conversation_id', widget.conversationId).eq('user_id', userId);
+      if (mounted) {
+        ScaffoldMessenger.of(context).showSnackBar(
+          SnackBar(content: Text('$label was removed from the group.')),
+        );
+      }
+    } catch (e) {
+      if (mounted) setState(() => error = e.toString());
+    }
+  }
+
+  Future<void> leaveGroup() async {
+    final confirm = await showDialog<bool>(
+      context: context,
+      builder: (ctx) => AlertDialog(
+        title: const Text('Leave group?'),
+        content: const Text('You will lose access to this group and its shared messages.'),
+        actions: [
+          TextButton(onPressed: () => Navigator.pop(ctx, false), child: const Text('Stay')),
+          FilledButton(onPressed: () => Navigator.pop(ctx, true), child: const Text('Leave')),
+        ],
+      ),
+    );
+    if (confirm != true) return;
+    try {
+      await db.from('conversation_members').delete()
+        .eq('conversation_id', widget.conversationId)
+        .eq('user_id', db.auth.currentUser!.id);
+      if (mounted) Navigator.of(context).pop();
     } catch (e) {
       if (mounted) setState(() => error = e.toString());
     }
