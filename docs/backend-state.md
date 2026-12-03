@@ -20,10 +20,11 @@ Safety, devices and assistant settings: `content_reports`, `user_devices`, `assi
 
 Applied additive migrations are tracked in Supabase and in `supabase/migrations/`:
 - `20261203175658_expand_media_calls_events_safety_and_assistant`
-- `20261203183000_restrict_call_participant_invites`
-- `20261203190000_tighten_membership_and_content_visibility_rls`
-- `20261203191500_allow_private_circle_membership_visibility`
-- `20261203193000_enforce_single_active_identity`
+- `20261203175728_restrict_call_participant_invites`
+- `20261203175753_tighten_membership_and_content_visibility_rls`
+- `20261203175950_allow_private_circle_membership_visibility`
+- `20261203180056_enforce_single_active_identity`
+- `20261203180147_move_circle_membership_helper_to_private_schema`
 
 The original 23-table schema predates the repository and still needs a carefully reviewed baseline export of its full DDL, indexes, triggers, grants and policies. Do not reset or replay the live database to reconstruct it.
 
