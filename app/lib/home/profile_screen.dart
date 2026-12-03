@@ -74,7 +74,7 @@ class _ProfileScreenState extends State<ProfileScreen> {
         decoration: const InputDecoration(labelText: 'Bio', border: OutlineInputBorder())),
       const SizedBox(height: 14),
       FilledButton(onPressed: saving ? null : save, child: Text(saving ? 'Saving...' : 'Save profile')),
-      if (error != null) Padding(padding: const EdgeInsets.only(top: 12), child: Text(error!, style: const TextStyle(color: Colors.redAccent))),
+      if (error != null) Padding(padding: const EdgeInsets.only(top: 12), child: Text(error!, style: TextStyle(color: Theme.of(context).colorScheme.error))),
     ]),
   );
 }
