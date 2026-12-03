@@ -60,10 +60,14 @@ class _EventsScreenState extends State<EventsScreen> {
 
   Future<void> attend(String id) async {
     try {
-      await Supabase.instance.client.from('event_attendees').insert({
-        'event_id': id, 'user_id': Supabase.instance.client.auth.currentUser!.id,
-        'attendance_status': 'going',
-      });
+      final userId = Supabase.instance.client.auth.currentUser!.id;
+      final existing = await Supabase.instance.client.from('event_attendees').select('event_id')
+        .eq('event_id', id).eq('user_id', userId).maybeSingle();
+      if (existing == null) {
+        await Supabase.instance.client.from('event_attendees').insert({
+          'event_id': id, 'user_id': userId, 'attendance_status': 'going',
+        });
+      }
       if (mounted) ScaffoldMessenger.of(context).showSnackBar(const SnackBar(content: Text('You are on the attendee list.')));
     } catch (e) {
       if (mounted) setState(() => error = e.toString());
