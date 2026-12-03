@@ -1,4 +1,4 @@
-import 'package:flutter/material.dart';
+import 'package:material_ui/material_ui.dart';
 import 'package:supabase_flutter/supabase_flutter.dart';
 import 'package:country_picker/country_picker.dart';
 
@@ -52,7 +52,7 @@ class _PhoneAuthScreenState extends State<PhoneAuthScreen> {
       }
     } on AuthException catch (e) {
       setState(() { errorText = e.message; });
-    } on FunctionException catch (e) {
+    } on FunctionException {
       setState(() { errorText = 'Your session is active, but account setup failed. Check backend logs.'; });
     } catch (e) {
       setState(() { errorText = e.toString().replaceFirst('FormatException: ', ''); });
@@ -72,7 +72,7 @@ class _PhoneAuthScreenState extends State<PhoneAuthScreen> {
       await Supabase.instance.client.functions.invoke('nexora-bootstrap');
     } on AuthException catch (e) {
       setState(() { errorText = e.message; });
-    } on FunctionException catch (e) {
+    } on FunctionException {
       setState(() { errorText = 'Phone verified, but account initialization failed. Check backend logs.'; });
     } catch (e) {
       setState(() { errorText = e.toString(); });
