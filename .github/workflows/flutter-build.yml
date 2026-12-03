@@ -33,6 +33,17 @@ jobs:
                   node = ET.Element('uses-permission')
                   node.set(f'{{{android_ns}}}name', permission)
                   root.insert(0, node)
+          application = root.find('application')
+          if application is None:
+              raise RuntimeError('Android application element is missing from the manifest')
+          if application.get(f'{{{android_ns}}}name') == 'io.flutter.app.FlutterApplication':
+              application.set(f'{{{android_ns}}}name', '${applicationName}')
+          embedding = next((node for node in application.findall('meta-data')
+                            if node.get(f'{{{android_ns}}}name') == 'flutterEmbedding'), None)
+          if embedding is None:
+              embedding = ET.SubElement(application, 'meta-data')
+              embedding.set(f'{{{android_ns}}}name', 'flutterEmbedding')
+          embedding.set(f'{{{android_ns}}}value', '2')
           tree.write(manifest, encoding='utf-8', xml_declaration=True)
           plist = Path('ios/Runner/Info.plist')
           text = plist.read_text()
