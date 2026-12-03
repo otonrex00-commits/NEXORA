@@ -2,6 +2,7 @@ import 'package:material_ui/material_ui.dart';
 import 'package:supabase_flutter/supabase_flutter.dart';
 import 'lens_screen.dart';
 import 'arcade_screen.dart';
+import 'stream_screen.dart';
 
 final db = Supabase.instance.client;
 
@@ -188,6 +189,15 @@ class _DestinationScreenState extends State<DestinationScreen> {
           const SizedBox(height: 8),
           Text(descriptions[index], style: Theme.of(context).textTheme.titleMedium?.copyWith(color: Colors.white70)),
           const SizedBox(height: 22),
+          if (index == 1) ...[
+            Card(child: ListTile(
+              leading: const Icon(Icons.video_library_outlined),
+              title: const Text('My video studio'),
+              subtitle: const Text('Upload and manage private video drafts'),
+              trailing: const Icon(Icons.chevron_right),
+              onTap: () => Navigator.of(context).push(MaterialPageRoute<void>(builder: (_) => const StreamScreen())),
+            )),
+          ],
           if (index == 4) ...[
             Card(child: ListTile(
               leading: const Icon(Icons.sports_esports_outlined),
