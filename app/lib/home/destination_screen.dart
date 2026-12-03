@@ -542,19 +542,19 @@ class _DestinationScreenState extends State<DestinationScreen> {
       Icon(index == 0 ? Icons.dynamic_feed_outlined : index == 2 ? Icons.forum_outlined : Icons.explore_outlined, size: 34, color: Theme.of(context).colorScheme.onSurfaceVariant),
       const SizedBox(height: 10),
       Text(index == 0 ? 'No public posts yet' : index == 1 ? 'No public videos yet' : index == 2 ? 'Your conversations will appear here' : 'No public Circles yet',
-        style: const TextStyle(color: Theme.of(context).colorScheme.onSurfaceVariant)),
+        style: TextStyle(color: Theme.of(context).colorScheme.onSurfaceVariant, fontWeight: FontWeight.w600)),
       const SizedBox(height: 4),
-      const Text('Pull down to refresh', style: TextStyle(color: Theme.of(context).colorScheme.onSurfaceVariant, fontSize: 12)),
+      Text('Pull down to refresh', style: TextStyle(color: Theme.of(context).colorScheme.onSurfaceVariant, fontSize: 12, fontWeight: FontWeight.w600)),
     ]));
 
   Widget _errorCard(String value) => Card(color: const Color(0xFF38242A),
-    child: Padding(padding: const EdgeInsets.all(14), child: Text(value, style: const TextStyle(color: Theme.of(context).colorScheme.onSurfaceVariant))));
+    child: Padding(padding: const EdgeInsets.all(14), child: Text(value, style: TextStyle(color: Theme.of(context).colorScheme.onSurfaceVariant, fontWeight: FontWeight.w600))));
 
   List<Widget> _featureCards(List<(String, String)> items) => items.map((item) => Card(
     color: const Color(0xFF191F2D), margin: const EdgeInsets.only(bottom: 10),
     child: ListTile(title: Text(item.$1, style: const TextStyle(fontWeight: FontWeight.w700)),
       subtitle: Text(item.$2, style: TextStyle(color: Theme.of(context).colorScheme.onSurfaceVariant, fontWeight: FontWeight.w600)),
-      trailing: const Icon(Icons.arrow_forward_ios, size: 14, color: Theme.of(context).colorScheme.onSurfaceVariant)),
+      trailing: Icon(Icons.arrow_forward_ios, size: 14, color: Theme.of(context).colorScheme.onSurfaceVariant)),
   )).toList();
 
   String _date(dynamic value) {
