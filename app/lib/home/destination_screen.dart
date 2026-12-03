@@ -553,15 +553,19 @@ class _ConversationScreenState extends State<ConversationScreen> {
         });
       }
       if (additions.isEmpty) {
-        if (mounted) ScaffoldMessenger.of(context).showSnackBar(
-          const SnackBar(content: Text('Everyone entered is already in this group.')),
-        );
+        if (mounted) {
+          ScaffoldMessenger.of(context).showSnackBar(
+            const SnackBar(content: Text('Everyone entered is already in this group.')),
+          );
+        }
         return;
       }
       await db.from('conversation_members').insert(additions);
-      if (mounted) ScaffoldMessenger.of(context).showSnackBar(
-        SnackBar(content: Text('${additions.length} member(s) added.')),
-      );
+      if (mounted) {
+        ScaffoldMessenger.of(context).showSnackBar(
+          SnackBar(content: Text('${additions.length} member(s) added.')),
+        );
+      }
     } catch (e) {
       if (mounted) setState(() => error = e.toString());
     }
