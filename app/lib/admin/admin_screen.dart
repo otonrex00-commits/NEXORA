@@ -185,7 +185,7 @@ class _AdminDashboardScreenState extends State<AdminDashboardScreen> {
         title: const Text('Apply account restriction'),
         content: Column(mainAxisSize: MainAxisSize.min, children: [
           DropdownButtonFormField<String>(
-            value: type,
+            initialValue: type,
             decoration: const InputDecoration(labelText: 'Restriction'),
             items: const [
               DropdownMenuItem(value: 'posting', child: Text('Prevent posting')),
@@ -197,7 +197,7 @@ class _AdminDashboardScreenState extends State<AdminDashboardScreen> {
           ),
           const SizedBox(height: 12),
           DropdownButtonFormField<String>(
-            value: duration,
+            initialValue: duration,
             decoration: const InputDecoration(labelText: 'Duration'),
             items: const [
               DropdownMenuItem(value: '1', child: Text('24 hours')),
