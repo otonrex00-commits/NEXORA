@@ -224,7 +224,7 @@ class _DestinationScreenState extends State<DestinationScreen> {
   Future<void> openStory(Map<String, dynamic> story) async {
     try {
       final url = await db.storage.from('nexora-media').createSignedUrl(story['media_path'].toString(), 900);
-      await db.from('story_views').upsert({'story_id': story['id'], 'viewer_user_id': db.auth.currentUser!.id}, onConflict: 'story_id,viewer_user_id');
+      await db.from('story_views').upsert({'story_id': story['id'], 'viewer_user_id': db.auth.currentUser!.id}, onConflict: 'story_id,viewer_user_id', ignoreDuplicates: true);
       if (!mounted) return;
       await showDialog<void>(context: context, builder: (ctx) => Dialog.fullscreen(child: Stack(fit: StackFit.expand, children: [
         Container(color: Colors.black, alignment: Alignment.center, child: Image.network(url, fit: BoxFit.contain,
