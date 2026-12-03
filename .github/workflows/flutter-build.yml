@@ -1,4 +1,5 @@
 name: NEXORA Flutter builds
+# Re-run Android and iOS verification for the current auth and moderation changes
 on:
   workflow_dispatch:
   push:
