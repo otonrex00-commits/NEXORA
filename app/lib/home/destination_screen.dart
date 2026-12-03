@@ -82,6 +82,33 @@ class _DestinationScreenState extends State<DestinationScreen> {
     }
   }
 
+  Future<void> createDirectConversation() async {
+    final username = composer.text.trim().replaceFirst(RegExp(r'^@'), '');
+    if (username.length < 3) return;
+    setState(() { loading = true; error = null; });
+    try {
+      final recipient = await db.from('profiles').select('id,username').eq('username', username).maybeSingle();
+      if (recipient == null) throw Exception('No NEXORA account found for @$username.');
+      final me = db.auth.currentUser!.id;
+      if (recipient['id'] == me) throw Exception('You cannot start a chat with yourself.');
+      final conversation = await db.from('conversations').insert({
+        'conversation_type': 'direct',
+        'created_by': me,
+      }).select('id').single();
+      await db.from('conversation_members').insert([
+        {'conversation_id': conversation['id'], 'user_id': me, 'member_role': 'owner'},
+        {'conversation_id': conversation['id'], 'user_id': recipient['id'], 'member_role': 'member'},
+      ]);
+      composer.clear();
+      if (!mounted) return;
+      await Navigator.of(context).push(MaterialPageRoute<void>(builder: (_) =>
+        ConversationScreen(conversationId: conversation['id'].toString(), title: '@$username')));
+      await load();
+    } catch (e) {
+      if (mounted) setState(() { error = e.toString(); loading = false; });
+    }
+  }
+
   Future<void> createCircle() async {
     final name = composer.text.trim();
     if (name.length < 3) return;
@@ -117,6 +144,7 @@ class _DestinationScreenState extends State<DestinationScreen> {
           Text(descriptions[index], style: Theme.of(context).textTheme.titleMedium?.copyWith(color: Colors.white70)),
           const SizedBox(height: 22),
           if (index == 0) _composer('Share an update with your audience', publishPost, 'Post'),
+          if (index == 2) _composer('Enter a NEXORA username to start a direct chat', createDirectConversation, 'Start chat'),
           if (index == 5) _composer('Create a public Circle', createCircle, 'Create Circle'),
           if (loading) const Padding(padding: EdgeInsets.all(24), child: Center(child: CircularProgressIndicator())),
           if (error != null) _errorCard(error!),
@@ -191,8 +219,10 @@ class _DestinationScreenState extends State<DestinationScreen> {
       final c = row['conversations'] as Map<String, dynamic>? ?? {};
       return Card(color: const Color(0xFF191F2D), child: ListTile(
         leading: const CircleAvatar(child: Icon(Icons.forum_outlined)),
-        title: Text((c['title'] ?? 'Conversation').toString()),
+        title: Text((c['title'] ?? 'Direct conversation').toString()),
         subtitle: Text((c['conversation_type'] ?? 'direct').toString()),
+        onTap: () => Navigator.of(context).push(MaterialPageRoute<void>(builder: (_) =>
+          ConversationScreen(conversationId: c['id'].toString(), title: (c['title'] ?? 'Conversation').toString()))),
       ));
     }
     return Card(color: const Color(0xFF191F2D), child: ListTile(
@@ -228,5 +258,80 @@ class _DestinationScreenState extends State<DestinationScreen> {
     if (date == null) return '';
     final local = date.toLocal();
     return '${local.day}/${local.month}/${local.year} · ${local.hour.toString().padLeft(2, '0')}:${local.minute.toString().padLeft(2, '0')}';
+  }
+}
+
+
+class ConversationScreen extends StatefulWidget {
+  const ConversationScreen({super.key, required this.conversationId, required this.title});
+  final String conversationId;
+  final String title;
+  @override
+  State<ConversationScreen> createState() => _ConversationScreenState();
+}
+
+class _ConversationScreenState extends State<ConversationScreen> {
+  final message = TextEditingController();
+  bool sending = false;
+  String? error;
+
+  @override
+  void dispose() { message.dispose(); super.dispose(); }
+
+  Future<void> send() async {
+    final text = message.text.trim();
+    if (text.isEmpty || sending) return;
+    setState(() { sending = true; error = null; });
+    try {
+      await db.from('messages').insert({
+        'conversation_id': widget.conversationId,
+        'sender_user_id': db.auth.currentUser!.id,
+        'message_type': 'text',
+        'body': text,
+      });
+      message.clear();
+    } catch (e) {
+      if (mounted) setState(() { error = e.toString(); });
+    } finally {
+      if (mounted) setState(() { sending = false; });
+    }
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    final stream = db.from('messages').stream(primaryKey: ['id'])
+      .eq('conversation_id', widget.conversationId).order('created_at');
+    return Scaffold(
+      appBar: AppBar(title: Text(widget.title)),
+      body: Column(children: [
+        Expanded(child: StreamBuilder<List<Map<String, dynamic>>>(
+          stream: stream,
+          builder: (context, snapshot) {
+            if (snapshot.hasError) return Center(child: Text('Unable to load messages: ${snapshot.error}'));
+            if (!snapshot.hasData) return const Center(child: CircularProgressIndicator());
+            final items = snapshot.data!;
+            if (items.isEmpty) return const Center(child: Text('Start the conversation.'));
+            return ListView.builder(padding: const EdgeInsets.all(16), itemCount: items.length,
+              itemBuilder: (context, index) {
+                final item = items[index];
+                final mine = item['sender_user_id'] == db.auth.currentUser!.id;
+                return Align(alignment: mine ? Alignment.centerRight : Alignment.centerLeft,
+                  child: Container(margin: const EdgeInsets.only(bottom: 10), padding: const EdgeInsets.all(12),
+                    constraints: const BoxConstraints(maxWidth: 300),
+                    decoration: BoxDecoration(color: mine ? const Color(0xFF34436B) : const Color(0xFF202635),
+                      borderRadius: BorderRadius.circular(16)),
+                    child: Text((item['body'] ?? '').toString())));
+              });
+          })),
+        if (error != null) Padding(padding: const EdgeInsets.symmetric(horizontal: 12), child: Text(error!, style: const TextStyle(color: Colors.redAccent))),
+        SafeArea(top: false, child: Padding(padding: const EdgeInsets.fromLTRB(12, 8, 12, 12),
+          child: Row(children: [
+            Expanded(child: TextField(controller: message, minLines: 1, maxLines: 4,
+              decoration: const InputDecoration(hintText: 'Write a message', border: OutlineInputBorder()))),
+            const SizedBox(width: 8),
+            IconButton.filled(onPressed: sending ? null : send, icon: const Icon(Icons.send)),
+          ]))),
+      ]),
+    );
   }
 }
