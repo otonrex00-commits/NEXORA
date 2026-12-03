@@ -53,7 +53,7 @@ class _ArcadeScreenState extends State<ArcadeScreen> {
       const Text('Take turns on the same device. Online multiplayer will be added with player matchmaking.'),
       const SizedBox(height: 20),
       Row(mainAxisAlignment: MainAxisAlignment.spaceAround, children: [
-        _score('Player X', xScore), _score('Draws', draws), _score('Player O', oScore),
+        _score(context, 'Player X', xScore), _score(context, 'Draws', draws), _score(context, 'Player O', oScore),
       ]),
       const SizedBox(height: 20),
       Center(child: Text(
@@ -67,8 +67,10 @@ class _ArcadeScreenState extends State<ArcadeScreen> {
         itemCount: 9,
         itemBuilder: (context, index) => FilledButton(
           style: FilledButton.styleFrom(
-            backgroundColor: const Color(0xFF202A3C),
-            foregroundColor: cells[index] == 'X' ? const Color(0xFF9BAAFF) : Colors.white,
+            backgroundColor: Theme.of(context).colorScheme.surfaceContainerHighest,
+            foregroundColor: cells[index] == 'X'
+                ? Theme.of(context).colorScheme.primary
+                : Theme.of(context).colorScheme.secondary,
             shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(14)),
           ),
           onPressed: () => play(index),
@@ -86,8 +88,8 @@ class _ArcadeScreenState extends State<ArcadeScreen> {
     ]),
   );
 
-  Widget _score(String label, int value) => Column(children: [
-    Text(label, style: const TextStyle(color: Colors.white70)),
-    Text('$value', style: const TextStyle(fontSize: 22, fontWeight: FontWeight.w800)),
+  Widget _score(BuildContext context, String label, int value) => Column(children: [
+    Text(label, style: TextStyle(color: Theme.of(context).colorScheme.onSurfaceVariant)),
+    Text('$value', style: Theme.of(context).textTheme.titleLarge?.copyWith(fontWeight: FontWeight.w800)),
   ]);
 }
