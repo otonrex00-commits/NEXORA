@@ -3,6 +3,7 @@ import 'package:supabase_flutter/supabase_flutter.dart';
 import 'lens_screen.dart';
 import 'arcade_screen.dart';
 import 'stream_screen.dart';
+import 'group_conversation_screen.dart';
 
 final db = Supabase.instance.client;
 
@@ -217,7 +218,16 @@ class _DestinationScreenState extends State<DestinationScreen> {
             )),
           ],
           if (index == 0) _composer('Share an update with your audience', publishPost, 'Post'),
-          if (index == 2) _composer('Enter a NEXORA username to start a direct chat', createDirectConversation, 'Start chat'),
+          if (index == 2) ...[
+            _composer('Enter a NEXORA username to start a direct chat', createDirectConversation, 'Start chat'),
+            Card(child: ListTile(
+              leading: const Icon(Icons.group_add_outlined),
+              title: const Text('Create group conversation'),
+              subtitle: const Text('Add multiple NEXORA usernames'),
+              trailing: const Icon(Icons.chevron_right),
+              onTap: () => Navigator.of(context).push(MaterialPageRoute<void>(builder: (_) => const GroupConversationScreen())),
+            )),
+          ],
           if (index == 5) _composer('Create a public Circle', createCircle, 'Create Circle'),
           if (loading) const Padding(padding: EdgeInsets.all(24), child: Center(child: CircularProgressIndicator())),
           if (error != null) _errorCard(error!),
