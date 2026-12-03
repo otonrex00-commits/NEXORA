@@ -37,7 +37,7 @@ class _StreamScreenState extends State<StreamScreen> {
       if (mounted) setState(() {
         videos = List<Map<String, dynamic>>.from(results[0]);
         channels = List<Map<String, dynamic>>.from(results[1]);
-        if (selectedChannelId != null && !channels.any((c) => c['id'].toString() == selectedChannelId)) selectedChannelId = null;
+        if (selectedChannelId != null && !channels.any((c) => c['id'].toString() == selectedChannelId)) { selectedChannelId = null; }
       });
     } catch (e) { if (mounted) setState(() => error = e.toString()); }
   }
@@ -112,7 +112,7 @@ class _StreamScreenState extends State<StreamScreen> {
       Card(child: Padding(padding: const EdgeInsets.all(14), child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
         const Text('Creator channel', style: TextStyle(fontSize: 17, fontWeight: FontWeight.w800)),
         const SizedBox(height: 8),
-        if (channels.isNotEmpty) DropdownButtonFormField<String>(value: selectedChannelId,
+        if (channels.isNotEmpty) DropdownButtonFormField<String>(initialValue: selectedChannelId,
           decoration: const InputDecoration(labelText: 'Attach upload to channel', border: OutlineInputBorder()),
           items: channels.map((channel) => DropdownMenuItem(value: channel['id'].toString(), child: Text(channel['name'].toString()))).toList(),
           onChanged: (value) => setState(() => selectedChannelId = value)),
