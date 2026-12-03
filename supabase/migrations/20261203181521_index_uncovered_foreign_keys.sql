@@ -1,0 +1,12 @@
+create index if not exists call_sessions_conversation_idx on public.call_sessions(conversation_id);
+create index if not exists call_sessions_created_by_idx on public.call_sessions(created_by);
+create index if not exists content_reports_reporter_idx on public.content_reports(reporter_user_id);
+create index if not exists event_attendees_user_idx on public.event_attendees(user_id);
+create index if not exists events_owner_idx on public.events(owner_user_id);
+create index if not exists live_sessions_channel_idx on public.live_sessions(channel_id);
+create index if not exists live_sessions_host_idx on public.live_sessions(host_user_id);
+create index if not exists video_library_channel_idx on public.video_library_items(channel_id);
+create index if not exists video_library_media_asset_idx on public.video_library_items(media_asset_id);
+create index if not exists video_library_playlist_idx on public.video_library_items(playlist_id);
+create index if not exists video_playlists_channel_idx on public.video_playlists(channel_id);
+create index if not exists video_views_viewer_idx on public.video_views(viewer_user_id);
