@@ -1,4 +1,6 @@
+import 'dart:typed_data';
 import 'package:material_ui/material_ui.dart';
+import 'package:image_picker/image_picker.dart';
 import 'package:supabase_flutter/supabase_flutter.dart';
 import 'lens_screen.dart';
 import 'arcade_screen.dart';
@@ -451,6 +453,41 @@ class _ConversationScreenState extends State<ConversationScreen> {
     } catch (e) { if (mounted) setState(() => error = e.toString()); }
   }
 
+  Future<void> sendAttachment() async {
+    if (sending) return;
+    setState(() { sending = true; error = null; });
+    try {
+      final picked = await ImagePicker().pickMedia();
+      if (picked == null) return;
+      final bytes = await picked.readAsBytes();
+      if (bytes.isEmpty || bytes.length > 50 * 1024 * 1024) {
+        throw Exception('Choose a non-empty image or video smaller than 50 MB.');
+      }
+      final userId = db.auth.currentUser!.id;
+      final name = picked.name;
+      final ext = name.contains('.') ? name.split('.').last.toLowerCase() : 'jpg';
+      final isVideo = ['mp4', 'mov', 'm4v', 'webm'].contains(ext);
+      final mime = isVideo
+          ? (ext == 'mov' ? 'video/quicktime' : 'video/mp4')
+          : (ext == 'png' ? 'image/png' : ext == 'webp' ? 'image/webp' : 'image/jpeg');
+      final path = '$userId/chat/${widget.conversationId}/${DateTime.now().microsecondsSinceEpoch}.$ext';
+      await db.storage.from('nexora-media').uploadBinary(
+        path, bytes, fileOptions: FileOptions(contentType: mime, upsert: false),
+      );
+      await db.from('messages').insert({
+        'conversation_id': widget.conversationId,
+        'sender_user_id': userId,
+        'message_type': isVideo ? 'video' : 'image',
+        'body': isVideo ? 'Video attachment' : 'Photo attachment',
+        'media_path': path,
+      });
+    } catch (e) {
+      if (mounted) setState(() => error = e.toString());
+    } finally {
+      if (mounted) setState(() => sending = false);
+    }
+  }
+
   Future<void> send() async {
     final text = message.text.trim();
     if (text.isEmpty || sending) return;
@@ -503,7 +540,26 @@ class _ConversationScreenState extends State<ConversationScreen> {
                     decoration: BoxDecoration(color: mine ? const Color(0xFF34436B) : const Color(0xFF202635),
                       borderRadius: BorderRadius.circular(16)),
                     child: Column(crossAxisAlignment: CrossAxisAlignment.end, mainAxisSize: MainAxisSize.min, children: [
-                      Text((item['body'] ?? '').toString()),
+                      if (item['media_path'] != null)
+                        FutureBuilder<String>(
+                          future: db.storage.from('nexora-media').createSignedUrl(item['media_path'].toString(), 900),
+                          builder: (context, mediaSnapshot) => mediaSnapshot.hasData
+                            ? InkWell(
+                                onTap: () => showDialog<void>(context: context, builder: (ctx) => AlertDialog(
+                                  title: Text(item['message_type'] == 'video' ? 'Video attachment' : 'Photo attachment'),
+                                  content: SelectableText(mediaSnapshot.data!),
+                                  actions: [TextButton(onPressed: () => Navigator.pop(ctx), child: const Text('Close'))],
+                                )),
+                                child: Row(mainAxisSize: MainAxisSize.min, children: [
+                                  Icon(item['message_type'] == 'video' ? Icons.video_file_outlined : Icons.image_outlined, size: 18),
+                                  const SizedBox(width: 6),
+                                  Text(item['message_type'] == 'video' ? 'Open video' : 'Open photo'),
+                                ]),
+                              )
+                            : const Padding(padding: EdgeInsets.all(6), child: SizedBox(width: 18, height: 18, child: CircularProgressIndicator(strokeWidth: 2))),
+                        )
+                      else
+                        Text((item['body'] ?? '').toString()),
                       if (item['edited_at'] != null)
                         const Text('Edited', style: TextStyle(fontSize: 10, color: Colors.white54)),
                     ]))),
@@ -513,6 +569,11 @@ class _ConversationScreenState extends State<ConversationScreen> {
         if (error != null) Padding(padding: const EdgeInsets.symmetric(horizontal: 12), child: Text(error!, style: const TextStyle(color: Colors.redAccent))),
         SafeArea(top: false, child: Padding(padding: const EdgeInsets.fromLTRB(12, 8, 12, 12),
           child: Row(children: [
+            IconButton(
+              tooltip: 'Attach photo or video',
+              onPressed: sending ? null : sendAttachment,
+              icon: const Icon(Icons.attach_file),
+            ),
             Expanded(child: TextField(controller: message, minLines: 1, maxLines: 4,
               decoration: const InputDecoration(hintText: 'Write a message', border: OutlineInputBorder()))),
             const SizedBox(width: 8),
