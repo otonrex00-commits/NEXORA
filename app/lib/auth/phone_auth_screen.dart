@@ -1,6 +1,7 @@
 import 'package:material_ui/material_ui.dart';
 import 'package:supabase_flutter/supabase_flutter.dart';
 import 'package:country_picker/country_picker.dart';
+import '../admin/admin_screen.dart';
 
 class PhoneAuthScreen extends StatefulWidget {
   const PhoneAuthScreen({super.key});
@@ -164,6 +165,14 @@ class _PhoneAuthScreenState extends State<PhoneAuthScreen> {
                       setState(() { registering = !registering; errorText = null; }),
                       child: Text(registering ? 'Already registered? Sign in' :
                         'New to NEXORA? Create an account')),
+                    const SizedBox(height: 8),
+                    TextButton.icon(
+                      onPressed: busy ? null : () => Navigator.of(context).push(
+                        MaterialPageRoute<void>(builder: (_) => const AdminLoginScreen()),
+                      ),
+                      icon: const Icon(Icons.admin_panel_settings_outlined, size: 18),
+                      label: const Text('Administrator access'),
+                    ),
                   ] else ...[
                     TextField(controller: code, keyboardType: TextInputType.number,
                       decoration: const InputDecoration(
