@@ -44,7 +44,7 @@ class _DestinationScreenState extends State<DestinationScreen> {
     try {
       switch (widget.index) {
         case 0:
-          final data = await db.from('posts').select('id,author_user_id,body,media_paths,created_at,profiles!posts_author_user_id_fkey(username,display_name,avatar_path),identities!posts_identity_id_fkey(display_name,identity_type)').eq('visibility', 'public').order('created_at', ascending: false).limit(40);
+          final data = await db.from('posts').select('id,author_user_id,body,media_paths,created_at,profiles!posts_author_profile_fkey(username,display_name,avatar_path),identities!posts_identity_id_fkey(display_name,identity_type)').eq('visibility', 'public').order('created_at', ascending: false).limit(40);
           rows = List<Map<String, dynamic>>.from(data);
           break;
         case 1:
