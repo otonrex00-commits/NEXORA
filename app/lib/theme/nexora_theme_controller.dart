@@ -111,12 +111,12 @@ class NexoraThemeController extends ChangeNotifier {
           ),
       scaffoldBackgroundColor: _isLight
         ? NexoraDesignTokens.lightBackground
-        : NexoraDesignTokens.navy,
+        : NexoraDesignTokens.black,
       dividerColor: _isLight ? const Color(0xFFDCE2EC) : const Color(0xFF2A3448),
       appBarTheme: AppBarTheme(
         backgroundColor: _isLight
           ? NexoraDesignTokens.lightBackground
-          : NexoraDesignTokens.navy,
+          : NexoraDesignTokens.black,
         foregroundColor: scheme.onSurface,
         elevation: 0,
         centerTitle: false,
