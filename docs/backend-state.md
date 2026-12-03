@@ -54,3 +54,4 @@ The original 23-table schema predates the repository and still needs a carefully
 - Payments, video CDN/transcoding, WebRTC, SMS/email, push notifications and AI inference need provider setup and integration tests.
 
 - `20261203181252_create_private_nexora_media_storage`
+- `20261203181521_index_uncovered_foreign_keys`
