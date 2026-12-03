@@ -169,7 +169,8 @@ class _DestinationScreenState extends State<DestinationScreen> {
 
   Future<void> publishPost() async {
     final body = composer.text.trim();
-    if (body.isEmpty) return;
+    // A photo-only post is valid; only block an entirely empty composer.
+    if (body.isEmpty && _postImage == null) return;
     setState(() { loading = true; error = null; });
     try {
       final userId = db.auth.currentUser!.id;
