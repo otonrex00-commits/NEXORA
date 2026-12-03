@@ -461,6 +461,12 @@ class _ConversationScreenState extends State<ConversationScreen> {
         : List<Map<String, dynamic>>.from(await db.from('profiles')
             .select('id,username,display_name').inFilter('id', ids));
       final byId = {for (final profile in profiles) profile['id'].toString(): profile};
+      final ownMembership = rows.where((row) =>
+        row['user_id'].toString() == db.auth.currentUser!.id).firstOrNull;
+      final conversation = await db.from('conversations').select('conversation_type')
+        .eq('id', widget.conversationId).maybeSingle();
+      final canAddMembers = conversation?['conversation_type'] == 'group'
+        && ownMembership?['member_role'] == 'owner';
       if (!mounted) return;
       await showModalBottomSheet<void>(
         context: context,
@@ -472,6 +478,15 @@ class _ConversationScreenState extends State<ConversationScreen> {
             children: [
               const Text('Conversation members', style: TextStyle(fontSize: 18, fontWeight: FontWeight.w800)),
               const SizedBox(height: 12),
+              if (canAddMembers)
+                ListTile(
+                  leading: const Icon(Icons.person_add_alt_1),
+                  title: const Text('Add people'),
+                  onTap: () {
+                    Navigator.pop(ctx);
+                    addMembers();
+                  },
+                ),
               ...rows.map((row) {
                 final profile = byId[row['user_id'].toString()] ?? {};
                 final username = profile['username']?.toString();
@@ -486,6 +501,65 @@ class _ConversationScreenState extends State<ConversationScreen> {
             ],
           ),
         ),
+      );
+    } catch (e) {
+      if (mounted) setState(() => error = e.toString());
+    }
+  }
+
+  Future<void> addMembers() async {
+    final controller = TextEditingController();
+    final input = await showDialog<String>(
+      context: context,
+      builder: (ctx) => AlertDialog(
+        title: const Text('Add people to group'),
+        content: TextField(
+          controller: controller,
+          minLines: 1,
+          maxLines: 4,
+          decoration: const InputDecoration(
+            hintText: '@alex, @sam',
+            helperText: 'Separate usernames with commas',
+          ),
+        ),
+        actions: [
+          TextButton(onPressed: () => Navigator.pop(ctx), child: const Text('Cancel')),
+          FilledButton(onPressed: () => Navigator.pop(ctx, controller.text), child: const Text('Add')),
+        ],
+      ),
+    );
+    controller.dispose();
+    if (input == null || input.trim().isEmpty) return;
+    try {
+      final handles = input.split(',')
+        .map((value) => value.trim().replaceFirst(RegExp(r'^@'), '').toLowerCase())
+        .where((value) => value.isNotEmpty).toSet();
+      final existing = await db.from('conversation_members').select('user_id')
+        .eq('conversation_id', widget.conversationId);
+      final existingIds = List<Map<String, dynamic>>.from(existing)
+        .map((row) => row['user_id'].toString()).toSet();
+      final additions = <Map<String, dynamic>>[];
+      for (final handle in handles) {
+        final profile = await db.from('profiles').select('id')
+          .eq('username', handle).maybeSingle();
+        if (profile == null) throw Exception('No NEXORA account found for @$handle.');
+        final userId = profile['id'].toString();
+        if (existingIds.contains(userId)) continue;
+        additions.add({
+          'conversation_id': widget.conversationId,
+          'user_id': userId,
+          'member_role': 'member',
+        });
+      }
+      if (additions.isEmpty) {
+        if (mounted) ScaffoldMessenger.of(context).showSnackBar(
+          const SnackBar(content: Text('Everyone entered is already in this group.')),
+        );
+        return;
+      }
+      await db.from('conversation_members').insert(additions);
+      if (mounted) ScaffoldMessenger.of(context).showSnackBar(
+        SnackBar(content: Text('${additions.length} member(s) added.')),
       );
     } catch (e) {
       if (mounted) setState(() => error = e.toString());
