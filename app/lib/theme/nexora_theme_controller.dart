@@ -88,6 +88,14 @@ class NexoraThemeController extends ChangeNotifier {
       textTheme: (_isLight ? ThemeData.light().textTheme : ThemeData.dark().textTheme)
           .apply(bodyColor: scheme.onSurface, displayColor: scheme.onSurface)
           .copyWith(
+            bodyLarge: (_isLight ? ThemeData.light().textTheme.bodyLarge : ThemeData.dark().textTheme.bodyLarge)
+                ?.copyWith(fontWeight: FontWeight.w600),
+            bodyMedium: (_isLight ? ThemeData.light().textTheme.bodyMedium : ThemeData.dark().textTheme.bodyMedium)
+                ?.copyWith(fontWeight: FontWeight.w600),
+            labelLarge: (_isLight ? ThemeData.light().textTheme.labelLarge : ThemeData.dark().textTheme.labelLarge)
+                ?.copyWith(fontWeight: FontWeight.w700),
+            labelMedium: (_isLight ? ThemeData.light().textTheme.labelMedium : ThemeData.dark().textTheme.labelMedium)
+                ?.copyWith(fontWeight: FontWeight.w700),
             bodySmall: (_isLight ? ThemeData.light().textTheme.bodySmall : ThemeData.dark().textTheme.bodySmall)
                 ?.copyWith(color: scheme.onSurfaceVariant, fontWeight: FontWeight.w600),
             labelSmall: (_isLight ? ThemeData.light().textTheme.labelSmall : ThemeData.dark().textTheme.labelSmall)
