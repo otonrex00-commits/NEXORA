@@ -43,6 +43,7 @@ The original 23-table schema predates the repository and still needs a carefully
 - Security advisor currently reports no security lints.
 - All 36 public tables have RLS enabled; every policy still requires functional tests with multiple accounts.
 - Call invitations are restricted to the session creator.
+- Conversation members can view the roster only for conversations they belong to, through a private security-definer membership check.
 - Message and Circle-post access checks are correlated to the specific conversation or Circle; comments and reactions inherit post visibility.
 - Private Circles are visible to their members through a restricted security-definer membership check.
 - A partial unique index enforces at most one active identity per account.
@@ -56,3 +57,4 @@ The original 23-table schema predates the repository and still needs a carefully
 - `20261203181252_create_private_nexora_media_storage`
 - `20261203181521_index_uncovered_foreign_keys`
 - `20261203182000_allow_message_sender_edit_delete`
+- `20261203182500_allow_conversation_members_to_view_shared_roster`
