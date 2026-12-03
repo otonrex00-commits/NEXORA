@@ -155,7 +155,7 @@ class _AdminDashboardScreenState extends State<AdminDashboardScreen> {
 
       if (canSupport) {
         final rows = await _adminDb.from('support_tickets').select(
-          'id,owner_user_id,subject,description,category,priority,status,created_at,admin_response')
+          'id,owner_user_id,subject,description,category,priority,status,created_at,admin_response,support_ticket_messages(id,sender_user_id,body,created_at)')
           .inFilter('status', ['open', 'in_progress', 'waiting_user'])
           .order('created_at', ascending: false).limit(100);
         tickets = List<Map<String, dynamic>>.from(rows);
@@ -410,6 +410,11 @@ class _AdminDashboardScreenState extends State<AdminDashboardScreen> {
     controller.dispose();
     if (reply == null || reply.isEmpty) return;
     try {
+      await _adminDb.from('support_ticket_messages').insert({
+        'ticket_id': ticket['id'],
+        'sender_user_id': adminId,
+        'body': reply,
+      });
       await _adminDb.from('support_tickets').update({
         'admin_response': reply,
         'status': 'waiting_user',
@@ -558,6 +563,15 @@ class _AdminDashboardScreenState extends State<AdminDashboardScreen> {
                   style: const TextStyle(fontWeight: FontWeight.w700)),
                 const SizedBox(height: 6),
                 Text(t['description'].toString()),
+                const SizedBox(height: 8),
+                ...((t['support_ticket_messages'] as List<dynamic>?) ?? [])
+                    .map((message) => Padding(
+                      padding: const EdgeInsets.symmetric(vertical: 4),
+                      child: Text(
+                        '${message['sender_user_id'] == adminId ? 'You' : 'User'}: ${message['body']}',
+                        style: const TextStyle(fontSize: 12, color: Colors.white70),
+                      ),
+                    )),
                 const SizedBox(height: 6),
                 Text('${t['category']} · ${t['priority']} · ${t['status']}',
                   style: const TextStyle(color: Colors.white60, fontSize: 12)),
