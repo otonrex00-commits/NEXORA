@@ -13,23 +13,51 @@ class _StreamScreenState extends State<StreamScreen> {
   final picker = ImagePicker();
   final title = TextEditingController();
   final description = TextEditingController();
+  final channelName = TextEditingController();
   bool busy = false;
   String? error;
+  String? selectedChannelId;
+  List<Map<String, dynamic>> channels = [];
   List<Map<String, dynamic>> videos = [];
 
   @override
   void initState() { super.initState(); load(); }
   @override
-  void dispose() { title.dispose(); description.dispose(); super.dispose(); }
+  void dispose() { title.dispose(); description.dispose(); channelName.dispose(); super.dispose(); }
 
   Future<void> load() async {
     try {
-      final data = await db.from('video_library_items')
-        .select('id,title,description,status,visibility,created_at')
-        .eq('owner_user_id', db.auth.currentUser!.id)
-        .order('created_at', ascending: false).limit(50);
-      if (mounted) setState(() => videos = List<Map<String, dynamic>>.from(data));
+      final userId = db.auth.currentUser!.id;
+      final results = await Future.wait([
+        db.from('video_library_items').select('id,title,description,status,visibility,created_at,channel_id')
+          .eq('owner_user_id', userId).order('created_at', ascending: false).limit(50),
+        db.from('video_channels').select('id,name,description,visibility,created_at')
+          .eq('owner_user_id', userId).order('created_at', ascending: false).limit(30),
+      ]);
+      if (mounted) setState(() {
+        videos = List<Map<String, dynamic>>.from(results[0]);
+        channels = List<Map<String, dynamic>>.from(results[1]);
+        if (selectedChannelId != null && !channels.any((c) => c['id'].toString() == selectedChannelId)) selectedChannelId = null;
+      });
     } catch (e) { if (mounted) setState(() => error = e.toString()); }
+  }
+
+  Future<void> createChannel() async {
+    final name = channelName.text.trim();
+    if (name.length < 2) { setState(() => error = 'Enter a channel name.'); return; }
+    setState(() { busy = true; error = null; });
+    try {
+      final row = await db.from('video_channels').insert({
+        'owner_user_id': db.auth.currentUser!.id,
+        'name': name,
+        'description': 'NEXORA creator channel',
+        'visibility': 'private',
+      }).select('id').single();
+      channelName.clear();
+      selectedChannelId = row['id'].toString();
+      await load();
+    } catch (e) { if (mounted) setState(() => error = 'Unable to create channel: $e'); }
+    finally { if (mounted) setState(() => busy = false); }
   }
 
   Future<void> upload() async {
@@ -58,6 +86,7 @@ class _StreamScreenState extends State<StreamScreen> {
       }).select('id').single();
       await db.from('video_library_items').insert({
         'owner_user_id': userId, 'media_asset_id': media['id'],
+        'channel_id': selectedChannelId,
         'title': name, 'description': description.text.trim(),
         'status': 'processing', 'visibility': 'private',
       });
@@ -78,7 +107,22 @@ class _StreamScreenState extends State<StreamScreen> {
     body: ListView(padding: const EdgeInsets.all(20), children: [
       const Text('Your videos and creator library', style: TextStyle(fontSize: 20, fontWeight: FontWeight.w800)),
       const SizedBox(height: 8),
-      const Text('Uploads are private by default. Public playback will be enabled after secure transcoding and streaming are connected.'),
+      const Text('Create a channel, organise your videos and prepare releases. Uploads remain private until secure transcoding, moderation and playback are connected.'),
+      const SizedBox(height: 18),
+      Card(child: Padding(padding: const EdgeInsets.all(14), child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
+        const Text('Creator channel', style: TextStyle(fontSize: 17, fontWeight: FontWeight.w800)),
+        const SizedBox(height: 8),
+        if (channels.isNotEmpty) DropdownButtonFormField<String>(value: selectedChannelId,
+          decoration: const InputDecoration(labelText: 'Attach upload to channel', border: OutlineInputBorder()),
+          items: channels.map((channel) => DropdownMenuItem(value: channel['id'].toString(), child: Text(channel['name'].toString()))).toList(),
+          onChanged: (value) => setState(() => selectedChannelId = value)),
+        if (channels.isEmpty) const Text('You have not created a channel yet.'),
+        const SizedBox(height: 8),
+        TextField(controller: channelName, decoration: const InputDecoration(labelText: 'New channel name', border: OutlineInputBorder())),
+        const SizedBox(height: 8),
+        Align(alignment: Alignment.centerRight, child: OutlinedButton.icon(onPressed: busy ? null : createChannel,
+          icon: const Icon(Icons.add), label: const Text('Create channel'))),
+      ]))),
       const SizedBox(height: 18),
       TextField(controller: title, decoration: const InputDecoration(labelText: 'Video title', border: OutlineInputBorder())),
       const SizedBox(height: 10),
@@ -97,7 +141,7 @@ class _StreamScreenState extends State<StreamScreen> {
       ...videos.map((video) => Card(child: ListTile(
         leading: const Icon(Icons.video_file_outlined),
         title: Text(video['title'].toString()),
-        subtitle: Text('${video['status']} · ${video['visibility']}'),
+        subtitle: Text('${video['status']} · ${video['visibility']}${video['channel_id'] == null ? ' · No channel' : ' · Channel attached'}'),
       ))),
     ]),
   );
