@@ -25,7 +25,7 @@ Only a trusted project owner should perform this grant. The mobile app cannot in
 
 ## Security notes
 
-- Rotate the temporary password supplied during setup before production use; use a unique password and enable MFA for the administrator account.
+- Rotate the temporary password supplied during setup before production use; use a unique password. MFA enrollment and AAL2 enforcement in the NEXORA admin sign-in flow are still a production prerequisite and are not yet enforced by the app.
 - Admin sign-in is separate from public registration. The backend checks the active administrator role after authentication.
 - Admin tools do not expose passwords, wallet balances or ledger controls, or private message contents. The message-removal service reads only a reported message's media path when it needs to remove an attachment; it never reads the message body.
 - Role boundaries are enforced by database RLS, not just by hidden UI: \`owner\` and \`admin\` can access moderation, support and audit; \`moderator\` can access reports, restrictions and appeals; \`support\` can access support tickets and support conversations only.
