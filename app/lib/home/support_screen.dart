@@ -37,10 +37,12 @@ class _SupportScreenState extends State<SupportScreen> {
         'id,subject,category,priority,status,created_at,admin_response,support_ticket_messages(id,sender_user_id,body,created_at)')
         .eq('owner_user_id', db.auth.currentUser!.id)
         .order('created_at', ascending: false).limit(50);
-      if (mounted) setState(() {
-        tickets = List<Map<String, dynamic>>.from(rows);
-        loading = false;
-      });
+      if (mounted) {
+        setState(() {
+          tickets = List<Map<String, dynamic>>.from(rows);
+          loading = false;
+        });
+      }
     } catch (e) {
       if (mounted) {
         setState(() { error = e.toString(); loading = false; });
@@ -102,9 +104,11 @@ class _SupportScreenState extends State<SupportScreen> {
       });
       subject.clear();
       description.clear();
-      if (mounted) ScaffoldMessenger.of(context).showSnackBar(
-        const SnackBar(content: Text('Your support request has been submitted.')),
-      );
+      if (mounted) {
+        ScaffoldMessenger.of(context).showSnackBar(
+          const SnackBar(content: Text('Your support request has been submitted.')),
+        );
+      }
       await loadTickets();
     } catch (e) {
       if (mounted) {
