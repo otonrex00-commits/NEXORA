@@ -127,9 +127,14 @@ class _DestinationScreenState extends State<DestinationScreen> {
 
   Future<void> joinCircle(String circleId) async {
     try {
-      await db.from('circle_members').upsert({
-        'circle_id': circleId, 'user_id': db.auth.currentUser!.id, 'member_role': 'member',
-      }, onConflict: 'circle_id,user_id');
+      final userId = db.auth.currentUser!.id;
+      final existing = await db.from('circle_members').select('circle_id')
+        .eq('circle_id', circleId).eq('user_id', userId).maybeSingle();
+      if (existing == null) {
+        await db.from('circle_members').insert({
+          'circle_id': circleId, 'user_id': userId, 'member_role': 'member',
+        });
+      }
       if (mounted) ScaffoldMessenger.of(context).showSnackBar(const SnackBar(content: Text('Circle joined.')));
     } catch (e) {
       if (mounted) setState(() => error = e.toString());
