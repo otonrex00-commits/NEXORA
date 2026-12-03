@@ -61,7 +61,28 @@ class _PhoneAuthScreenState extends State<PhoneAuthScreen> {
     }
   }
 
+  Future<void> resendCode() async {
+    setState(() { busy = true; errorText = null; });
+    try {
+      final nationalNumber = phone.text.replaceAll(RegExp(r'[^0-9]'), '').replaceFirst(RegExp(r'^0+'), '');
+      await Supabase.instance.client.auth.resend(
+        type: OtpType.sms, phone: '$countryCode$nationalNumber',
+      );
+      if (mounted) setState(() => errorText = 'A new code has been requested.');
+    } on AuthException catch (e) {
+      if (mounted) setState(() => errorText = e.message);
+    } catch (e) {
+      if (mounted) setState(() => errorText = e.toString());
+    } finally {
+      if (mounted) setState(() => busy = false);
+    }
+  }
+
   Future<void> verifyPhone() async {
+    if (code.text.trim().length != 6) {
+      setState(() => errorText = 'Enter the six-digit code.');
+      return;
+    }
     setState(() { busy = true; errorText = null; });
     try {
       await Supabase.instance.client.auth.verifyOTP(
@@ -150,6 +171,8 @@ class _PhoneAuthScreenState extends State<PhoneAuthScreen> {
                     const SizedBox(height: 18),
                     FilledButton(onPressed: busy ? null : verifyPhone,
                       child: Text(busy ? 'Verifying...' : 'Verify phone')),
+                    TextButton(onPressed: busy ? null : resendCode,
+                      child: const Text('Resend code')),
                   ],
                   if (errorText != null) ...[
                     const SizedBox(height: 16),
