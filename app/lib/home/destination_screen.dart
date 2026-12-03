@@ -419,6 +419,50 @@ class _ConversationScreenState extends State<ConversationScreen> {
   @override
   void dispose() { message.dispose(); super.dispose(); }
 
+  Future<void> showMembers() async {
+    try {
+      final members = await db.from('conversation_members')
+        .select('user_id,member_role,joined_at')
+        .eq('conversation_id', widget.conversationId)
+        .order('joined_at');
+      final rows = List<Map<String, dynamic>>.from(members);
+      final ids = rows.map((row) => row['user_id'].toString()).toList();
+      final profiles = ids.isEmpty
+        ? <Map<String, dynamic>>[]
+        : List<Map<String, dynamic>>.from(await db.from('profiles')
+            .select('id,username,display_name').inFilter('id', ids));
+      final byId = {for (final profile in profiles) profile['id'].toString(): profile};
+      if (!mounted) return;
+      await showModalBottomSheet<void>(
+        context: context,
+        showDragHandle: true,
+        builder: (ctx) => SafeArea(
+          child: ListView(
+            shrinkWrap: true,
+            padding: const EdgeInsets.fromLTRB(16, 8, 16, 24),
+            children: [
+              const Text('Conversation members', style: TextStyle(fontSize: 18, fontWeight: FontWeight.w800)),
+              const SizedBox(height: 12),
+              ...rows.map((row) {
+                final profile = byId[row['user_id'].toString()] ?? {};
+                final username = profile['username']?.toString();
+                final display = profile['display_name']?.toString();
+                return ListTile(
+                  leading: const CircleAvatar(child: Icon(Icons.person_outline)),
+                  title: Text((display?.isNotEmpty == true ? display : username) ?? 'NEXORA member'),
+                  subtitle: Text(username == null ? row['member_role'].toString() : '@$username · ${row['member_role']}'),
+                  trailing: row['member_role'] == 'owner' ? const Icon(Icons.shield_outlined) : null,
+                );
+              }),
+            ],
+          ),
+        ),
+      );
+    } catch (e) {
+      if (mounted) setState(() => error = e.toString());
+    }
+  }
+
   Future<void> editMessage(Map<String, dynamic> item) async {
     final controller = TextEditingController(text: item['body'].toString());
     final edited = await showDialog<String>(context: context, builder: (ctx) => AlertDialog(
@@ -512,7 +556,16 @@ class _ConversationScreenState extends State<ConversationScreen> {
     final stream = db.from('messages').stream(primaryKey: ['id'])
       .eq('conversation_id', widget.conversationId).order('created_at');
     return Scaffold(
-      appBar: AppBar(title: Text(widget.title)),
+      appBar: AppBar(
+        title: Text(widget.title),
+        actions: [
+          IconButton(
+            tooltip: 'Conversation members',
+            onPressed: showMembers,
+            icon: const Icon(Icons.group_outlined),
+          ),
+        ],
+      ),
       body: Column(children: [
         Expanded(child: StreamBuilder<List<Map<String, dynamic>>>(
           stream: stream,
