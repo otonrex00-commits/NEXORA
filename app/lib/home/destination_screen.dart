@@ -44,7 +44,7 @@ class _DestinationScreenState extends State<DestinationScreen> {
     try {
       switch (widget.index) {
         case 0:
-          final data = await db.from('posts').select('id,author_user_id,body,media_paths,created_at,profiles!posts_author_user_id_fkey(username,display_name,avatar_path)').eq('visibility', 'public').order('created_at', ascending: false).limit(40);
+          final data = await db.from('posts').select('id,author_user_id,body,media_paths,created_at,profiles!posts_author_user_id_fkey(username,display_name,avatar_path),identities!posts_identity_id_fkey(display_name,identity_type)').eq('visibility', 'public').order('created_at', ascending: false).limit(40);
           rows = List<Map<String, dynamic>>.from(data);
           break;
         case 1:
@@ -247,7 +247,8 @@ class _DestinationScreenState extends State<DestinationScreen> {
   Widget _rowCard(int index, Map<String, dynamic> row) {
     if (index == 0) {
       final profile = row['profiles'] as Map<String, dynamic>? ?? {};
-      final name = (profile['display_name'] ?? profile['username'] ?? 'NEXORA member').toString();
+      final identity = row['identities'] as Map<String, dynamic>? ?? {};
+      final name = (identity['display_name'] ?? profile['display_name'] ?? profile['username'] ?? 'NEXORA member').toString();
       return Card(color: const Color(0xFF191F2D), margin: const EdgeInsets.only(bottom: 12),
         child: Padding(padding: const EdgeInsets.all(16), child: Column(
           crossAxisAlignment: CrossAxisAlignment.start, children: [
