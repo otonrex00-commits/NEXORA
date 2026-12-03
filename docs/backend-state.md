@@ -64,3 +64,20 @@ The original 23-table schema predates the repository and still needs a carefully
 - `20261203182108_harden_conversation_membership_helper_search_path`
 - `20261203182203_allow_conversation_members_to_read_shared_attachments`
 - `20261203183500_allow_safe_group_member_removal_and_leave`
+
+
+## Wallet and digital commerce implementation boundary
+
+The Wallet is a community-wide destination for all registered users. Standard accounts should be able to view balances/history and, where country/provider eligibility permits, fund wallets, send eligible payments or gifts, purchase digital goods/subscriptions, and receive money. Creator/business earnings, sales reports and payouts are additional eligibility-gated capabilities, not the definition of Wallet access.
+
+The current `wallet_accounts` and `wallet_transactions` tables are only a foundation. A pending NGN account created by `nexora-bootstrap` is a placeholder, not stored value and not proof that funding, transfers, purchases or withdrawals work. Before enabling real money, implement and independently review the server-side ledger model, provider payment intents/webhooks, idempotency, settlement reconciliation, limits, risk controls, refunds/reversals, audit trails and country-specific compliance. No client may write authoritative balances or ledger entries.
+
+The Digital Store should become the canonical catalogue and entitlement-management surface for themes, wallpapers, profile designs, emoji/sticker collections, chat personalisation, optional storage/services and subscriptions. Purchases must create server-verified entitlements; a client preference must not unlock paid products. Follow applicable Apple/Google billing rules for digital goods and supported local payment rails where allowed. Core messaging and basic account access remain available without a paid plan.
+
+The AI assistant must remain technically isolated from Wallet balances, transaction history, payment routes, purchase actions and payout operations for every user role.
+
+## Design system implementation boundary
+
+The product baseline now requires mature-luxury visual language, deep navy/charcoal and refined neutral surfaces, silver/soft-white typography, restrained electric-blue/violet accents, consistent professional icons, restrained motion and spacious 8pt-grid layouts. Both dark and light themes are launch requirements; dark is the default and light must be designed as a first-class experience. Shared tokens and component states must be used across all destinations. Maintain WCAG AA contrast, readable type, 44px touch targets and explicit loading/empty/error/offline states. The fixed launch logo/animation remains outside user theme tokens.
+
+These are product requirements, not claims that payment-provider, store, ledger, entitlement or full design-system integrations are already complete.
