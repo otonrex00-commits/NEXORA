@@ -461,8 +461,9 @@ class _ConversationScreenState extends State<ConversationScreen> {
         : List<Map<String, dynamic>>.from(await db.from('profiles')
             .select('id,username,display_name').inFilter('id', ids));
       final byId = {for (final profile in profiles) profile['id'].toString(): profile};
-      final ownMembership = rows.where((row) =>
-        row['user_id'].toString() == db.auth.currentUser!.id).firstOrNull;
+      final ownMembershipRows = rows.where((row) =>
+        row['user_id'].toString() == db.auth.currentUser!.id).toList();
+      final ownMembership = ownMembershipRows.isEmpty ? null : ownMembershipRows.first;
       final conversation = await db.from('conversations').select('conversation_type')
         .eq('id', widget.conversationId).maybeSingle();
       final canAddMembers = conversation?['conversation_type'] == 'group'
@@ -484,7 +485,7 @@ class _ConversationScreenState extends State<ConversationScreen> {
                   title: const Text('Add people'),
                   onTap: () {
                     Navigator.pop(ctx);
-                    addMembers();
+                    unawaited(addMembers());
                   },
                 ),
               ...rows.map((row) {
