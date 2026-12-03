@@ -1,6 +1,7 @@
 import 'package:material_ui/material_ui.dart';
 import 'package:supabase_flutter/supabase_flutter.dart';
 import 'destination_screen.dart';
+import 'wallet_screen.dart';
 
 class NexoraHome extends StatefulWidget {
   const NexoraHome({super.key});
@@ -25,6 +26,7 @@ class _NexoraHomeState extends State<NexoraHome> {
       appBar: AppBar(
         title: const Text('NEXORA', style: TextStyle(fontWeight: FontWeight.w800, letterSpacing: 2)),
         actions: [
+          IconButton(tooltip: 'Wallet', onPressed: () => Navigator.of(context).push(MaterialPageRoute<void>(builder: (_) => const WalletScreen())), icon: const Icon(Icons.account_balance_wallet_outlined)),
           IconButton(tooltip: 'Notifications', onPressed: () => _openUtility('Notifications',
             'Your activity alerts, follows, messages and account updates.'), icon: const Icon(Icons.notifications_none)),
           IconButton(tooltip: 'My identity', onPressed: () => _openUtility('Identity',
