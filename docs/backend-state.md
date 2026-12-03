@@ -25,6 +25,7 @@ Applied additive migrations are tracked in Supabase and in `supabase/migrations/
 - `20261203175950_allow_private_circle_membership_visibility`
 - `20261203180056_enforce_single_active_identity`
 - `20261203180147_move_circle_membership_helper_to_private_schema`
+- `20261203180259_limit_account_to_personal_and_business_identities`
 
 The original 23-table schema predates the repository and still needs a carefully reviewed baseline export of its full DDL, indexes, triggers, grants and policies. Do not reset or replay the live database to reconstruct it.
 
