@@ -43,9 +43,7 @@ class _AdminLoginScreenState extends State<AdminLoginScreen> {
         throw Exception('This account has not been granted NEXORA administrator access.');
       }
       if (!mounted) return;
-      Navigator.of(context).pushReplacement(MaterialPageRoute<void>(
-        builder: (_) => const AdminDashboardScreen(),
-      ));
+      Navigator.of(context).pop();
     } on AuthException catch (e) {
       if (mounted) setState(() => error = e.message);
     } catch (e) {
