@@ -1,5 +1,6 @@
 import 'package:material_ui/material_ui.dart';
 import 'package:supabase_flutter/supabase_flutter.dart';
+import 'destination_screen.dart';
 
 class GroupConversationScreen extends StatefulWidget {
   const GroupConversationScreen({super.key});
