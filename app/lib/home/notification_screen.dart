@@ -47,7 +47,7 @@ class _NotificationScreenState extends State<NotificationScreen> {
           final unread = item['read_at'] == null;
           return Card(child: ListTile(
             leading: Icon(unread ? Icons.notifications_active_outlined : Icons.notifications_none,
-              color: unread ? const Color(0xFF9BAAFF) : Colors.white38),
+              color: unread ? const Color(0xFF9BAAFF) : Theme.of(context).colorScheme.onSurfaceVariant),
             title: Text((item['title'] ?? item['notification_type'] ?? 'Update').toString()),
             subtitle: Text((item['body'] ?? '').toString()),
             trailing: unread ? TextButton(onPressed: () => markRead(item['id'].toString()), child: const Text('Read')) : null,

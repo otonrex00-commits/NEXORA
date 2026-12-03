@@ -321,7 +321,7 @@ class _DestinationScreenState extends State<DestinationScreen> {
         children: [
           Text(titles[index], style: const TextStyle(color: Color(0xFF9CA8C7), letterSpacing: 2, fontWeight: FontWeight.w800)),
           const SizedBox(height: 8),
-          Text(descriptions[index], style: Theme.of(context).textTheme.titleMedium?.copyWith(color: Colors.white70)),
+          Text(descriptions[index], style: Theme.of(context).textTheme.titleMedium?.copyWith(color: Theme.of(context).colorScheme.onSurfaceVariant)),
           const SizedBox(height: 22),
           if (index == 1) ...[
             Card(child: ListTile(
@@ -429,7 +429,7 @@ class _DestinationScreenState extends State<DestinationScreen> {
               Expanded(child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
                 Text(name, style: const TextStyle(fontWeight: FontWeight.w700)),
                 if ((profile['username'] ?? '').toString().isNotEmpty)
-                  Text('@${profile['username']}', style: const TextStyle(color: Colors.white54, fontSize: 12)),
+                  Text('@${profile['username']}', style: TextStyle(color: Theme.of(context).colorScheme.onSurfaceVariant, fontSize: 12, fontWeight: FontWeight.w600)),
               ])),
               if (row['author_user_id'] != db.auth.currentUser!.id) ...[
                 TextButton(
@@ -456,7 +456,7 @@ class _DestinationScreenState extends State<DestinationScreen> {
             const SizedBox(height: 10),
             Text((row['body'] ?? '').toString()),
             const SizedBox(height: 12),
-            Text(_date(row['created_at']), style: const TextStyle(color: Colors.white38, fontSize: 11)),
+            Text(_date(row['created_at']), style: TextStyle(color: Theme.of(context).colorScheme.onSurfaceVariant, fontSize: 12, fontWeight: FontWeight.w600)),
             const Divider(height: 20),
             Row(children: [
               TextButton.icon(onPressed: () => toggleLike(row['id'].toString()),
@@ -517,22 +517,22 @@ class _DestinationScreenState extends State<DestinationScreen> {
 
   Widget _emptyState(int index) => Padding(padding: const EdgeInsets.symmetric(vertical: 28),
     child: Column(children: [
-      Icon(index == 0 ? Icons.dynamic_feed_outlined : index == 2 ? Icons.forum_outlined : Icons.explore_outlined, size: 34, color: Colors.white38),
+      Icon(index == 0 ? Icons.dynamic_feed_outlined : index == 2 ? Icons.forum_outlined : Icons.explore_outlined, size: 34, color: Theme.of(context).colorScheme.onSurfaceVariant),
       const SizedBox(height: 10),
       Text(index == 0 ? 'No public posts yet' : index == 1 ? 'No public videos yet' : index == 2 ? 'Your conversations will appear here' : 'No public Circles yet',
-        style: const TextStyle(color: Colors.white70)),
+        style: const TextStyle(color: Theme.of(context).colorScheme.onSurfaceVariant)),
       const SizedBox(height: 4),
-      const Text('Pull down to refresh', style: TextStyle(color: Colors.white38, fontSize: 12)),
+      const Text('Pull down to refresh', style: TextStyle(color: Theme.of(context).colorScheme.onSurfaceVariant, fontSize: 12)),
     ]));
 
   Widget _errorCard(String value) => Card(color: const Color(0xFF38242A),
-    child: Padding(padding: const EdgeInsets.all(14), child: Text(value, style: const TextStyle(color: Colors.white70))));
+    child: Padding(padding: const EdgeInsets.all(14), child: Text(value, style: const TextStyle(color: Theme.of(context).colorScheme.onSurfaceVariant))));
 
   List<Widget> _featureCards(List<(String, String)> items) => items.map((item) => Card(
     color: const Color(0xFF191F2D), margin: const EdgeInsets.only(bottom: 10),
     child: ListTile(title: Text(item.$1, style: const TextStyle(fontWeight: FontWeight.w700)),
-      subtitle: Text(item.$2, style: const TextStyle(color: Colors.white60)),
-      trailing: const Icon(Icons.arrow_forward_ios, size: 14, color: Colors.white38)),
+      subtitle: Text(item.$2, style: TextStyle(color: Theme.of(context).colorScheme.onSurfaceVariant, fontWeight: FontWeight.w600)),
+      trailing: const Icon(Icons.arrow_forward_ios, size: 14, color: Theme.of(context).colorScheme.onSurfaceVariant)),
   )).toList();
 
   String _date(dynamic value) {

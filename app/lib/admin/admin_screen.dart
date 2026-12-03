@@ -519,11 +519,6 @@ class _AdminDashboardScreenState extends State<AdminDashboardScreen> {
     appBar: AppBar(
       title: const Text('NEXORA Admin'),
       actions: [
-        IconButton(
-          tooltip: 'Accessibility tools',
-          icon: const Icon(Icons.accessibility_new),
-          onPressed: _showAccessibilityTools,
-        ),
         IconButton(onPressed: load, tooltip: 'Refresh', icon: const Icon(Icons.refresh)),
         IconButton(onPressed: () async {
           await _adminDb.auth.signOut();
@@ -703,7 +698,7 @@ class _AdminDashboardScreenState extends State<AdminDashboardScreen> {
     child: Padding(padding: const EdgeInsets.all(12), child: Column(children: [
       Icon(icon, size: 22),
       const SizedBox(height: 8),
-      Text('$count', style: Theme.of(context).textTheme.headlineSmall?.copyWith(fontSize: 27, fontWeight: FontWeight.w900, fontFeatures: const [FontFeature.tabularFigures()])),
+      Text('$count', style: Theme.of(context).textTheme.headlineSmall?.copyWith(fontSize: 27, fontWeight: FontWeight.w900)),
       Text(label, textAlign: TextAlign.center,
         style: TextStyle(fontSize: 12, color: Theme.of(context).colorScheme.onSurfaceVariant, fontWeight: FontWeight.w700)),
     ])),
