@@ -47,7 +47,7 @@ jobs:
           <key>NSMicrophoneUsageDescription</key><string>NEXORA Lens records audio when you capture videos.</string>
           '''
           if 'NSCameraUsageDescription' not in text:
-              text = text.replace(marker, entries + '\\n' + marker)
+              text = text.replace(marker, entries + '\n' + marker)
           plist.write_text(text)
           PY
       - run: flutter pub get
@@ -94,7 +94,7 @@ jobs:
           <key>NSMicrophoneUsageDescription</key><string>NEXORA Lens records audio when you capture videos.</string>
           '''
           if 'NSCameraUsageDescription' not in text:
-              text = text.replace(marker, entries + '\\n' + marker)
+              text = text.replace(marker, entries + '\n' + marker)
           plist.write_text(text)
           PY
       - run: flutter pub get
