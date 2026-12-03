@@ -109,6 +109,33 @@ class _DestinationScreenState extends State<DestinationScreen> {
     }
   }
 
+  Future<void> toggleLike(String postId) async {
+    try {
+      final userId = db.auth.currentUser!.id;
+      final existing = await db.from('post_reactions').select('post_id')
+        .eq('post_id', postId).eq('user_id', userId).maybeSingle();
+      if (existing == null) {
+        await db.from('post_reactions').insert({'post_id': postId, 'user_id': userId, 'reaction': 'like'});
+      } else {
+        await db.from('post_reactions').delete().eq('post_id', postId).eq('user_id', userId);
+      }
+      if (mounted) setState(() {});
+    } catch (e) {
+      if (mounted) setState(() => error = e.toString());
+    }
+  }
+
+  Future<void> joinCircle(String circleId) async {
+    try {
+      await db.from('circle_members').upsert({
+        'circle_id': circleId, 'user_id': db.auth.currentUser!.id, 'member_role': 'member',
+      }, onConflict: 'circle_id,user_id');
+      if (mounted) ScaffoldMessenger.of(context).showSnackBar(const SnackBar(content: Text('Circle joined.')));
+    } catch (e) {
+      if (mounted) setState(() => error = e.toString());
+    }
+  }
+
   Future<void> createCircle() async {
     final name = composer.text.trim();
     if (name.length < 3) return;
@@ -213,6 +240,14 @@ class _DestinationScreenState extends State<DestinationScreen> {
             Text((row['body'] ?? '').toString()),
             const SizedBox(height: 12),
             Text(_date(row['created_at']), style: const TextStyle(color: Colors.white38, fontSize: 11)),
+            const Divider(height: 20),
+            Row(children: [
+              TextButton.icon(onPressed: () => toggleLike(row['id'].toString()),
+                icon: const Icon(Icons.thumb_up_alt_outlined, size: 18), label: const Text('Like')),
+              TextButton.icon(onPressed: () => Navigator.of(context).push(MaterialPageRoute<void>(builder: (_) =>
+                PostCommentsScreen(postId: row['id'].toString()))),
+                icon: const Icon(Icons.mode_comment_outlined, size: 18), label: const Text('Comment')),
+            ]),
           ])));
     }
     if (index == 2) {
@@ -229,7 +264,7 @@ class _DestinationScreenState extends State<DestinationScreen> {
       leading: const CircleAvatar(child: Icon(Icons.groups_2_outlined)),
       title: Text((row['name'] ?? 'Circle').toString()),
       subtitle: Text((row['description'] ?? 'Public community').toString()),
-      trailing: const Icon(Icons.chevron_right),
+      trailing: FilledButton.tonal(onPressed: () => joinCircle(row['id'].toString()), child: const Text('Join')),
     ));
   }
 
@@ -334,4 +369,64 @@ class _ConversationScreenState extends State<ConversationScreen> {
       ]),
     );
   }
+}
+
+
+class PostCommentsScreen extends StatefulWidget {
+  const PostCommentsScreen({super.key, required this.postId});
+  final String postId;
+  @override
+  State<PostCommentsScreen> createState() => _PostCommentsScreenState();
+}
+
+class _PostCommentsScreenState extends State<PostCommentsScreen> {
+  final input = TextEditingController();
+  bool sending = false;
+  String? error;
+  @override
+  void dispose() { input.dispose(); super.dispose(); }
+
+  Future<void> send() async {
+    final body = input.text.trim();
+    if (body.isEmpty || sending) return;
+    setState(() { sending = true; error = null; });
+    try {
+      await db.from('post_comments').insert({
+        'post_id': widget.postId, 'author_user_id': db.auth.currentUser!.id, 'body': body,
+      });
+      input.clear();
+    } catch (e) {
+      if (mounted) setState(() => error = e.toString());
+    } finally {
+      if (mounted) setState(() => sending = false);
+    }
+  }
+
+  @override
+  Widget build(BuildContext context) => Scaffold(
+    appBar: AppBar(title: const Text('Comments')),
+    body: Column(children: [
+      Expanded(child: StreamBuilder<List<Map<String, dynamic>>>(
+        stream: db.from('post_comments').stream(primaryKey: ['id'])
+          .eq('post_id', widget.postId).order('created_at'),
+        builder: (context, snapshot) {
+          if (snapshot.hasError) return Center(child: Text('Unable to load comments: ${snapshot.error}'));
+          if (!snapshot.hasData) return const Center(child: CircularProgressIndicator());
+          final items = snapshot.data!;
+          if (items.isEmpty) return const Center(child: Text('No comments yet.'));
+          return ListView.builder(padding: const EdgeInsets.all(16), itemCount: items.length,
+            itemBuilder: (context, index) => ListTile(
+              leading: const CircleAvatar(child: Icon(Icons.person_outline)),
+              title: Text(items[index]['body'].toString()),
+              subtitle: Text(items[index]['created_at'].toString()),
+            ));
+        })),
+      if (error != null) Padding(padding: const EdgeInsets.all(8), child: Text(error!, style: const TextStyle(color: Colors.redAccent))),
+      SafeArea(top: false, child: Padding(padding: const EdgeInsets.all(12), child: Row(children: [
+        Expanded(child: TextField(controller: input, decoration: const InputDecoration(hintText: 'Write a comment', border: OutlineInputBorder()))),
+        const SizedBox(width: 8),
+        IconButton.filled(onPressed: sending ? null : send, icon: const Icon(Icons.send)),
+      ]))),
+    ]),
+  );
 }
