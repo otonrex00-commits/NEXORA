@@ -127,7 +127,7 @@ class _AdminDashboardScreenState extends State<AdminDashboardScreen> {
           'id,reporter_user_id,target_type,target_id,reason,details,status,created_at')
           .inFilter('status', ['open', 'reviewing']).order('created_at', ascending: false).limit(100),
         _adminDb.from('support_tickets').select(
-          'id,owner_user_id,subject,description,category,priority,status,created_at')
+          'id,owner_user_id,subject,description,category,priority,status,created_at,admin_response')
           .inFilter('status', ['open', 'in_progress', 'waiting_user'])
           .order('created_at', ascending: false).limit(100),
         _adminDb.from('user_restrictions').select(
@@ -251,6 +251,36 @@ class _AdminDashboardScreenState extends State<AdminDashboardScreen> {
     }
   }
 
+  Future<void> replyToTicket(Map<String, dynamic> ticket) async {
+    final controller = TextEditingController(text: (ticket['admin_response'] ?? '').toString());
+    final reply = await showDialog<String>(context: context, builder: (ctx) => AlertDialog(
+      title: const Text('Reply to support request'),
+      content: TextField(controller: controller, minLines: 3, maxLines: 7,
+        decoration: const InputDecoration(labelText: 'Message to user',
+          border: OutlineInputBorder())),
+      actions: [
+        TextButton(onPressed: () => Navigator.pop(ctx), child: const Text('Cancel')),
+        FilledButton(onPressed: () => Navigator.pop(ctx, controller.text.trim()),
+          child: const Text('Send reply')),
+      ],
+    ));
+    controller.dispose();
+    if (reply == null || reply.isEmpty) return;
+    try {
+      await _adminDb.from('support_tickets').update({
+        'admin_response': reply,
+        'status': 'waiting_user',
+        'assigned_admin_id': adminId,
+        'updated_at': DateTime.now().toUtc().toIso8601String(),
+      }).eq('id', ticket['id']);
+      await audit('support_reply_sent', 'support_ticket',
+        ticket['id'].toString(), {'reply_length': reply.length});
+      await load();
+    } catch (e) {
+      if (mounted) setState(() => error = e.toString());
+    }
+  }
+
   Future<void> updateTicket(Map<String, dynamic> ticket, String status) async {
     try {
       await _adminDb.from('support_tickets').update({
@@ -351,6 +381,8 @@ class _AdminDashboardScreenState extends State<AdminDashboardScreen> {
               Text('${t['category']} · ${t['priority']} · ${t['status']}',
                 style: const TextStyle(color: Colors.white60, fontSize: 12)),
               Wrap(spacing: 8, children: [
+                TextButton(onPressed: () => replyToTicket(t),
+                  child: const Text('Reply')),
                 TextButton(onPressed: () => updateTicket(t, 'in_progress'),
                   child: const Text('Take case')),
                 TextButton(onPressed: () => updateTicket(t, 'waiting_user'),
