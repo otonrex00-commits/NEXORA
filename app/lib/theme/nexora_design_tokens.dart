@@ -15,7 +15,8 @@ abstract final class NexoraDesignTokens {
   static const lightSurface = Color(0xFFFFFFFF);
   static const lightRaised = Color(0xFFE9EDF4);
   static const lightText = Color(0xFF182235);
-  static const mutedText = Color(0xFF8792A7);
+  static const mutedText = Color(0xFF526078);
+  static const darkMutedText = Color(0xFFB8C2D6);
 
   static const spacing4 = 4.0;
   static const spacing8 = 8.0;

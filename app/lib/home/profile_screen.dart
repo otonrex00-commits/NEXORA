@@ -1,4 +1,5 @@
 import 'package:material_ui/material_ui.dart';
+import 'package:image_picker/image_picker.dart';
 import 'package:supabase_flutter/supabase_flutter.dart';
 
 class ProfileScreen extends StatefulWidget {
@@ -13,6 +14,9 @@ class _ProfileScreenState extends State<ProfileScreen> {
   final bio = TextEditingController();
   bool loading = true;
   bool saving = false;
+  bool uploadingAvatar = false;
+  String? avatarUrl;
+  String? avatarPath;
   String? error;
 
   @override
@@ -25,12 +29,56 @@ class _ProfileScreenState extends State<ProfileScreen> {
     try {
       final id = Supabase.instance.client.auth.currentUser!.id;
       final data = await Supabase.instance.client.from('profiles')
-        .select('username,display_name,bio').eq('id', id).single();
+        .select('username,display_name,bio,avatar_path').eq('id', id).single();
       username.text = (data['username'] ?? '').toString();
       displayName.text = (data['display_name'] ?? '').toString();
       bio.text = (data['bio'] ?? '').toString();
+      avatarPath = data['avatar_path']?.toString();
+      if (avatarPath != null && avatarPath!.isNotEmpty) {
+        avatarUrl = await Supabase.instance.client.storage
+            .from('nexora-media').createSignedUrl(avatarPath!, 3600);
+      }
     } catch (e) { error = e.toString(); }
     finally { if (mounted) setState(() { loading = false; }); }
+  }
+
+  Future<void> chooseProfileImage() async {
+    if (uploadingAvatar) return;
+    setState(() { uploadingAvatar = true; error = null; });
+    try {
+      final picked = await ImagePicker().pickImage(
+        source: ImageSource.gallery, maxWidth: 1200, maxHeight: 1200, imageQuality: 86,
+      );
+      if (picked == null) return;
+      final bytes = await picked.readAsBytes();
+      if (bytes.isEmpty || bytes.length > 8 * 1024 * 1024) {
+        throw Exception('Choose an image smaller than 8 MB.');
+      }
+      final userId = Supabase.instance.client.auth.currentUser!.id;
+      final extension = picked.name.contains('.') ? picked.name.split('.').last.toLowerCase() : 'jpg';
+      final safeExtension = ['jpg', 'jpeg', 'png', 'webp'].contains(extension) ? extension : 'jpg';
+      final contentType = safeExtension == 'png' ? 'image/png' : safeExtension == 'webp' ? 'image/webp' : 'image/jpeg';
+      final newPath = '$userId/profile/avatar-${DateTime.now().microsecondsSinceEpoch}.$safeExtension';
+      await Supabase.instance.client.storage.from('nexora-media').uploadBinary(
+        newPath, bytes,
+        fileOptions: FileOptions(contentType: contentType, upsert: false),
+      );
+      await Supabase.instance.client.from('profiles').update({
+        'avatar_path': newPath,
+        'updated_at': DateTime.now().toUtc().toIso8601String(),
+      }).eq('id', userId);
+      final signed = await Supabase.instance.client.storage
+          .from('nexora-media').createSignedUrl(newPath, 3600);
+      final previous = avatarPath;
+      if (mounted) setState(() { avatarPath = newPath; avatarUrl = signed; });
+      if (previous != null && previous.isNotEmpty && previous != newPath) {
+        try { await Supabase.instance.client.storage.from('nexora-media').remove([previous]); } catch (_) {}
+      }
+    } catch (e) {
+      if (mounted) setState(() => error = 'Could not update profile photo: ${e.toString().replaceFirst('Exception: ', '')}');
+    } finally {
+      if (mounted) setState(() => uploadingAvatar = false);
+    }
   }
 
   Future<void> save() async {
@@ -64,7 +112,22 @@ class _ProfileScreenState extends State<ProfileScreen> {
   Widget build(BuildContext context) => Scaffold(
     appBar: AppBar(title: const Text('My Profile')),
     body: loading ? const Center(child: CircularProgressIndicator()) : ListView(padding: const EdgeInsets.all(20), children: [
-      const CircleAvatar(radius: 38, child: Icon(Icons.person_outline, size: 38)),
+      Center(child: Column(children: [
+        Container(width: 96, height: 96, decoration: BoxDecoration(
+          shape: BoxShape.circle,
+          border: Border.all(color: Theme.of(context).colorScheme.outlineVariant, width: 2),
+        ), child: ClipOval(child: avatarUrl == null
+          ? const ColoredBox(color: Color(0xFFE9EDF4), child: Center(child: Icon(Icons.person_outline, size: 42, color: Color(0xFF526078))))
+          : Image.network(avatarUrl!, width: 96, height: 96, fit: BoxFit.cover,
+              errorBuilder: (_, __, ___) => const ColoredBox(color: Color(0xFFE9EDF4), child: Center(child: Icon(Icons.person_outline, size: 42, color: Color(0xFF526078))))),
+        )),
+        const SizedBox(height: 10),
+        OutlinedButton.icon(
+          onPressed: uploadingAvatar ? null : chooseProfileImage,
+          icon: uploadingAvatar ? const SizedBox(width: 16, height: 16, child: CircularProgressIndicator(strokeWidth: 2)) : const Icon(Icons.photo_camera_outlined),
+          label: Text(uploadingAvatar ? 'Uploading photo...' : 'Change profile photo'),
+        ),
+      ])),
       const SizedBox(height: 20),
       TextField(controller: displayName, decoration: const InputDecoration(labelText: 'Display name', border: OutlineInputBorder())),
       const SizedBox(height: 12),

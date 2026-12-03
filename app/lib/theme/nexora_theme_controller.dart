@@ -78,12 +78,29 @@ class NexoraThemeController extends ChangeNotifier {
       secondary: _isLight ? const Color(0xFF6655A8) : NexoraDesignTokens.violet,
       surface: _isLight ? NexoraDesignTokens.lightSurface : NexoraDesignTokens.darkSurface,
       onSurface: _isLight ? NexoraDesignTokens.lightText : NexoraDesignTokens.softWhite,
+      onSurfaceVariant: _isLight ? NexoraDesignTokens.mutedText : NexoraDesignTokens.darkMutedText,
     );
 
     return ThemeData(
       useMaterial3: true,
       brightness: _isLight ? Brightness.light : Brightness.dark,
       colorScheme: scheme,
+      textTheme: (_isLight ? ThemeData.light().textTheme : ThemeData.dark().textTheme)
+          .apply(bodyColor: scheme.onSurface, displayColor: scheme.onSurface)
+          .copyWith(
+            bodySmall: (_isLight ? ThemeData.light().textTheme.bodySmall : ThemeData.dark().textTheme.bodySmall)
+                ?.copyWith(color: scheme.onSurfaceVariant, fontWeight: FontWeight.w600),
+            labelSmall: (_isLight ? ThemeData.light().textTheme.labelSmall : ThemeData.dark().textTheme.labelSmall)
+                ?.copyWith(color: scheme.onSurfaceVariant, fontWeight: FontWeight.w700),
+            titleSmall: (_isLight ? ThemeData.light().textTheme.titleSmall : ThemeData.dark().textTheme.titleSmall)
+                ?.copyWith(fontWeight: FontWeight.w700),
+            titleMedium: (_isLight ? ThemeData.light().textTheme.titleMedium : ThemeData.dark().textTheme.titleMedium)
+                ?.copyWith(fontWeight: FontWeight.w700),
+            titleLarge: (_isLight ? ThemeData.light().textTheme.titleLarge : ThemeData.dark().textTheme.titleLarge)
+                ?.copyWith(fontWeight: FontWeight.w800),
+            headlineSmall: (_isLight ? ThemeData.light().textTheme.headlineSmall : ThemeData.dark().textTheme.headlineSmall)
+                ?.copyWith(fontWeight: FontWeight.w800),
+          ),
       scaffoldBackgroundColor: _isLight
         ? NexoraDesignTokens.lightBackground
         : NexoraDesignTokens.navy,

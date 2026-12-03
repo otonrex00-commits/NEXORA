@@ -106,6 +106,7 @@ class _AdminDashboardScreenState extends State<AdminDashboardScreen> {
   List<Map<String, dynamic>> restrictions = [];
   List<Map<String, dynamic>> appeals = [];
   String role = '';
+  double _adminTextScale = 1.0;
 
   bool get canModerate => ['owner', 'admin', 'moderator'].contains(role);
   bool get canSupport => ['owner', 'admin', 'support'].contains(role);
@@ -518,6 +519,11 @@ class _AdminDashboardScreenState extends State<AdminDashboardScreen> {
     appBar: AppBar(
       title: const Text('NEXORA Admin'),
       actions: [
+        IconButton(
+          tooltip: 'Accessibility tools',
+          icon: const Icon(Icons.accessibility_new),
+          onPressed: _showAccessibilityTools,
+        ),
         IconButton(onPressed: load, tooltip: 'Refresh', icon: const Icon(Icons.refresh)),
         IconButton(onPressed: () async {
           await _adminDb.auth.signOut();
@@ -525,10 +531,17 @@ class _AdminDashboardScreenState extends State<AdminDashboardScreen> {
         }, tooltip: 'Sign out', icon: const Icon(Icons.logout)),
       ],
     ),
-    body: RefreshIndicator(onRefresh: load, child: ListView(
+    floatingActionButton: FloatingActionButton.small(
+      tooltip: 'Accessibility tools',
+      onPressed: _showAccessibilityTools,
+      child: const Icon(Icons.accessibility_new),
+    ),
+    body: MediaQuery(
+      data: MediaQuery.of(context).copyWith(textScaler: TextScaler.linear(_adminTextScale)),
+      child: RefreshIndicator(onRefresh: load, child: ListView(
       padding: const EdgeInsets.fromLTRB(16, 12, 16, 32),
       children: [
-        Text('Platform operations · ${role.toUpperCase()}', style: const TextStyle(color: Colors.white60)),
+        Text('Platform operations · ${role.toUpperCase()}', style: TextStyle(color: Theme.of(context).colorScheme.onSurfaceVariant, fontWeight: FontWeight.w700)),
         const SizedBox(height: 12),
         Wrap(spacing: 8, runSpacing: 8, children: [
           if (canModerate) SizedBox(width: 104, child: _metric('Reports', reports.length, Icons.flag_outlined)),
@@ -552,7 +565,7 @@ class _AdminDashboardScreenState extends State<AdminDashboardScreen> {
                 Text((r['details'] ?? 'No additional details').toString()),
                 const SizedBox(height: 6),
                 Text('Target ID: ${r['target_id']}',
-                  style: const TextStyle(fontSize: 11, color: Colors.white54)),
+                  style: TextStyle(fontSize: 12, color: Theme.of(context).colorScheme.onSurfaceVariant, fontWeight: FontWeight.w600)),
                 Wrap(spacing: 8, children: [
                   TextButton(onPressed: () => updateReport(r, 'reviewing'),
                     child: const Text('Review')),
@@ -615,12 +628,12 @@ class _AdminDashboardScreenState extends State<AdminDashboardScreen> {
                       padding: const EdgeInsets.symmetric(vertical: 4),
                       child: Text(
                         '${message['sender_user_id'] == adminId ? 'You' : 'User'}: ${message['body']}',
-                        style: const TextStyle(fontSize: 12, color: Colors.white70),
+                        style: TextStyle(fontSize: 13, color: Theme.of(context).colorScheme.onSurfaceVariant, fontWeight: FontWeight.w600),
                       ),
                     )),
                 const SizedBox(height: 6),
                 Text('${t['category']} · ${t['priority']} · ${t['status']}',
-                  style: const TextStyle(color: Colors.white60, fontSize: 12)),
+                  style: TextStyle(color: Theme.of(context).colorScheme.onSurfaceVariant, fontSize: 12, fontWeight: FontWeight.w600)),
                 Wrap(spacing: 8, children: [
                   TextButton(onPressed: () => replyToTicket(t),
                     child: const Text('Reply')),
@@ -636,15 +649,63 @@ class _AdminDashboardScreenState extends State<AdminDashboardScreen> {
         ],
       ],
     )),
+    ),
   );
+
+  Future<void> _showAccessibilityTools() async {
+    await showModalBottomSheet<void>(
+      context: context,
+      showDragHandle: true,
+      builder: (sheetContext) => StatefulBuilder(
+        builder: (sheetContext, refreshSheet) => SafeArea(
+          child: Padding(
+            padding: const EdgeInsets.fromLTRB(24, 12, 24, 28),
+            child: Column(
+              mainAxisSize: MainAxisSize.min,
+              crossAxisAlignment: CrossAxisAlignment.start,
+              children: [
+                Text('Accessibility tools', style: Theme.of(sheetContext).textTheme.titleLarge),
+                const SizedBox(height: 8),
+                Text('Adjust text size in the administrator dashboard.', style: Theme.of(sheetContext).textTheme.bodyMedium),
+                const SizedBox(height: 18),
+                Row(children: [
+                  const Text('A'),
+                  Expanded(child: Slider(
+                    min: 0.9,
+                    max: 1.3,
+                    divisions: 4,
+                    value: _adminTextScale,
+                    label: '${(_adminTextScale * 100).round()}%',
+                    onChanged: (value) {
+                      setState(() => _adminTextScale = value);
+                      refreshSheet(() {});
+                    },
+                  )),
+                  const Text('A', style: TextStyle(fontSize: 22, fontWeight: FontWeight.w800)),
+                ]),
+                Text('Text size: ${(_adminTextScale * 100).round()}%', style: Theme.of(sheetContext).textTheme.labelLarge),
+                Align(alignment: Alignment.centerRight, child: TextButton(
+                  onPressed: () {
+                    setState(() => _adminTextScale = 1.0);
+                    refreshSheet(() {});
+                  },
+                  child: const Text('Reset'),
+                )),
+              ],
+            ),
+          ),
+        ),
+      ),
+    );
+  }
 
   Widget _metric(String label, int count, IconData icon) => Card(
     child: Padding(padding: const EdgeInsets.all(12), child: Column(children: [
       Icon(icon, size: 22),
       const SizedBox(height: 8),
-      Text('$count', style: Theme.of(context).textTheme.titleLarge),
+      Text('$count', style: Theme.of(context).textTheme.headlineSmall?.copyWith(fontSize: 27, fontWeight: FontWeight.w900, fontFeatures: const [FontFeature.tabularFigures()])),
       Text(label, textAlign: TextAlign.center,
-        style: const TextStyle(fontSize: 11, color: Colors.white60)),
+        style: TextStyle(fontSize: 12, color: Theme.of(context).colorScheme.onSurfaceVariant, fontWeight: FontWeight.w700)),
     ])),
   );
 }
