@@ -663,6 +663,7 @@ class _ConversationScreenState extends State<ConversationScreen> {
   bool sending = false;
   bool recording = false;
   String? error;
+  final Set<String> _receiptedMessageIds = {};
   final AudioRecorder recorder = AudioRecorder();
   StreamSubscription<Uint8List>? voiceSubscription;
   final BytesBuilder voiceBuffer = BytesBuilder();
@@ -872,6 +873,25 @@ class _ConversationScreenState extends State<ConversationScreen> {
     }
   }
 
+  Future<void> markMessagesRead(List<Map<String, dynamic>> items) async {
+    final me = db.auth.currentUser!.id;
+    final pending = items.where((item) => item['sender_user_id'] != me && !_receiptedMessageIds.contains(item['id'].toString())).toList();
+    if (pending.isEmpty) return;
+    final now = DateTime.now().toUtc().toIso8601String();
+    final rows = pending.map((item) => {'message_id': item['id'], 'user_id': me, 'delivered_at': now, 'read_at': now}).toList();
+    _receiptedMessageIds.addAll(pending.map((item) => item['id'].toString()));
+    try { await db.from('message_receipts').upsert(rows, onConflict: 'message_id,user_id'); }
+    catch (_) { _receiptedMessageIds.removeAll(pending.map((item) => item['id'].toString())); }
+  }
+
+  Future<void> reactToMessage(Map<String, dynamic> item, String reaction) async {
+    final me = db.auth.currentUser!.id;
+    final existing = await db.from('message_reactions').select('reaction').eq('message_id', item['id'].toString()).eq('user_id', me).eq('reaction', reaction).maybeSingle();
+    if (existing == null) { await db.from('message_reactions').insert({'message_id': item['id'], 'user_id': me, 'reaction': reaction}); }
+    else { await db.from('message_reactions').delete().eq('message_id', item['id'].toString()).eq('user_id', me).eq('reaction', reaction); }
+    if (mounted) setState(() {});
+  }
+
   Future<void> editMessage(Map<String, dynamic> item) async {
     final controller = TextEditingController(text: item['body'].toString());
     final edited = await showDialog<String>(context: context, builder: (ctx) => AlertDialog(
@@ -1045,6 +1065,7 @@ class _ConversationScreenState extends State<ConversationScreen> {
             if (snapshot.hasError) return Center(child: Text('Unable to load messages: ${snapshot.error}'));
             if (!snapshot.hasData) return const Center(child: CircularProgressIndicator());
             final items = snapshot.data!;
+            unawaited(markMessagesRead(items));
             if (items.isEmpty) return const Center(child: Text('Start the conversation.'));
             return ListView.builder(padding: const EdgeInsets.all(16), itemCount: items.length,
               itemBuilder: (context, index) {
@@ -1055,6 +1076,7 @@ class _ConversationScreenState extends State<ConversationScreen> {
                     onLongPress: () => showModalBottomSheet<void>(
                       context: context,
                       builder: (ctx) => SafeArea(child: Wrap(children: [
+                        Padding(padding: const EdgeInsets.fromLTRB(16, 16, 16, 8), child: Wrap(spacing: 18, children: ['like','love','laugh','wow','sad','celebrate'].map((reaction) => InkWell(onTap: () { Navigator.pop(ctx); reactToMessage(item, reaction); }, child: Padding(padding: const EdgeInsets.all(6), child: Text(const {'like':'👍','love':'❤️','laugh':'😂','wow':'😮','sad':'😢','celebrate':'🎉'}[reaction]!, style: const TextStyle(fontSize: 26))))).toList())),
                         if (mine && item['media_path'] == null)
                           ListTile(
                             leading: const Icon(Icons.edit_outlined),
@@ -1127,6 +1149,13 @@ class _ConversationScreenState extends State<ConversationScreen> {
                         Text((item['body'] ?? '').toString()),
                       if (item['edited_at'] != null)
                         Text('Edited', style: TextStyle(fontSize: 11, color: Theme.of(context).colorScheme.onSurfaceVariant, fontWeight: FontWeight.w600)),
+                      FutureBuilder<List<Map<String, dynamic>>>(future: db.from('message_reactions').select('reaction').eq('message_id', item['id'].toString()), builder: (_, snap) {
+                        if (!snap.hasData || snap.data!.isEmpty) return const SizedBox.shrink();
+                        final counts = <String,int>{}; for (final row in snap.data!) { final key=row['reaction'].toString(); counts[key]=(counts[key]??0)+1; }
+                        const glyphs={'like':'👍','love':'❤️','laugh':'😂','wow':'😮','sad':'😢','celebrate':'🎉'};
+                        return Padding(padding: const EdgeInsets.only(top: 6), child: Wrap(spacing: 4, children: counts.entries.map((e) => Chip(visualDensity: VisualDensity.compact, label: Text('${glyphs[e.key]??'👍'} ${e.value}', style: const TextStyle(fontSize: 11)))).toList()));
+                      }),
+                      if (mine) FutureBuilder<List<Map<String, dynamic>>>(future: db.from('message_receipts').select('read_at').eq('message_id', item['id'].toString()).not('read_at','is',null), builder: (_, snap) => Padding(padding: const EdgeInsets.only(top: 4), child: Text(snap.hasData && snap.data!.isNotEmpty ? 'Seen' : 'Sent', style: TextStyle(fontSize: 10, color: Theme.of(context).colorScheme.onSurfaceVariant, fontWeight: FontWeight.w600)))), 
                     ]))),
                 );
               });
