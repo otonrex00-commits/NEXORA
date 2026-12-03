@@ -55,7 +55,7 @@ class _PagesScreenState extends State<PagesScreen> {
   Widget build(BuildContext context) => Scaffold(
     appBar: AppBar(title: const Text('Pages')),
     body: RefreshIndicator(onRefresh: load, child: ListView(padding: const EdgeInsets.all(20), children: [
-      const Text('Create and manage separate public identities.', style: TextStyle(color: Theme.of(context).colorScheme.onSurfaceVariant, fontWeight: FontWeight.w600)),
+      Text('Create and manage separate public identities.', style: TextStyle(color: Theme.of(context).colorScheme.onSurfaceVariant, fontWeight: FontWeight.w600)),
       const SizedBox(height: 18),
       const Text('Your Pages', style: TextStyle(fontSize: 20, fontWeight: FontWeight.w800)),
       if (loading) const Padding(padding: EdgeInsets.all(20), child: Center(child: CircularProgressIndicator())),
