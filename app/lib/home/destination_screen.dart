@@ -521,6 +521,10 @@ class _ConversationScreenState extends State<ConversationScreen> {
     ));
     if (confirm != true) return;
     try {
+      final mediaPath = item['media_path']?.toString();
+      if (mediaPath != null && mediaPath.isNotEmpty) {
+        await db.storage.from('nexora-media').remove([mediaPath]);
+      }
       await db.from('messages').delete()
         .eq('id', item['id']).eq('sender_user_id', db.auth.currentUser!.id);
     } catch (e) { if (mounted) setState(() => error = e.toString()); }
@@ -668,8 +672,9 @@ class _ConversationScreenState extends State<ConversationScreen> {
                   child: GestureDetector(
                     onLongPress: mine ? () => showModalBottomSheet<void>(context: context, builder: (ctx) => SafeArea(
                       child: Wrap(children: [
-                        ListTile(leading: const Icon(Icons.edit_outlined), title: const Text('Edit message'),
-                          onTap: () { Navigator.pop(ctx); editMessage(item); }),
+                        if (item['media_path'] == null)
+                          ListTile(leading: const Icon(Icons.edit_outlined), title: const Text('Edit message'),
+                            onTap: () { Navigator.pop(ctx); editMessage(item); }),
                         ListTile(leading: const Icon(Icons.delete_outline), title: const Text('Delete message'),
                           onTap: () { Navigator.pop(ctx); deleteMessage(item); }),
                       ]),
