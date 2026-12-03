@@ -75,9 +75,6 @@ class _NexoraAppState extends State<NexoraApp> {
       builder: (context, _) => MaterialApp(
       title: 'NEXORA',
       debugShowCheckedModeBanner: false,
-      // ignore: deprecated_member_use
-      builder: (context, child) =>
-          MaterialUiCompatibilityBridge(child: child!),
       theme: NexoraThemeController.instance.themeData,
       home: AnimatedSwitcher(
         duration: const Duration(milliseconds: 320),
