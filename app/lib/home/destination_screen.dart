@@ -545,7 +545,7 @@ class _ConversationScreenState extends State<ConversationScreen> {
       await db.storage.from('nexora-media').uploadBinary(
         storagePath,
         bytes,
-        fileOptions: const FileOptions(contentType: 'audio/mp4', upsert: false),
+        fileOptions: FileOptions(contentType: 'audio/mp4', upsert: false),
       );
       await db.from('messages').insert({
         'conversation_id': widget.conversationId,
