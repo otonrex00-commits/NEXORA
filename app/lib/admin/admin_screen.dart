@@ -104,6 +104,11 @@ class _AdminDashboardScreenState extends State<AdminDashboardScreen> {
   List<Map<String, dynamic>> reports = [];
   List<Map<String, dynamic>> tickets = [];
   List<Map<String, dynamic>> restrictions = [];
+  List<Map<String, dynamic>> appeals = [];
+  String role = '';
+
+  bool get canModerate => ['owner', 'admin', 'moderator'].contains(role);
+  bool get canSupport => ['owner', 'admin', 'support'].contains(role);
 
   String get adminId => _adminDb.auth.currentUser!.id;
 
@@ -116,27 +121,47 @@ class _AdminDashboardScreenState extends State<AdminDashboardScreen> {
   Future<void> load() async {
     setState(() { loading = true; error = null; });
     try {
-      final role = await _adminDb.from('platform_admins')
-        .select('user_id').eq('user_id', adminId).eq('is_active', true).maybeSingle();
-      if (role == null) {
+      final roleRecord = await _adminDb.from('platform_admins')
+        .select('role,is_active').eq('user_id', adminId).maybeSingle();
+      if (roleRecord == null || roleRecord['is_active'] != true) {
         await _adminDb.auth.signOut();
         throw Exception('Administrator access has been revoked.');
       }
-      final results = await Future.wait([
-        _adminDb.from('content_reports').select(
-          'id,reporter_user_id,target_type,target_id,reason,details,status,created_at')
-          .inFilter('status', ['open', 'reviewing']).order('created_at', ascending: false).limit(100),
-        _adminDb.from('support_tickets').select(
+      role = roleRecord['role'].toString();
+
+      if (canModerate) {
+        final moderation = await Future.wait([
+          _adminDb.from('content_reports').select(
+            'id,reporter_user_id,target_type,target_id,reason,details,status,created_at')
+            .inFilter('status', ['open', 'reviewing'])
+            .order('created_at', ascending: false).limit(100),
+          _adminDb.from('user_restrictions').select(
+            'id,user_id,restriction_type,reason,starts_at,ends_at,revoked_at')
+            .isFilter('revoked_at', null)
+            .order('created_at', ascending: false).limit(100),
+          _adminDb.from('restriction_appeals').select(
+            'id,user_id,restriction_id,explanation,status,created_at,admin_response')
+            .inFilter('status', ['open', 'reviewing'])
+            .order('created_at', ascending: false).limit(100),
+        ]);
+        reports = List<Map<String, dynamic>>.from(moderation[0]);
+        restrictions = List<Map<String, dynamic>>.from(moderation[1]);
+        appeals = List<Map<String, dynamic>>.from(moderation[2]);
+      } else {
+        reports = [];
+        restrictions = [];
+        appeals = [];
+      }
+
+      if (canSupport) {
+        final rows = await _adminDb.from('support_tickets').select(
           'id,owner_user_id,subject,description,category,priority,status,created_at,admin_response')
           .inFilter('status', ['open', 'in_progress', 'waiting_user'])
-          .order('created_at', ascending: false).limit(100),
-        _adminDb.from('user_restrictions').select(
-          'id,user_id,restriction_type,reason,starts_at,ends_at,revoked_at')
-          .isFilter('revoked_at', null).order('created_at', ascending: false).limit(100),
-      ]);
-      reports = List<Map<String, dynamic>>.from(results[0]);
-      tickets = List<Map<String, dynamic>>.from(results[1]);
-      restrictions = List<Map<String, dynamic>>.from(results[2]);
+          .order('created_at', ascending: false).limit(100);
+        tickets = List<Map<String, dynamic>>.from(rows);
+      } else {
+        tickets = [];
+      }
     } catch (e) {
       error = e.toString();
     } finally {
@@ -233,6 +258,11 @@ class _AdminDashboardScreenState extends State<AdminDashboardScreen> {
         'ends_at': ends,
         'created_by': adminId,
       });
+      if (type == 'suspended') {
+        await _adminDb.functions.invoke('nexora-sync-account-ban', body: {
+          'user_id': report['target_id'],
+        });
+      }
       await _adminDb.from('moderation_actions').insert({
         'target_type': 'user',
         'target_id': report['target_id'],
@@ -248,6 +278,75 @@ class _AdminDashboardScreenState extends State<AdminDashboardScreen> {
       if (mounted) setState(() => error = e.toString());
     } finally {
       reason.dispose();
+    }
+  }
+
+  Future<void> reviewAppeal(
+    Map<String, dynamic> appeal,
+    String decision,
+  ) async {
+    final responseController = TextEditingController();
+    final response = await showDialog<String>(
+      context: context,
+      builder: (ctx) => AlertDialog(
+        title: Text(decision == 'approved' ? 'Approve appeal' : 'Deny appeal'),
+        content: TextField(
+          controller: responseController,
+          minLines: 2,
+          maxLines: 5,
+          decoration: const InputDecoration(
+            labelText: 'Response to the user',
+            border: OutlineInputBorder(),
+          ),
+        ),
+        actions: [
+          TextButton(onPressed: () => Navigator.pop(ctx), child: const Text('Cancel')),
+          FilledButton(
+            onPressed: () => Navigator.pop(ctx, responseController.text.trim()),
+            child: const Text('Confirm decision'),
+          ),
+        ],
+      ),
+    );
+    responseController.dispose();
+    if (response == null) return;
+    try {
+      if (decision == 'approved') {
+        final restriction = await _adminDb.from('user_restrictions')
+          .select('user_id,restriction_type')
+          .eq('id', appeal['restriction_id']).maybeSingle();
+        await _adminDb.from('user_restrictions').update({
+          'revoked_at': DateTime.now().toUtc().toIso8601String(),
+        }).eq('id', appeal['restriction_id']);
+        if (restriction?['restriction_type'] == 'suspended') {
+          await _adminDb.functions.invoke('nexora-sync-account-ban', body: {
+            'user_id': appeal['user_id'],
+          });
+        }
+        await _adminDb.from('moderation_actions').insert({
+          'target_type': 'user',
+          'target_id': appeal['user_id'],
+          'action': 'restriction_revoked',
+          'reason': response.isEmpty
+              ? 'Restriction lifted after appeal approval.'
+              : response,
+          'admin_user_id': adminId,
+        });
+      }
+      await _adminDb.from('restriction_appeals').update({
+        'status': decision,
+        'admin_response': response.isEmpty ? null : response,
+        'reviewed_by': adminId,
+        'reviewed_at': DateTime.now().toUtc().toIso8601String(),
+      }).eq('id', appeal['id']);
+      await audit('restriction_appeal_reviewed', 'user',
+        appeal['user_id'].toString(), {
+          'appeal_id': appeal['id'],
+          'decision': decision,
+        });
+      await load();
+    } catch (e) {
+      if (mounted) setState(() => error = e.toString());
     }
   }
 
@@ -301,6 +400,11 @@ class _AdminDashboardScreenState extends State<AdminDashboardScreen> {
       await _adminDb.from('user_restrictions').update({
         'revoked_at': DateTime.now().toUtc().toIso8601String(),
       }).eq('id', restriction['id']);
+      if (restriction['restriction_type'] == 'suspended') {
+        await _adminDb.functions.invoke('nexora-sync-account-ban', body: {
+          'user_id': restriction['user_id'],
+        });
+      }
       await audit('restriction_revoked', 'user', restriction['user_id'].toString(),
         {'restriction_id': restriction['id']});
       await load();
@@ -332,76 +436,97 @@ class _AdminDashboardScreenState extends State<AdminDashboardScreen> {
     body: RefreshIndicator(onRefresh: load, child: ListView(
       padding: const EdgeInsets.fromLTRB(16, 12, 16, 32),
       children: [
-        const Text('Platform operations', style: TextStyle(color: Colors.white60)),
+        Text('Platform operations · ${role.toUpperCase()}', style: const TextStyle(color: Colors.white60)),
         const SizedBox(height: 12),
-        Row(children: [
-          Expanded(child: _metric('Open reports', reports.length, Icons.flag_outlined)),
-          const SizedBox(width: 8),
-          Expanded(child: _metric('Support cases', tickets.length, Icons.support_agent)),
-          const SizedBox(width: 8),
-          Expanded(child: _metric('Active limits', restrictions.length, Icons.lock_outline)),
+        Wrap(spacing: 8, runSpacing: 8, children: [
+          if (canModerate) SizedBox(width: 104, child: _metric('Reports', reports.length, Icons.flag_outlined)),
+          if (canSupport) SizedBox(width: 104, child: _metric('Support', tickets.length, Icons.support_agent)),
+          if (canModerate) SizedBox(width: 104, child: _metric('Limits', restrictions.length, Icons.lock_outline)),
+          if (canModerate) SizedBox(width: 104, child: _metric('Appeals', appeals.length, Icons.gavel_outlined)),
         ]),
         if (error != null) Padding(padding: const EdgeInsets.only(top: 12),
           child: Text(error!, style: const TextStyle(color: Colors.redAccent))),
         if (loading) const Padding(padding: EdgeInsets.all(30),
           child: Center(child: CircularProgressIndicator())),
         if (!loading) ...[
-          sectionTitle('Content reports', reports.length),
-          if (reports.isEmpty) const Text('No reports waiting for review.'),
-          ...reports.map((r) => Card(child: Padding(padding: const EdgeInsets.all(14),
-            child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
-              Text('${r['target_type']} · ${r['reason']}',
-                style: const TextStyle(fontWeight: FontWeight.w700)),
-              const SizedBox(height: 6),
-              Text((r['details'] ?? 'No additional details').toString()),
-              const SizedBox(height: 6),
-              Text('Target ID: ${r['target_id']}',
-                style: const TextStyle(fontSize: 11, color: Colors.white54)),
-              Wrap(spacing: 8, children: [
-                TextButton(onPressed: () => updateReport(r, 'reviewing'),
-                  child: const Text('Review')),
-                if (r['target_type'] == 'user')
-                  TextButton(onPressed: () => restrictAccount(r),
-                    child: const Text('Restrict account')),
-                TextButton(onPressed: () => updateReport(r, 'dismissed'),
-                  child: const Text('Dismiss')),
-                TextButton(onPressed: () => updateReport(r, 'resolved'),
-                  child: const Text('Resolve')),
+          if (canModerate) ...[
+            sectionTitle('Content reports', reports.length),
+            if (reports.isEmpty) const Text('No reports waiting for review.'),
+            ...reports.map((r) => Card(child: Padding(padding: const EdgeInsets.all(14),
+              child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
+                Text('${r['target_type']} · ${r['reason']}',
+                  style: const TextStyle(fontWeight: FontWeight.w700)),
+                const SizedBox(height: 6),
+                Text((r['details'] ?? 'No additional details').toString()),
+                const SizedBox(height: 6),
+                Text('Target ID: ${r['target_id']}',
+                  style: const TextStyle(fontSize: 11, color: Colors.white54)),
+                Wrap(spacing: 8, children: [
+                  TextButton(onPressed: () => updateReport(r, 'reviewing'),
+                    child: const Text('Review')),
+                  if (r['target_type'] == 'user')
+                    TextButton(onPressed: () => restrictAccount(r),
+                      child: const Text('Restrict account')),
+                  TextButton(onPressed: () => updateReport(r, 'dismissed'),
+                    child: const Text('Dismiss')),
+                  TextButton(onPressed: () => updateReport(r, 'resolved'),
+                    child: const Text('Resolve')),
+                ]),
+              ])))),
+            sectionTitle('Restriction appeals', appeals.length),
+            if (appeals.isEmpty) const Text('No restriction appeals waiting for review.'),
+            ...appeals.map((a) => Card(child: Padding(
+              padding: const EdgeInsets.all(14),
+              child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
+                Text('Appeal from ${a['user_id']}',
+                  style: const TextStyle(fontWeight: FontWeight.w700)),
+                const SizedBox(height: 6),
+                Text(a['explanation'].toString()),
+                const SizedBox(height: 8),
+                Wrap(spacing: 8, children: [
+                  TextButton(onPressed: () => reviewAppeal(a, 'approved'),
+                    child: const Text('Approve and lift restriction')),
+                  TextButton(onPressed: () => reviewAppeal(a, 'denied'),
+                    child: const Text('Deny appeal')),
+                ]),
               ]),
-            ])))),
-          sectionTitle('Support inbox', tickets.length),
-          if (tickets.isEmpty) const Text('No open support cases.'),
-          ...tickets.map((t) => Card(child: Padding(padding: const EdgeInsets.all(14),
-            child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
-              Text(t['subject'].toString(),
-                style: const TextStyle(fontWeight: FontWeight.w700)),
-              const SizedBox(height: 6),
-              Text(t['description'].toString()),
-              const SizedBox(height: 6),
-              Text('${t['category']} · ${t['priority']} · ${t['status']}',
-                style: const TextStyle(color: Colors.white60, fontSize: 12)),
-              Wrap(spacing: 8, children: [
-                TextButton(onPressed: () => replyToTicket(t),
-                  child: const Text('Reply')),
-                TextButton(onPressed: () => updateTicket(t, 'in_progress'),
-                  child: const Text('Take case')),
-                TextButton(onPressed: () => updateTicket(t, 'waiting_user'),
-                  child: const Text('Await user')),
-                TextButton(onPressed: () => updateTicket(t, 'resolved'),
-                  child: const Text('Resolve')),
-              ]),
-            ])))),
-          sectionTitle('Active restrictions', restrictions.length),
-          if (restrictions.isEmpty) const Text('No active restrictions.'),
-          ...restrictions.map((r) => Card(child: ListTile(
-            title: Text('${r['restriction_type']}'),
-            subtitle: Text('Account: ${r['user_id']}\n${r['reason']}'),
-            isThreeLine: true,
-            trailing: IconButton(tooltip: 'Revoke restriction',
-              onPressed: () => revokeRestriction(r),
-              icon: const Icon(Icons.lock_open_outlined)),
-          ))),
-        ],
+            ))),
+            sectionTitle('Active restrictions', restrictions.length),
+            if (restrictions.isEmpty) const Text('No active restrictions.'),
+            ...restrictions.map((r) => Card(child: ListTile(
+              title: Text('${r['restriction_type']}'),
+              subtitle: Text('Account: ${r['user_id']}\n${r['reason']}'),
+              isThreeLine: true,
+              trailing: IconButton(tooltip: 'Revoke restriction',
+                onPressed: () => revokeRestriction(r),
+                icon: const Icon(Icons.lock_open_outlined)),
+            ))),
+          ],
+          if (canSupport) ...[
+            sectionTitle('Support inbox', tickets.length),
+            if (tickets.isEmpty) const Text('No open support cases.'),
+            ...tickets.map((t) => Card(child: Padding(padding: const EdgeInsets.all(14),
+              child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
+                Text(t['subject'].toString(),
+                  style: const TextStyle(fontWeight: FontWeight.w700)),
+                const SizedBox(height: 6),
+                Text(t['description'].toString()),
+                const SizedBox(height: 6),
+                Text('${t['category']} · ${t['priority']} · ${t['status']}',
+                  style: const TextStyle(color: Colors.white60, fontSize: 12)),
+                Wrap(spacing: 8, children: [
+                  TextButton(onPressed: () => replyToTicket(t),
+                    child: const Text('Reply')),
+                  TextButton(onPressed: () => updateTicket(t, 'in_progress'),
+                    child: const Text('Take case')),
+                  TextButton(onPressed: () => updateTicket(t, 'waiting_user'),
+                    child: const Text('Await user')),
+                  TextButton(onPressed: () => updateTicket(t, 'resolved'),
+                    child: const Text('Resolve')),
+                ]),
+              ])))),
+          ],
+        ]
       ],
     )),
   );
