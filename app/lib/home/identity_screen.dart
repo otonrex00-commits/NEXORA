@@ -59,7 +59,9 @@ class _IdentityScreenState extends State<IdentityScreen> {
   }
 
   @override
-  Widget build(BuildContext context) => Scaffold(
+  Widget build(BuildContext context) {
+    final hasBusiness = identities.any((item) => item['identity_type'] == 'business');
+    return Scaffold(
     appBar: AppBar(title: const Text('Identity switcher')),
     body: loading ? const Center(child: CircularProgressIndicator()) : ListView(padding: const EdgeInsets.all(20), children: [
       const Text('One account. Separate identities.', style: TextStyle(fontSize: 20, fontWeight: FontWeight.w800)),
@@ -74,12 +76,18 @@ class _IdentityScreenState extends State<IdentityScreen> {
           : TextButton(onPressed: () => activate(item['id'].toString()), child: const Text('Switch')),
       ))),
       const SizedBox(height: 18),
-      const Text('Create Business Profile', style: TextStyle(fontSize: 18, fontWeight: FontWeight.w700)),
-      const SizedBox(height: 10),
-      TextField(controller: businessName, decoration: const InputDecoration(labelText: 'Business display name', border: OutlineInputBorder())),
-      const SizedBox(height: 10),
-      FilledButton(onPressed: createBusiness, child: const Text('Create and switch')),
+      if (!hasBusiness) ...[
+        const Text('Create Business Profile', style: TextStyle(fontSize: 18, fontWeight: FontWeight.w700)),
+        const SizedBox(height: 10),
+        TextField(controller: businessName, decoration: const InputDecoration(labelText: 'Business display name', border: OutlineInputBorder())),
+        const SizedBox(height: 10),
+        FilledButton(onPressed: createBusiness, child: const Text('Create and switch')),
+      ] else
+        const Card(child: ListTile(leading: Icon(Icons.business_outlined),
+          title: Text('Business Profile already exists'),
+          subtitle: Text('Switch to it above. Use Pages to create additional public identities.'))),
       if (error != null) Padding(padding: const EdgeInsets.only(top: 14), child: Text(error!, style: const TextStyle(color: Colors.redAccent))),
     ]),
   );
+  }
 }
