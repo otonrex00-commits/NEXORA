@@ -6,6 +6,7 @@ import 'notification_screen.dart';
 import 'identity_screen.dart';
 import 'pages_screen.dart';
 import 'events_screen.dart';
+import 'profile_screen.dart';
 
 class NexoraHome extends StatefulWidget {
   const NexoraHome({super.key});
@@ -36,6 +37,9 @@ class _NexoraHomeState extends State<NexoraHome> {
             tooltip: 'More',
             onSelected: (value) {
               switch (value) {
+                case 'profile':
+                  Navigator.of(context).push(MaterialPageRoute<void>(builder: (_) => const ProfileScreen()));
+                  break;
                 case 'identity':
                   Navigator.of(context).push(MaterialPageRoute<void>(builder: (_) => const IdentityScreen()));
                   break;
@@ -54,6 +58,7 @@ class _NexoraHomeState extends State<NexoraHome> {
               }
             },
             itemBuilder: (context) => const [
+              PopupMenuItem(value: 'profile', child: Text('My Profile')),
               PopupMenuItem(value: 'identity', child: Text('Identity switcher')),
               PopupMenuItem(value: 'pages', child: Text('Pages')),
               PopupMenuItem(value: 'events', child: Text('Events')),
