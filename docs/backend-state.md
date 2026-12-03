@@ -46,6 +46,7 @@ The original 23-table schema predates the repository and still needs a carefully
 - Conversation members can view the roster only for conversations they belong to, through a private security-definer membership check.
 - Private chat attachments are readable only by the uploader or members of the specific conversation; attachment paths are checked against the conversation membership helper.
 - Message and Circle-post access checks are correlated to the specific conversation or Circle; comments and reactions inherit post visibility.
+- Group creators can remove non-owner members; non-owner members can leave groups. The creator cannot accidentally remove themselves and orphan group ownership.
 - Connect supports private photo/video attachments and voice-note uploads; image previews are rendered in chat and video/audio files open through the device media handler. Voice notes use temporary local files and private object storage.
 - Private Circles are visible to their members through a restricted security-definer membership check.
 - A partial unique index enforces at most one active identity per account.
@@ -62,3 +63,4 @@ The original 23-table schema predates the repository and still needs a carefully
 - `20261203182044_allow_conversation_members_to_view_shared_roster`
 - `20261203182108_harden_conversation_membership_helper_search_path`
 - `20261203182203_allow_conversation_members_to_read_shared_attachments`
+- `20261203183500_allow_safe_group_member_removal_and_leave`
