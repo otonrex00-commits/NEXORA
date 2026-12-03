@@ -250,55 +250,11 @@ class _DestinationScreenState extends State<DestinationScreen> {
   }
 
   Future<void> reportPost(String postId) async {
-    final details = TextEditingController();
-    String reason = 'harassment';
-    final submitted = await showDialog<bool>(context: context, builder: (ctx) =>
-      StatefulBuilder(builder: (ctx, refresh) => AlertDialog(
-        title: const Text('Report post'),
-        content: Column(mainAxisSize: MainAxisSize.min, children: [
-          DropdownButtonFormField<String>(
-            initialValue: reason,
-            decoration: const InputDecoration(labelText: 'Reason'),
-            items: const [
-              DropdownMenuItem(value: 'harassment', child: Text('Harassment or bullying')),
-              DropdownMenuItem(value: 'spam', child: Text('Spam or misleading content')),
-              DropdownMenuItem(value: 'hate', child: Text('Hateful or abusive content')),
-              DropdownMenuItem(value: 'sexual', child: Text('Sexual or explicit content')),
-              DropdownMenuItem(value: 'violence', child: Text('Violence or dangerous content')),
-              DropdownMenuItem(value: 'other', child: Text('Other')),
-            ],
-            onChanged: (value) => refresh(() => reason = value ?? 'other'),
-          ),
-          const SizedBox(height: 12),
-          TextField(controller: details, minLines: 2, maxLines: 4,
-            decoration: const InputDecoration(labelText: 'Additional details (optional)',
-              border: OutlineInputBorder())),
-        ]),
-        actions: [
-          TextButton(onPressed: () => Navigator.pop(ctx, false), child: const Text('Cancel')),
-          FilledButton(onPressed: () => Navigator.pop(ctx, true), child: const Text('Submit report')),
-        ],
-      )));
-    if (submitted != true) {
-      details.dispose();
-      return;
-    }
-    try {
-      await db.from('content_reports').insert({
-        'reporter_user_id': db.auth.currentUser!.id,
-        'target_type': 'post',
-        'target_id': postId,
-        'reason': reason,
-        'details': details.text.trim(),
-      });
-      if (mounted) ScaffoldMessenger.of(context).showSnackBar(
-        const SnackBar(content: Text('Report submitted for review.')),
-      );
-    } catch (e) {
-      if (mounted) setState(() => error = e.toString());
-    } finally {
-      details.dispose();
-    }
+    await reportNexoraContent(
+      context,
+      targetType: 'post',
+      targetId: postId,
+    );
   }
 
   Future<void> toggleLike(String postId) async {
@@ -503,6 +459,15 @@ class _DestinationScreenState extends State<DestinationScreen> {
         leading: const CircleAvatar(child: Icon(Icons.play_arrow_rounded)),
         title: Text((row['title'] ?? 'Video').toString()),
         subtitle: Text('${channel['name'] ?? 'NEXORA creator'} · ${row['description'] ?? ''}'),
+        trailing: IconButton(
+          tooltip: 'Report video',
+          icon: const Icon(Icons.flag_outlined),
+          onPressed: () => reportNexoraContent(
+            context,
+            targetType: 'video',
+            targetId: row['id'].toString(),
+          ),
+        ),
       ));
     }
     if (index == 2) {
