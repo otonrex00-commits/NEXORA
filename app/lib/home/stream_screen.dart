@@ -39,7 +39,9 @@ class _StreamScreenState extends State<StreamScreen> {
     try {
       final file = await picker.pickVideo(source: ImageSource.gallery,
         maxDuration: const Duration(minutes: 5));
-      if (file == null) return;
+      if (file == null) {
+        return;
+      }
       final bytes = await file.readAsBytes();
       if (bytes.isEmpty || bytes.length > 50 * 1024 * 1024) {
         throw Exception('This upload currently supports video files up to 50 MB.');
