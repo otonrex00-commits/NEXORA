@@ -187,7 +187,7 @@ class _DestinationScreenState extends State<DestinationScreen> {
           if (index == 5) _composer('Create a public Circle', createCircle, 'Create Circle'),
           if (loading) const Padding(padding: EdgeInsets.all(24), child: Center(child: CircularProgressIndicator())),
           if (error != null) _errorCard(error!),
-          if (!loading && error == null && rows.isEmpty) _emptyState(index),
+          if (!loading && error == null && rows.isEmpty && [0, 1, 2, 5].contains(index)) _emptyState(index),
           ...rows.map((row) => _rowCard(index, row)),
           if (index == 1) ..._featureCards([
             ('Short videos', 'Vertical discovery feed with creator profiles and engagement'),
