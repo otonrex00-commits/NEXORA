@@ -169,11 +169,16 @@ class _DestinationScreenState extends State<DestinationScreen> {
 
   Future<void> publishPost() async {
     final body = composer.text.trim();
-    // A photo-only post is valid; only block an entirely empty composer.
-    if (body.isEmpty && _postImage == null) return;
+    if (body.isEmpty && _postImage == null) {
+      if (mounted) setState(() => error = 'Write something or add a photo before posting.');
+      return;
+    }
+    if (loading) return;
     setState(() { loading = true; error = null; });
+    String? uploadedPath;
     try {
-      final userId = db.auth.currentUser!.id;
+      final userId = db.auth.currentUser?.id;
+      if (userId == null) throw Exception('Sign in again before publishing.');
       final activeIdentity = await db.from('identities').select('id')
         .eq('owner_user_id', userId).eq('is_active', true).maybeSingle();
       final mediaPaths = <String>[];
@@ -184,10 +189,10 @@ class _DestinationScreenState extends State<DestinationScreen> {
           throw Exception('Choose an image smaller than 15 MB.');
         }
         final ext = image.name.toLowerCase().endsWith('.png') ? 'png' : 'jpg';
-        final path = '$userId/posts/${DateTime.now().microsecondsSinceEpoch}.$ext';
-        await db.storage.from('nexora-media').uploadBinary(path, bytes,
+        uploadedPath = '$userId/posts/${DateTime.now().microsecondsSinceEpoch}.$ext';
+        await db.storage.from('nexora-media').uploadBinary(uploadedPath!, bytes,
           fileOptions: FileOptions(contentType: ext == 'png' ? 'image/png' : 'image/jpeg', upsert: false));
-        mediaPaths.add(path);
+        mediaPaths.add(uploadedPath!);
       }
       await db.from('posts').insert({
         'author_user_id': userId,
@@ -195,30 +200,50 @@ class _DestinationScreenState extends State<DestinationScreen> {
         'body': body,
         'media_paths': mediaPaths,
         'visibility': 'public',
-      });
+      }).select('id').single();
       composer.clear();
       if (mounted) setState(() => _postImage = null);
       await load();
+      if (mounted) ScaffoldMessenger.of(context).showSnackBar(
+        const SnackBar(content: Text('Your post is now live.')));
     } catch (e) {
-      if (mounted) setState(() { error = e.toString(); loading = false; });
+      if (uploadedPath != null) {
+        try { await db.storage.from('nexora-media').remove([uploadedPath!]); } catch (_) {}
+      }
+      if (mounted) setState(() { error = 'Unable to publish post: $e'; loading = false; });
     }
   }
 
   Future<void> createStory() async {
+    if (loading) return;
+    String? uploadedPath;
     try {
       final file = await _picker.pickImage(source: ImageSource.gallery, imageQuality: 88, maxWidth: 1800);
       if (file == null) return;
+      setState(() { loading = true; error = null; });
+      final userId = db.auth.currentUser?.id;
+      if (userId == null) throw Exception('Sign in again before publishing a story.');
       final bytes = await file.readAsBytes();
-      if (bytes.isEmpty || bytes.length > 15 * 1024 * 1024) throw Exception('Choose an image smaller than 15 MB.');
-      final userId = db.auth.currentUser!.id;
+      if (bytes.isEmpty || bytes.length > 15 * 1024 * 1024) {
+        throw Exception('Choose an image smaller than 15 MB.');
+      }
       final ext = file.name.toLowerCase().endsWith('.png') ? 'png' : 'jpg';
-      final path = '$userId/stories/${DateTime.now().microsecondsSinceEpoch}.$ext';
-      await db.storage.from('nexora-media').uploadBinary(path, bytes,
+      uploadedPath = '$userId/stories/${DateTime.now().microsecondsSinceEpoch}.$ext';
+      await db.storage.from('nexora-media').uploadBinary(uploadedPath!, bytes,
         fileOptions: FileOptions(contentType: ext == 'png' ? 'image/png' : 'image/jpeg', upsert: false));
-      await db.from('stories').insert({'author_user_id': userId, 'media_path': path, 'caption': ''});
+      await db.from('stories').insert({
+        'author_user_id': userId,
+        'media_path': uploadedPath,
+        'caption': '',
+      }).select('id').single();
       await load();
+      if (mounted) ScaffoldMessenger.of(context).showSnackBar(
+        const SnackBar(content: Text('Your story is live for 24 hours.')));
     } catch (e) {
-      if (mounted) setState(() => error = 'Unable to publish story: $e');
+      if (uploadedPath != null) {
+        try { await db.storage.from('nexora-media').remove([uploadedPath!]); } catch (_) {}
+      }
+      if (mounted) setState(() { error = 'Unable to publish story: $e'; loading = false; });
     }
   }
 
