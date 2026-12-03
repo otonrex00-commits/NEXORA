@@ -63,8 +63,11 @@ class _StreamScreenState extends State<StreamScreen> {
       });
       title.clear(); description.clear();
       await load();
-      if (mounted) ScaffoldMessenger.of(context).showSnackBar(
-        const SnackBar(content: Text('Video uploaded to your private library. Processing services are not connected yet.')));
+      if (mounted) {
+        ScaffoldMessenger.of(context).showSnackBar(
+          const SnackBar(content: Text('Video uploaded to your private library. Processing services are not connected yet.')),
+        );
+      }
     } catch (e) { if (mounted) setState(() => error = e.toString()); }
     finally { if (mounted) setState(() => busy = false); }
   }
