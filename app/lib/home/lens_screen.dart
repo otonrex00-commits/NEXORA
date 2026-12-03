@@ -99,7 +99,7 @@ class _LensScreenState extends State<LensScreen> {
       ),
       if (busy) const Padding(padding: EdgeInsets.all(16), child: Center(child: CircularProgressIndicator())),
       if (error != null) Padding(padding: const EdgeInsets.symmetric(vertical: 12),
-        child: Text(error!, style: const TextStyle(color: Colors.redAccent))),
+        child: Text(error!, style: TextStyle(color: Theme.of(context).colorScheme.error))),
       const SizedBox(height: 18),
       const Text('Private media library', style: TextStyle(fontSize: 18, fontWeight: FontWeight.w800)),
       const SizedBox(height: 12),
