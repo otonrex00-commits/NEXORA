@@ -98,6 +98,7 @@ class _DestinationScreenState extends State<DestinationScreen> {
   List<Map<String, dynamic>> rows = [];
   final Set<String> followedIds = {};
   final composer = TextEditingController();
+  final Map<String, Future<String>> _avatarUrlCache = {};
 
   static const titles = ['PULSE', 'STREAM', 'CONNECT', 'LENS', 'ARCADE', 'DISCOVER'];
   static const descriptions = [
@@ -404,7 +405,7 @@ class _DestinationScreenState extends State<DestinationScreen> {
   }
 
   Widget _composer(String hint, VoidCallback action, String button) => Card(
-    color: const Color(0xFF191F2D),
+    color: Theme.of(context).colorScheme.surface,
     child: Padding(
       padding: const EdgeInsets.all(14),
       child: Column(children: [
@@ -417,6 +418,25 @@ class _DestinationScreenState extends State<DestinationScreen> {
     ),
   );
 
+  Widget _profileAvatar(String? path) {
+    if (path == null || path.isEmpty) {
+      return CircleAvatar(radius: 22, backgroundColor: Theme.of(context).colorScheme.surfaceContainerHighest,
+        child: const Icon(Icons.person_outline));
+    }
+    final future = _avatarUrlCache.putIfAbsent(path, () =>
+        db.storage.from('nexora-media').createSignedUrl(path, 3600));
+    return FutureBuilder<String>(
+      future: future,
+      builder: (context, snapshot) {
+        if (snapshot.hasData) {
+          return CircleAvatar(radius: 22, backgroundImage: NetworkImage(snapshot.data!));
+        }
+        return CircleAvatar(radius: 22, backgroundColor: Theme.of(context).colorScheme.surfaceContainerHighest,
+          child: snapshot.hasError ? const Icon(Icons.person_outline) : const SizedBox(width: 16, height: 16, child: CircularProgressIndicator(strokeWidth: 2)));
+      },
+    );
+  }
+
   Widget _rowCard(int index, Map<String, dynamic> row) {
     if (index == 0) {
       final profile = row['profiles'] as Map<String, dynamic>? ?? {};
@@ -426,6 +446,8 @@ class _DestinationScreenState extends State<DestinationScreen> {
         child: Padding(padding: const EdgeInsets.all(16), child: Column(
           crossAxisAlignment: CrossAxisAlignment.start, children: [
             Row(children: [
+              _profileAvatar(profile['avatar_path']?.toString()),
+              const SizedBox(width: 12),
               Expanded(child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
                 Text(name, style: const TextStyle(fontWeight: FontWeight.w700)),
                 if ((profile['username'] ?? '').toString().isNotEmpty)
