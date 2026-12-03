@@ -89,6 +89,10 @@ Deno.serve(async (req: Request) => {
           .select("media_paths").eq("id", targetId).maybeSingle();
         if (error || !data) throw new Error("The reported post could not be found.");
         await removeStoredFiles(Array.isArray(data.media_paths) ? data.media_paths : []);
+        for (const table of ["post_comments", "post_reactions", "saved_posts"]) {
+          const cleanup = await admin.from(table).delete().eq("post_id", targetId);
+          if (cleanup.error) throw cleanup.error;
+        }
         const result = await admin.from("posts").delete().eq("id", targetId);
         if (result.error) throw result.error;
         break;
@@ -143,12 +147,14 @@ Deno.serve(async (req: Request) => {
             .select("storage_path").eq("id", data.media_asset_id).maybeSingle();
           if (assetError) throw assetError;
           if (asset?.storage_path) await removeStoredFiles([asset.storage_path]);
+        }
+        const result = await admin.from("video_library_items").delete().eq("id", targetId);
+        if (result.error) throw result.error;
+        if (data.media_asset_id) {
           const removeAsset = await admin.from("media_assets")
             .delete().eq("id", data.media_asset_id);
           if (removeAsset.error) throw removeAsset.error;
         }
-        const result = await admin.from("video_library_items").delete().eq("id", targetId);
-        if (result.error) throw result.error;
         break;
       }
     }
