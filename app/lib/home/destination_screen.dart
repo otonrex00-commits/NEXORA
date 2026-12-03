@@ -177,6 +177,55 @@ class _DestinationScreenState extends State<DestinationScreen> {
     }
   }
 
+  Future<void> reportPost(String postId) async {
+    final details = TextEditingController();
+    String reason = 'harassment';
+    final submitted = await showDialog<bool>(context: context, builder: (ctx) =>
+      StatefulBuilder(builder: (ctx, refresh) => AlertDialog(
+        title: const Text('Report post'),
+        content: Column(mainAxisSize: MainAxisSize.min, children: [
+          DropdownButtonFormField<String>(
+            initialValue: reason,
+            decoration: const InputDecoration(labelText: 'Reason'),
+            items: const [
+              DropdownMenuItem(value: 'harassment', child: Text('Harassment or bullying')),
+              DropdownMenuItem(value: 'spam', child: Text('Spam or misleading content')),
+              DropdownMenuItem(value: 'hate', child: Text('Hateful or abusive content')),
+              DropdownMenuItem(value: 'sexual', child: Text('Sexual or explicit content')),
+              DropdownMenuItem(value: 'violence', child: Text('Violence or dangerous content')),
+              DropdownMenuItem(value: 'other', child: Text('Other')),
+            ],
+            onChanged: (value) => refresh(() => reason = value ?? 'other'),
+          ),
+          const SizedBox(height: 12),
+          TextField(controller: details, minLines: 2, maxLines: 4,
+            decoration: const InputDecoration(labelText: 'Additional details (optional)',
+              border: OutlineInputBorder())),
+        ]),
+        actions: [
+          TextButton(onPressed: () => Navigator.pop(ctx, false), child: const Text('Cancel')),
+          FilledButton(onPressed: () => Navigator.pop(ctx, true), child: const Text('Submit report')),
+        ],
+      )));
+    if (submitted != true) { details.dispose(); return; }
+    try {
+      await db.from('content_reports').insert({
+        'reporter_user_id': db.auth.currentUser!.id,
+        'target_type': 'post',
+        'target_id': postId,
+        'reason': reason,
+        'details': details.text.trim(),
+      });
+      if (mounted) ScaffoldMessenger.of(context).showSnackBar(
+        const SnackBar(content: Text('Report submitted for review.')),
+      );
+    } catch (e) {
+      if (mounted) setState(() => error = e.toString());
+    } finally {
+      details.dispose();
+    }
+  }
+
   Future<void> toggleLike(String postId) async {
     try {
       final userId = db.auth.currentUser!.id;
@@ -368,6 +417,8 @@ class _DestinationScreenState extends State<DestinationScreen> {
               TextButton.icon(onPressed: () => Navigator.of(context).push(MaterialPageRoute<void>(builder: (_) =>
                 PostCommentsScreen(postId: row['id'].toString()))),
                 icon: const Icon(Icons.mode_comment_outlined, size: 18), label: const Text('Comment')),
+              TextButton.icon(onPressed: () => reportPost(row['id'].toString()),
+                icon: const Icon(Icons.flag_outlined, size: 18), label: const Text('Report')),
             ]),
           ])));
     }
