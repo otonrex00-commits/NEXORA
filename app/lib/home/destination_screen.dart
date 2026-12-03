@@ -1,5 +1,6 @@
 import 'package:material_ui/material_ui.dart';
 import 'package:image_picker/image_picker.dart';
+import 'package:url_launcher/url_launcher.dart';
 import 'package:supabase_flutter/supabase_flutter.dart';
 import 'lens_screen.dart';
 import 'arcade_screen.dart';
@@ -595,20 +596,38 @@ class _ConversationScreenState extends State<ConversationScreen> {
                       if (item['media_path'] != null)
                         FutureBuilder<String>(
                           future: db.storage.from('nexora-media').createSignedUrl(item['media_path'].toString(), 900),
-                          builder: (context, mediaSnapshot) => mediaSnapshot.hasData
-                            ? InkWell(
-                                onTap: () => showDialog<void>(context: context, builder: (ctx) => AlertDialog(
-                                  title: Text(item['message_type'] == 'video' ? 'Video attachment' : 'Photo attachment'),
-                                  content: SelectableText(mediaSnapshot.data!),
-                                  actions: [TextButton(onPressed: () => Navigator.pop(ctx), child: const Text('Close'))],
-                                )),
-                                child: Row(mainAxisSize: MainAxisSize.min, children: [
-                                  Icon(item['message_type'] == 'video' ? Icons.video_file_outlined : Icons.image_outlined, size: 18),
-                                  const SizedBox(width: 6),
-                                  Text(item['message_type'] == 'video' ? 'Open video' : 'Open photo'),
-                                ]),
-                              )
-                            : const Padding(padding: EdgeInsets.all(6), child: SizedBox(width: 18, height: 18, child: CircularProgressIndicator(strokeWidth: 2))),
+                          builder: (context, mediaSnapshot) {
+                            if (!mediaSnapshot.hasData) {
+                              return const Padding(
+                                padding: EdgeInsets.all(6),
+                                child: SizedBox(width: 18, height: 18,
+                                  child: CircularProgressIndicator(strokeWidth: 2)),
+                              );
+                            }
+                            final mediaUrl = mediaSnapshot.data!;
+                            final isVideo = item['message_type'] == 'video';
+                            if (isVideo) {
+                              return TextButton.icon(
+                                onPressed: () => launchUrl(Uri.parse(mediaUrl),
+                                  mode: LaunchMode.externalApplication),
+                                icon: const Icon(Icons.play_circle_outline),
+                                label: const Text('Play video'),
+                              );
+                            }
+                            return ClipRRect(
+                              borderRadius: BorderRadius.circular(10),
+                              child: Image.network(
+                                mediaUrl,
+                                width: 220,
+                                height: 180,
+                                fit: BoxFit.cover,
+                                errorBuilder: (_, __, ___) => const Padding(
+                                  padding: EdgeInsets.all(8),
+                                  child: Text('Image unavailable'),
+                                ),
+                              ),
+                            );
+                          },
                         )
                       else
                         Text((item['body'] ?? '').toString()),
