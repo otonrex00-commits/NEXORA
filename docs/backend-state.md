@@ -2,9 +2,27 @@
 
 Supabase project: `nexora` / `wjnhtxzdcsflbnvaihmt`, region `eu-central-1`, PostgreSQL 17.12, URL `https://wjnhtxzdcsflbnvaihmt.supabase.co`.
 
-The live public schema currently contains 23 RLS-enabled tables: profiles, identities, pages, posts, conversations, conversation_members, messages, wallet_accounts, wallet_transactions, follows, post_comments, post_reactions, stories, story_views, saved_posts, user_blocks, notifications, circles, circle_members, circle_posts, page_members, theme_entitlements and user_preferences.
+## Database
 
-The live database was created directly before this repository existed. Do not treat this description as a replayable migration. Export and review the complete DDL and policy definitions before creating a migration baseline.
+The live public schema currently contains 36 tables, all with RLS enabled.
+
+Core identity and social: `profiles`, `identities`, `pages`, `posts`, `follows`, `post_comments`, `post_reactions`, `stories`, `story_views`, `saved_posts`, `user_blocks`, `notifications`, `page_members`, `theme_entitlements`, `user_preferences`.
+
+Messaging and communities: `conversations`, `conversation_members`, `messages`, `circles`, `circle_members`, `circle_posts`.
+
+Wallet foundation: `wallet_accounts`, `wallet_transactions`. These tables are not a payment integration; no real funds can be credited or moved by the client.
+
+Media, video and live: `media_assets`, `video_channels`, `video_playlists`, `video_library_items`, `video_views`, `live_sessions`.
+
+Calls and events: `call_sessions`, `call_participants`, `events`, `event_attendees`.
+
+Safety, devices and assistant settings: `content_reports`, `user_devices`, `assistant_preferences`.
+
+Applied additive migrations are tracked in Supabase and in `supabase/migrations/`:
+- `20261203175658_expand_media_calls_events_safety_and_assistant`
+- `20261203183000_restrict_call_participant_invites`
+
+The original 23-table schema predates the repository and still needs a carefully reviewed baseline export of its full DDL, indexes, triggers, grants and policies. Do not reset or replay the live database to reconstruct it.
 
 ## Edge Function
 
@@ -12,10 +30,12 @@ The live database was created directly before this repository existed. Do not tr
 
 ## Security
 
+- Security advisor currently reports no security lints.
+- All 36 public tables have RLS enabled; every policy still requires functional tests with multiple accounts.
+- Call invitations are restricted to the session creator.
+- Assistant preferences have a database constraint that rejects the `wallet` permission. The assistant must also be denied Wallet routes, data access and action APIs in application architecture.
 - Client apps may use only the publishable key.
 - Service-role/provider secrets stay server-side.
-- Wallet ledger mutations require trusted server-side provider verification and idempotency.
-- AI has no Wallet route, API or data permissions.
+- Wallet ledger mutations require trusted server-side provider verification, reconciliation and idempotency.
 - Use reviewed E2E encryption protocols; do not invent cryptography.
-- Audit each RLS policy for ownership, membership and visibility. RLS enabled is not proof that each policy is correct.
 - Payments, video CDN/transcoding, WebRTC, SMS/email, push notifications and AI inference need provider setup and integration tests.
