@@ -1,9 +1,9 @@
 import 'dart:async';
-import 'dart:io';
+import 'dart:typed_data';
+import 'package:flutter/foundation.dart' show kIsWeb;
 import 'package:material_ui/material_ui.dart';
 import 'package:image_picker/image_picker.dart';
 import 'package:url_launcher/url_launcher.dart';
-import 'package:path_provider/path_provider.dart';
 import 'package:record/record.dart';
 import 'package:supabase_flutter/supabase_flutter.dart';
 import 'lens_screen.dart';
@@ -558,10 +558,13 @@ class _ConversationScreenState extends State<ConversationScreen> {
   bool recording = false;
   String? error;
   final AudioRecorder recorder = AudioRecorder();
+  StreamSubscription<Uint8List>? voiceSubscription;
+  final BytesBuilder voiceBuffer = BytesBuilder();
 
   @override
   void dispose() {
     message.dispose();
+    unawaited(voiceSubscription?.cancel());
     unawaited(recorder.dispose());
     super.dispose();
   }
@@ -806,15 +809,17 @@ class _ConversationScreenState extends State<ConversationScreen> {
     try {
       final allowed = await recorder.hasPermission();
       if (!allowed) throw Exception('Microphone permission is required to record a voice note.');
-      final directory = await getTemporaryDirectory();
-      final path = '${directory.path}/nexora_voice_${DateTime.now().microsecondsSinceEpoch}.m4a';
-      await recorder.start(
-        const RecordConfig(
-          encoder: AudioEncoder.aacLc,
-          bitRate: 128000,
-          sampleRate: 44100,
-        ),
-        path: path,
+      voiceBuffer.clear();
+      final stream = await recorder.startStream(RecordConfig(
+        encoder: kIsWeb ? AudioEncoder.opus : AudioEncoder.aacLc,
+        bitRate: 128000,
+        sampleRate: 44100,
+      ));
+      voiceSubscription = stream.listen(
+        voiceBuffer.add,
+        onError: (Object error) {
+          if (mounted) setState(() => this.error = error.toString());
+        },
       );
       if (mounted) setState(() { recording = true; error = null; });
     } catch (e) {
@@ -824,22 +829,25 @@ class _ConversationScreenState extends State<ConversationScreen> {
 
   Future<void> stopVoiceNote() async {
     if (!recording || sending) return;
-    String? path;
     try {
-      path = await recorder.stop();
+      await recorder.stop();
+      await voiceSubscription?.cancel();
+      voiceSubscription = null;
+      final bytes = voiceBuffer.takeBytes();
       if (mounted) setState(() { recording = false; sending = true; error = null; });
-      if (path == null) return;
-      final file = File(path);
-      final bytes = await file.readAsBytes();
       if (bytes.isEmpty || bytes.length > 20 * 1024 * 1024) {
         throw Exception('Voice notes must be smaller than 20 MB.');
       }
       final userId = db.auth.currentUser!.id;
-      final storagePath = '$userId/chat/${widget.conversationId}/${DateTime.now().microsecondsSinceEpoch}.m4a';
+      final extension = kIsWeb ? 'webm' : 'm4a';
+      final storagePath = '$userId/chat/${widget.conversationId}/${DateTime.now().microsecondsSinceEpoch}.$extension';
       await db.storage.from('nexora-media').uploadBinary(
         storagePath,
         bytes,
-        fileOptions: FileOptions(contentType: 'audio/mp4', upsert: false),
+        fileOptions: FileOptions(
+          contentType: kIsWeb ? 'audio/webm' : 'audio/mp4',
+          upsert: false,
+        ),
       );
       await db.from('messages').insert({
         'conversation_id': widget.conversationId,
@@ -851,9 +859,6 @@ class _ConversationScreenState extends State<ConversationScreen> {
     } catch (e) {
       if (mounted) setState(() => error = e.toString());
     } finally {
-      if (path != null) {
-        try { await File(path).delete(); } catch (_) {}
-      }
       if (mounted) setState(() { sending = false; recording = false; });
     }
   }
