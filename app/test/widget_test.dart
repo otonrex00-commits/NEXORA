@@ -31,4 +31,24 @@ void main() {
     expect(await controller.select(NexoraThemeKind.myTheme), isTrue);
     expect(controller.selected, NexoraThemeKind.myTheme);
   });
+  test('light and dark appearance preference persists across reloads', () async {
+    final controller = NexoraThemeController.instance;
+    await controller.load();
+
+    expect(controller.isLight, isFalse);
+    expect(controller.themeData.brightness, Brightness.dark);
+
+    await controller.setLightMode(true);
+    expect(controller.isLight, isTrue);
+    expect(controller.themeData.brightness, Brightness.light);
+
+    await controller.load();
+    expect(controller.isLight, isTrue);
+    expect(controller.themeData.brightness, Brightness.light);
+
+    await controller.setLightMode(false);
+    expect(controller.isLight, isFalse);
+    expect(controller.themeData.brightness, Brightness.dark);
+  });
+
 }
