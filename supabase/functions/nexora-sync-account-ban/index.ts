@@ -54,6 +54,21 @@ Deno.serve(async (req: Request) => {
       });
     }
 
+    const actorCheckTime = new Date().toISOString();
+    const { data: actorSuspensions, error: actorSuspensionError } = await adminClient
+      .from("user_restrictions")
+      .select("id")
+      .eq("user_id", user.id)
+      .eq("restriction_type", "suspended")
+      .is("revoked_at", null)
+      .lte("starts_at", actorCheckTime)
+      .or(`ends_at.is.null,ends_at.gt.${actorCheckTime}`);
+    if (actorSuspensionError || (actorSuspensions?.length ?? 0) > 0) {
+      return Response.json({ error: "Suspended administrator accounts cannot perform staff actions." }, {
+        status: 403, headers: corsHeaders,
+      });
+    }
+
     const body = await req.json();
     const targetUserId = String(body?.user_id ?? "");
     if (!/^[0-9a-f]{8}-[0-9a-f]{4}-[1-8][0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/i.test(targetUserId)) {
