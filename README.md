@@ -26,14 +26,14 @@ The Android and iOS Flutter package is in `app/`. GitHub Actions builds an Andro
 Implemented foundations include:
 - Phone/password authentication screens, SMS verification flow and searchable country calling-code selection.
 - Profile onboarding with unique username and display name.
-- Pulse public feed, text posts, reactions and comments.
-- Connect direct conversations by username and realtime text messages.
+- Pulse public feed, text and photo posts, reactions, comments, follow actions and 24-hour photo stories with view tracking.
+- Connect direct and group conversations, realtime text messages, photo/video/file attachments, voice notes, message reactions and read receipts.
 - Discover public Circles, create a Circle and join public Circles.
 - Pulse follow/unfollow actions.
 - Connect group conversation creation by NEXORA username.
 - Lens camera/gallery capture, private image/video uploads and private media library.
 - Arcade local two-player Tic-Tac-Toe.
-- Stream public-ready video listing, private video uploads and creator upload library (processing/transcoding not yet connected).
+- Stream public-ready video listing, private video uploads, creator channel creation and channel assignment (processing/transcoding/playback not yet connected).
 - Personal and Business identity switching, plus Page creation.
 - Notifications inbox with read state.
 - Wallet account status and posted-transaction read-only overview.

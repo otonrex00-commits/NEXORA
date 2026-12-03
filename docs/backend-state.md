@@ -98,3 +98,11 @@ Migration `20261203220000_wallet_ledger_and_digital_store.sql` is applied to the
 The Flutter Wallet now reads its balance from `wallet_account_balances`, shows transaction history, exposes community-wide Wallet areas, and links to the Digital Store. The Digital Store reads the central catalogue and the signed-in user's purchase history. The current UI explicitly marks purchasing and payment actions as unavailable until a provider, pricing, verified webhooks, order creation, refunds/reconciliation and country eligibility checks are implemented. This is a safe product foundation, not a live payment service or a double-entry accounting system.
 
 The shared Flutter design tokens now define the navy/charcoal, silver/soft-white and restrained blue/violet palette, spacing, radii and motion. The theme controller supports a persisted dark default and a first-class light mode across the app, with optional My Theme accent customisation. The fixed brand launch surface remains independent of user theme state. The Digital Store is reachable from the main menu, Wallet and Theme settings.
+
+
+## Social, messaging and creator improvements (2026-12-03)
+
+- Pulse supports photo attachments on public posts and 24-hour photo stories. Story views are recorded for the signed-in viewer. Story and post media are stored in the private `nexora-media` bucket and rendered through short-lived signed URLs.
+- Connect now has a server-backed message reaction model (`message_reactions`) and per-recipient read receipt model (`message_receipts`). Both tables have RLS; users can react and acknowledge messages only inside conversations they belong to. Message receipts are generated when the conversation timeline is displayed.
+- Stream creator studio supports creating private creator channels and assigning new video uploads to a channel. Uploads remain private and marked processing until transcoding, moderation, adaptive playback and CDN delivery are connected.
+- Live streaming and voice/video calls are still not production-operational. Their database records do not provide media transport. A production release requires an SFU/WebRTC provider or managed media server, TURN infrastructure, signaling, device permissions, push/call wake-up, abuse controls, call quality telemetry and integration tests.
