@@ -77,8 +77,12 @@ class _DestinationScreenState extends State<DestinationScreen> {
     if (body.isEmpty) return;
     setState(() { loading = true; error = null; });
     try {
+      final userId = db.auth.currentUser!.id;
+      final activeIdentity = await db.from('identities').select('id')
+        .eq('owner_user_id', userId).eq('is_active', true).maybeSingle();
       await db.from('posts').insert({
-        'author_user_id': db.auth.currentUser!.id,
+        'author_user_id': userId,
+        'identity_id': activeIdentity?['id'],
         'body': body,
         'visibility': 'public',
       });
