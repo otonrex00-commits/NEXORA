@@ -98,6 +98,9 @@ class _DestinationScreenState extends State<DestinationScreen> {
   List<Map<String, dynamic>> rows = [];
   final Set<String> followedIds = {};
   final composer = TextEditingController();
+  final ImagePicker _picker = ImagePicker();
+  XFile? _postImage;
+  List<Map<String, dynamic>> stories = [];
   final Map<String, Future<String>> _avatarUrlCache = {};
 
   static const titles = ['PULSE', 'STREAM', 'CONNECT', 'LENS', 'ARCADE', 'DISCOVER'];
@@ -130,6 +133,8 @@ class _DestinationScreenState extends State<DestinationScreen> {
         case 0:
           final data = await db.from('posts').select('id,author_user_id,body,media_paths,created_at,profiles!posts_author_profile_fkey(username,display_name,avatar_path),identities!posts_identity_id_fkey(display_name,identity_type)').eq('visibility', 'public').order('created_at', ascending: false).limit(40);
           rows = List<Map<String, dynamic>>.from(data);
+          final storyData = await db.from('stories').select('id,author_user_id,media_path,caption,expires_at,created_at').gt('expires_at', DateTime.now().toUtc().toIso8601String()).order('created_at', ascending: false).limit(30);
+          stories = List<Map<String, dynamic>>.from(storyData);
           final following = await db.from('follows').select('followed_user_id')
             .eq('follower_user_id', db.auth.currentUser!.id);
           followedIds
@@ -170,16 +175,66 @@ class _DestinationScreenState extends State<DestinationScreen> {
       final userId = db.auth.currentUser!.id;
       final activeIdentity = await db.from('identities').select('id')
         .eq('owner_user_id', userId).eq('is_active', true).maybeSingle();
+      final mediaPaths = <String>[];
+      final image = _postImage;
+      if (image != null) {
+        final bytes = await image.readAsBytes();
+        if (bytes.isEmpty || bytes.length > 15 * 1024 * 1024) {
+          throw Exception('Choose an image smaller than 15 MB.');
+        }
+        final ext = image.name.toLowerCase().endsWith('.png') ? 'png' : 'jpg';
+        final path = '$userId/posts/${DateTime.now().microsecondsSinceEpoch}.$ext';
+        await db.storage.from('nexora-media').uploadBinary(path, bytes,
+          fileOptions: FileOptions(contentType: ext == 'png' ? 'image/png' : 'image/jpeg', upsert: false));
+        mediaPaths.add(path);
+      }
       await db.from('posts').insert({
         'author_user_id': userId,
         'identity_id': activeIdentity?['id'],
         'body': body,
+        'media_paths': mediaPaths,
         'visibility': 'public',
       });
       composer.clear();
+      if (mounted) setState(() => _postImage = null);
       await load();
     } catch (e) {
       if (mounted) setState(() { error = e.toString(); loading = false; });
+    }
+  }
+
+  Future<void> createStory() async {
+    try {
+      final file = await _picker.pickImage(source: ImageSource.gallery, imageQuality: 88, maxWidth: 1800);
+      if (file == null) return;
+      final bytes = await file.readAsBytes();
+      if (bytes.isEmpty || bytes.length > 15 * 1024 * 1024) throw Exception('Choose an image smaller than 15 MB.');
+      final userId = db.auth.currentUser!.id;
+      final ext = file.name.toLowerCase().endsWith('.png') ? 'png' : 'jpg';
+      final path = '$userId/stories/${DateTime.now().microsecondsSinceEpoch}.$ext';
+      await db.storage.from('nexora-media').uploadBinary(path, bytes,
+        fileOptions: FileOptions(contentType: ext == 'png' ? 'image/png' : 'image/jpeg', upsert: false));
+      await db.from('stories').insert({'author_user_id': userId, 'media_path': path, 'caption': ''});
+      await load();
+    } catch (e) {
+      if (mounted) setState(() => error = 'Unable to publish story: $e');
+    }
+  }
+
+  Future<void> openStory(Map<String, dynamic> story) async {
+    try {
+      final url = await db.storage.from('nexora-media').createSignedUrl(story['media_path'].toString(), 900);
+      await db.from('story_views').upsert({'story_id': story['id'], 'viewer_user_id': db.auth.currentUser!.id}, onConflict: 'story_id,viewer_user_id');
+      if (!mounted) return;
+      await showDialog<void>(context: context, builder: (ctx) => Dialog.fullscreen(child: Stack(fit: StackFit.expand, children: [
+        Container(color: Colors.black, alignment: Alignment.center, child: Image.network(url, fit: BoxFit.contain,
+          errorBuilder: (_, __, ___) => const Center(child: Text('Story unavailable', style: TextStyle(color: Colors.white))))),
+        Positioned(top: 24, right: 12, child: IconButton(onPressed: () => Navigator.pop(ctx), icon: const Icon(Icons.close, color: Colors.white))),
+        if ((story['caption'] ?? '').toString().isNotEmpty) Positioned(left: 20, right: 20, bottom: 32,
+          child: Text(story['caption'].toString(), textAlign: TextAlign.center, style: const TextStyle(color: Colors.white, fontSize: 18, fontWeight: FontWeight.w700))),
+      ])));
+    } catch (e) {
+      if (mounted) setState(() => error = 'Unable to open story: $e');
     }
   }
 
@@ -351,7 +406,10 @@ class _DestinationScreenState extends State<DestinationScreen> {
               onTap: () => Navigator.of(context).push(MaterialPageRoute<void>(builder: (_) => const LensScreen())),
             )),
           ],
-          if (index == 0) _composer('Share an update with your audience', publishPost, 'Post'),
+          if (index == 0) ...[
+            _storyRail(),
+            _composer('Share an update with your audience', publishPost, 'Post'),
+          ],
           if (index == 2) ...[
             _composer('Enter a NEXORA username to start a direct chat', createDirectConversation, 'Start chat'),
             Card(child: ListTile(
@@ -404,6 +462,17 @@ class _DestinationScreenState extends State<DestinationScreen> {
     );
   }
 
+  Widget _storyRail() => SizedBox(height: 112, child: ListView(scrollDirection: Axis.horizontal, children: [
+    InkWell(onTap: createStory, borderRadius: BorderRadius.circular(14), child: Container(width: 76, margin: const EdgeInsets.only(right: 10),
+      decoration: BoxDecoration(color: Theme.of(context).colorScheme.surfaceContainerHighest, borderRadius: BorderRadius.circular(14)),
+      child: const Column(mainAxisAlignment: MainAxisAlignment.center, children: [Icon(Icons.add_circle_outline, size: 30), SizedBox(height: 6), Text('Add story', style: TextStyle(fontSize: 12, fontWeight: FontWeight.w700))]))),
+    ...stories.map((story) => InkWell(onTap: () => openStory(story), borderRadius: BorderRadius.circular(14), child: Container(width: 76, margin: const EdgeInsets.only(right: 10),
+      decoration: BoxDecoration(borderRadius: BorderRadius.circular(14), border: Border.all(color: Theme.of(context).colorScheme.primary, width: 2)),
+      child: ClipRRect(borderRadius: BorderRadius.circular(12), child: FutureBuilder<String>(
+        future: db.storage.from('nexora-media').createSignedUrl(story['media_path'].toString(), 900),
+        builder: (_, snap) => snap.hasData ? Image.network(snap.data!, fit: BoxFit.cover, errorBuilder: (_, __, ___) => const Icon(Icons.image_not_supported_outlined)) : const Center(child: CircularProgressIndicator(strokeWidth: 2))))))),
+  ]));
+
   Widget _composer(String hint, VoidCallback action, String button) => Card(
     color: Theme.of(context).colorScheme.surface,
     child: Padding(
@@ -411,9 +480,20 @@ class _DestinationScreenState extends State<DestinationScreen> {
       child: Column(children: [
         TextField(controller: composer, minLines: 1, maxLines: 4,
           decoration: InputDecoration(hintText: hint, border: InputBorder.none)),
+        if (_postImage != null) ...[
+          const SizedBox(height: 8),
+          Row(children: [const Icon(Icons.image_outlined), Expanded(child: Text(_postImage!.name, maxLines: 1, overflow: TextOverflow.ellipsis)),
+            IconButton(onPressed: () => setState(() => _postImage = null), icon: const Icon(Icons.close))]),
+        ],
         const Divider(height: 18),
-        Align(alignment: Alignment.centerRight, child: FilledButton(
-          onPressed: loading ? null : action, child: Text(button))),
+        Row(children: [
+          IconButton(tooltip: 'Add photo', onPressed: loading ? null : () async {
+            final image = await _picker.pickImage(source: ImageSource.gallery, imageQuality: 88, maxWidth: 1800);
+            if (image != null && mounted) setState(() => _postImage = image);
+          }, icon: const Icon(Icons.photo_outlined)),
+          const Spacer(),
+          FilledButton(onPressed: loading ? null : action, child: Text(button)),
+        ]),
       ]),
     ),
   );
@@ -476,7 +556,11 @@ class _DestinationScreenState extends State<DestinationScreen> {
               ],
             ]),
             const SizedBox(height: 10),
-            Text((row['body'] ?? '').toString()),
+            if ((row['body'] ?? '').toString().isNotEmpty) Text((row['body'] ?? '').toString()),
+            ...((row['media_paths'] as List<dynamic>? ?? const <dynamic>[]).map((path) => Padding(padding: const EdgeInsets.only(top: 10), child: FutureBuilder<String>(
+              future: db.storage.from('nexora-media').createSignedUrl(path.toString(), 900),
+              builder: (_, snap) => snap.hasData ? ClipRRect(borderRadius: BorderRadius.circular(12), child: Image.network(snap.data!, width: double.infinity, height: 240, fit: BoxFit.cover,
+                errorBuilder: (_, __, ___) => const Text('Image unavailable'))) : const SizedBox(height: 120, child: Center(child: CircularProgressIndicator(strokeWidth: 2))))))),
             const SizedBox(height: 12),
             Text(_date(row['created_at']), style: TextStyle(color: Theme.of(context).colorScheme.onSurfaceVariant, fontSize: 12, fontWeight: FontWeight.w600)),
             const Divider(height: 20),
