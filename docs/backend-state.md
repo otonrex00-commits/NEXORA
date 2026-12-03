@@ -52,3 +52,5 @@ The original 23-table schema predates the repository and still needs a carefully
 - Wallet ledger mutations require trusted server-side provider verification, reconciliation and idempotency.
 - Use reviewed E2E encryption protocols; do not invent cryptography.
 - Payments, video CDN/transcoding, WebRTC, SMS/email, push notifications and AI inference need provider setup and integration tests.
+
+- `20261203181252_create_private_nexora_media_storage`
