@@ -29,13 +29,17 @@ Implemented foundations include:
 - Pulse public feed, text posts, reactions and comments.
 - Connect direct conversations by username and realtime text messages.
 - Discover public Circles, create a Circle and join public Circles.
-- Stream public-ready video listing.
+- Pulse follow/unfollow actions.
+- Connect group conversation creation by NEXORA username.
+- Lens camera/gallery capture, private image/video uploads and private media library.
+- Arcade local two-player Tic-Tac-Toe.
+- Stream public-ready video listing, private video uploads and creator upload library (processing/transcoding not yet connected).
 - Personal and Business identity switching, plus Page creation.
 - Notifications inbox with read state.
 - Wallet account status and posted-transaction read-only overview.
 - Six destination areas with dedicated feature entry points.
 
-These are partial implementations, not the complete NEXORA product. Lens camera capture/editing, Arcade game engines, media upload/transcoding/playback, calls/WebRTC, channel/meeting workflows, AI inference and floating assistant, wallet provider integration, full privacy/moderation flows, push delivery and production recovery remain incomplete or require external providers. Do not treat a navigation card or database table as a finished feature.
+These are partial implementations, not the complete NEXORA product. Advanced Lens editing/effects, additional Arcade game engines and online multiplayer, long-form media upload/transcoding/adaptive playback/CDN, calls/WebRTC, channel/meeting workflows, AI inference and floating assistant, wallet provider integration, full privacy/moderation flows, push delivery and production recovery remain incomplete or require external providers. Do not treat a navigation card or database table as a finished feature.
 
 ## Security
 
