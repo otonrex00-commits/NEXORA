@@ -18,6 +18,7 @@ class _DestinationScreenState extends State<DestinationScreen> {
   bool loading = false;
   String? error;
   List<Map<String, dynamic>> rows = [];
+  final Set<String> followedIds = {};
   final composer = TextEditingController();
 
   static const titles = ['PULSE', 'STREAM', 'CONNECT', 'LENS', 'ARCADE', 'DISCOVER'];
@@ -50,6 +51,12 @@ class _DestinationScreenState extends State<DestinationScreen> {
         case 0:
           final data = await db.from('posts').select('id,author_user_id,body,media_paths,created_at,profiles!posts_author_profile_fkey(username,display_name,avatar_path),identities!posts_identity_id_fkey(display_name,identity_type)').eq('visibility', 'public').order('created_at', ascending: false).limit(40);
           rows = List<Map<String, dynamic>>.from(data);
+          final following = await db.from('follows').select('followed_user_id')
+            .eq('follower_user_id', db.auth.currentUser!.id);
+          followedIds
+            ..clear()
+            ..addAll(List<Map<String, dynamic>>.from(following)
+              .map((item) => item['followed_user_id'].toString()));
           break;
         case 1:
           final videos = await db.from('video_library_items')
@@ -121,6 +128,27 @@ class _DestinationScreenState extends State<DestinationScreen> {
       await load();
     } catch (e) {
       if (mounted) setState(() { error = e.toString(); loading = false; });
+    }
+  }
+
+
+  Future<void> toggleFollow(String targetUserId) async {
+    final me = db.auth.currentUser!.id;
+    if (targetUserId == me) return;
+    try {
+      if (followedIds.contains(targetUserId)) {
+        await db.from('follows').delete()
+          .eq('follower_user_id', me).eq('followed_user_id', targetUserId);
+        followedIds.remove(targetUserId);
+      } else {
+        await db.from('follows').insert({
+          'follower_user_id': me, 'followed_user_id': targetUserId,
+        });
+        followedIds.add(targetUserId);
+      }
+      if (mounted) setState(() {});
+    } catch (e) {
+      if (mounted) setState(() => error = e.toString());
     }
   }
 
@@ -292,7 +320,18 @@ class _DestinationScreenState extends State<DestinationScreen> {
       return Card(color: const Color(0xFF191F2D), margin: const EdgeInsets.only(bottom: 12),
         child: Padding(padding: const EdgeInsets.all(16), child: Column(
           crossAxisAlignment: CrossAxisAlignment.start, children: [
-            Text(name, style: const TextStyle(fontWeight: FontWeight.w700)),
+            Row(children: [
+              Expanded(child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
+                Text(name, style: const TextStyle(fontWeight: FontWeight.w700)),
+                if ((profile['username'] ?? '').toString().isNotEmpty)
+                  Text('@${profile['username']}', style: const TextStyle(color: Colors.white54, fontSize: 12)),
+              ])),
+              if (row['author_user_id'] != db.auth.currentUser!.id)
+                TextButton(
+                  onPressed: () => toggleFollow(row['author_user_id'].toString()),
+                  child: Text(followedIds.contains(row['author_user_id'].toString()) ? 'Following' : 'Follow'),
+                ),
+            ]),
             const SizedBox(height: 10),
             Text((row['body'] ?? '').toString()),
             const SizedBox(height: 12),
