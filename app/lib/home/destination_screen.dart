@@ -417,6 +417,40 @@ class _ConversationScreenState extends State<ConversationScreen> {
   @override
   void dispose() { message.dispose(); super.dispose(); }
 
+  Future<void> editMessage(Map<String, dynamic> item) async {
+    final controller = TextEditingController(text: item['body'].toString());
+    final edited = await showDialog<String>(context: context, builder: (ctx) => AlertDialog(
+      title: const Text('Edit message'),
+      content: TextField(controller: controller, autofocus: true, minLines: 1, maxLines: 5),
+      actions: [
+        TextButton(onPressed: () => Navigator.pop(ctx), child: const Text('Cancel')),
+        FilledButton(onPressed: () => Navigator.pop(ctx, controller.text.trim()), child: const Text('Save')),
+      ],
+    ));
+    controller.dispose();
+    if (edited == null || edited.isEmpty) return;
+    try {
+      await db.from('messages').update({'body': edited, 'edited_at': DateTime.now().toUtc().toIso8601String()})
+        .eq('id', item['id']).eq('sender_user_id', db.auth.currentUser!.id);
+    } catch (e) { if (mounted) setState(() => error = e.toString()); }
+  }
+
+  Future<void> deleteMessage(Map<String, dynamic> item) async {
+    final confirm = await showDialog<bool>(context: context, builder: (ctx) => AlertDialog(
+      title: const Text('Delete message?'),
+      content: const Text('This removes the message from this conversation.'),
+      actions: [
+        TextButton(onPressed: () => Navigator.pop(ctx, false), child: const Text('Cancel')),
+        FilledButton(onPressed: () => Navigator.pop(ctx, true), child: const Text('Delete')),
+      ],
+    ));
+    if (confirm != true) return;
+    try {
+      await db.from('messages').delete()
+        .eq('id', item['id']).eq('sender_user_id', db.auth.currentUser!.id);
+    } catch (e) { if (mounted) setState(() => error = e.toString()); }
+  }
+
   Future<void> send() async {
     final text = message.text.trim();
     if (text.isEmpty || sending) return;
@@ -455,11 +489,25 @@ class _ConversationScreenState extends State<ConversationScreen> {
                 final item = items[index];
                 final mine = item['sender_user_id'] == db.auth.currentUser!.id;
                 return Align(alignment: mine ? Alignment.centerRight : Alignment.centerLeft,
-                  child: Container(margin: const EdgeInsets.only(bottom: 10), padding: const EdgeInsets.all(12),
+                  child: GestureDetector(
+                    onLongPress: mine ? () => showModalBottomSheet<void>(context: context, builder: (ctx) => SafeArea(
+                      child: Wrap(children: [
+                        ListTile(leading: const Icon(Icons.edit_outlined), title: const Text('Edit message'),
+                          onTap: () { Navigator.pop(ctx); editMessage(item); }),
+                        ListTile(leading: const Icon(Icons.delete_outline), title: const Text('Delete message'),
+                          onTap: () { Navigator.pop(ctx); deleteMessage(item); }),
+                      ]),
+                    )) : null,
+                    child: Container(margin: const EdgeInsets.only(bottom: 10), padding: const EdgeInsets.all(12),
                     constraints: const BoxConstraints(maxWidth: 300),
                     decoration: BoxDecoration(color: mine ? const Color(0xFF34436B) : const Color(0xFF202635),
                       borderRadius: BorderRadius.circular(16)),
-                    child: Text((item['body'] ?? '').toString())));
+                    child: Column(crossAxisAlignment: CrossAxisAlignment.end, mainAxisSize: MainAxisSize.min, children: [
+                      Text((item['body'] ?? '').toString()),
+                      if (item['edited_at'] != null)
+                        const Text('Edited', style: TextStyle(fontSize: 10, color: Colors.white54)),
+                    ]))),
+                );
               });
           })),
         if (error != null) Padding(padding: const EdgeInsets.symmetric(horizontal: 12), child: Text(error!, style: const TextStyle(color: Colors.redAccent))),
