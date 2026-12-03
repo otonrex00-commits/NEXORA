@@ -21,6 +21,7 @@ class NexoraApp extends StatelessWidget {
   @override
   Widget build(BuildContext context) => MaterialApp(
     title: 'NEXORA', debugShowCheckedModeBanner: false,
+    // ignore: deprecated_member_use
     builder: (context, child) => MaterialUiCompatibilityBridge(child: child!),
     theme: ThemeData(useMaterial3: true, brightness: Brightness.dark,
       scaffoldBackgroundColor: const Color(0xFF10131B),
