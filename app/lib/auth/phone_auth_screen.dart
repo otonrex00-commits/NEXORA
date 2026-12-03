@@ -1,5 +1,6 @@
 import 'package:flutter/material.dart';
 import 'package:supabase_flutter/supabase_flutter.dart';
+import 'package:country_picker/country_picker.dart';
 
 class PhoneAuthScreen extends StatefulWidget {
   const PhoneAuthScreen({super.key});
@@ -11,6 +12,8 @@ class _PhoneAuthScreenState extends State<PhoneAuthScreen> {
   final phone = TextEditingController();
   final password = TextEditingController();
   final code = TextEditingController();
+  String countryCode = '+234';
+  String countryFlag = '🇳🇬';
   bool registering = false;
   bool waitingForCode = false;
   bool busy = false;
@@ -27,9 +30,10 @@ class _PhoneAuthScreenState extends State<PhoneAuthScreen> {
   Future<void> submitCredentials() async {
     setState(() { busy = true; errorText = null; });
     try {
-      final number = phone.text.trim();
-      if (!number.startsWith('+') || number.length < 8) {
-        throw const FormatException('Enter a valid international number, including +country code.');
+      final nationalNumber = phone.text.replaceAll(RegExp(r'[^0-9]'), '').replaceFirst(RegExp(r'^0+'), '');
+      final number = '$countryCode$nationalNumber';
+      if (nationalNumber.length < 6 || nationalNumber.length > 14) {
+        throw const FormatException('Enter a valid phone number for the selected country.');
       }
       if (password.text.length < 8) {
         throw const FormatException('Password must contain at least 8 characters.');
@@ -61,7 +65,7 @@ class _PhoneAuthScreenState extends State<PhoneAuthScreen> {
     setState(() { busy = true; errorText = null; });
     try {
       await Supabase.instance.client.auth.verifyOTP(
-        phone: phone.text.trim(),
+        phone: '$countryCode${phone.text.replaceAll(RegExp(r'[^0-9]'), '').replaceFirst(RegExp(r'^0+'), '')}',
         token: code.text.trim(),
         type: OtpType.sms,
       );
@@ -98,11 +102,33 @@ class _PhoneAuthScreenState extends State<PhoneAuthScreen> {
                     style: Theme.of(context).textTheme.headlineSmall),
                   const SizedBox(height: 28),
                   if (!waitingForCode) ...[
-                    TextField(controller: phone, keyboardType: TextInputType.phone,
-                      decoration: const InputDecoration(
-                        labelText: 'Phone number', hintText: '+234...',
-                        helperText: 'Include your international country code',
-                        border: OutlineInputBorder())),
+                    Row(crossAxisAlignment: CrossAxisAlignment.start, children: [
+                      InkWell(
+                        borderRadius: BorderRadius.circular(12),
+                        onTap: () => showCountryPicker(
+                          context: context,
+                          showPhoneCode: true,
+                          favorite: const ['NG', 'US', 'GB', 'CA'],
+                          onSelect: (Country country) => setState(() {
+                            countryCode = '+${country.phoneCode}';
+                            countryFlag = country.flagEmoji;
+                          }),
+                        ),
+                        child: Container(
+                          height: 56, padding: const EdgeInsets.symmetric(horizontal: 12),
+                          decoration: BoxDecoration(border: Border.all(color: Colors.white24),
+                            borderRadius: BorderRadius.circular(12)),
+                          child: Center(child: Text('$countryFlag $countryCode  ▾',
+                            style: const TextStyle(fontWeight: FontWeight.w700))),
+                        ),
+                      ),
+                      const SizedBox(width: 10),
+                      Expanded(child: TextField(controller: phone, keyboardType: TextInputType.phone,
+                        decoration: const InputDecoration(
+                          labelText: 'Phone number', hintText: '8012345678',
+                          helperText: 'Choose any country code',
+                          border: OutlineInputBorder()))),
+                    ]),
                     const SizedBox(height: 14),
                     TextField(controller: password, obscureText: true,
                       decoration: const InputDecoration(
