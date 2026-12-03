@@ -81,3 +81,20 @@ The AI assistant must remain technically isolated from Wallet balances, transact
 The product baseline now requires mature-luxury visual language, deep navy/charcoal and refined neutral surfaces, silver/soft-white typography, restrained electric-blue/violet accents, consistent professional icons, restrained motion and spacious 8pt-grid layouts. Both dark and light themes are launch requirements; dark is the default and light must be designed as a first-class experience. Shared tokens and component states must be used across all destinations. Maintain WCAG AA contrast, readable type, 44px touch targets and explicit loading/empty/error/offline states. The fixed launch logo/animation remains outside user theme tokens.
 
 These are product requirements, not claims that payment-provider, store, ledger, entitlement or full design-system integrations are already complete.
+
+
+## Wallet and Digital Store foundation (2026-12-03)
+
+Migration `20261203220000_wallet_ledger_and_digital_store.sql` is applied to the hosted database and committed in the repository.
+
+- `wallet_ledger_entries` is an append-only read model with client SELECT restricted to the wallet owner; client INSERT/UPDATE/DELETE are revoked.
+- Existing posted legacy wallet transactions were backfilled idempotently into ledger entries. Pending/failed/reversed transactions were not treated as spendable funds.
+- `wallet_account_balances` is a security-invoker view deriving the displayed balance from ledger entries, not from client-side arithmetic over a limited transaction list.
+- `store_products` is the central catalogue with category, entitlement key, optional price/currency, billing type and explicit purchase-enabled flag. Eight initial catalogue records are seeded, with purchases disabled and no price configured.
+- `store_orders` and `store_entitlements` are server-created records. Users can read only their own orders and entitlements; clients cannot create orders or grant entitlements.
+- The current catalogue includes themes, wallpapers, profile designs, emoji/sticker collections, chat personalisation and optional storage.
+- Security Advisor returned no lints after the migration.
+
+The Flutter Wallet now reads its balance from `wallet_account_balances`, shows transaction history, exposes community-wide Wallet areas, and links to the Digital Store. The Digital Store reads the central catalogue and the signed-in user's purchase history. The current UI explicitly marks purchasing and payment actions as unavailable until a provider, pricing, verified webhooks, order creation, refunds/reconciliation and country eligibility checks are implemented. This is a safe product foundation, not a live payment service or a double-entry accounting system.
+
+The shared Flutter design tokens now define the navy/charcoal, silver/soft-white and restrained blue/violet palette, spacing, radii and motion. The theme controller supports a persisted dark default and a first-class light mode across the app, with optional My Theme accent customisation. The fixed brand launch surface remains independent of user theme state. The Digital Store is reachable from the main menu, Wallet and Theme settings.
