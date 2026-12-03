@@ -2,6 +2,7 @@ import 'dart:async';
 import 'package:material_ui/material_ui.dart';
 import 'package:supabase_flutter/supabase_flutter.dart';
 import 'auth/auth_gate.dart';
+import 'theme/nexora_theme_controller.dart';
 
 Future<void> main() async {
   WidgetsFlutterBinding.ensureInitialized();
@@ -38,6 +39,7 @@ class _NexoraAppState extends State<NexoraApp> {
   @override
   void initState() {
     super.initState();
+    NexoraThemeController.instance.load();
     _initialiseBackend();
     _launchTimer = Timer(const Duration(milliseconds: 1550), () {
       if (mounted) setState(() => _launching = false);
@@ -68,13 +70,15 @@ class _NexoraAppState extends State<NexoraApp> {
   @override
   Widget build(BuildContext context) {
     final appReady = widget.configurationMissing || _backendReady;
-    return MaterialApp(
+    return AnimatedBuilder(
+      animation: NexoraThemeController.instance,
+      builder: (context, _) => MaterialApp(
       title: 'NEXORA',
       debugShowCheckedModeBanner: false,
       // ignore: deprecated_member_use
       builder: (context, child) =>
           MaterialUiCompatibilityBridge(child: child!),
-      theme: _brandTheme,
+      theme: NexoraThemeController.instance.themeData,
       home: AnimatedSwitcher(
         duration: const Duration(milliseconds: 320),
         switchInCurve: Curves.easeOutCubic,
@@ -87,7 +91,7 @@ class _NexoraAppState extends State<NexoraApp> {
                     ? const _ConfigurationScreen(key: ValueKey('configuration'))
                     : const NexoraAuthGate(key: ValueKey('application')),
       ),
-    );
+    ));
   }
 }
 
@@ -173,16 +177,6 @@ class _NexoraLaunchWordmarkState extends State<_NexoraLaunchWordmark>
     );
   }
 }
-
-final ThemeData _brandTheme = ThemeData(
-  useMaterial3: true,
-  brightness: Brightness.dark,
-  scaffoldBackgroundColor: const Color(0xFF10131B),
-  colorScheme: ColorScheme.fromSeed(
-    seedColor: const Color(0xFF6578F6),
-    brightness: Brightness.dark,
-  ),
-);
 
 class _ConfigurationScreen extends StatelessWidget {
   const _ConfigurationScreen({super.key});
