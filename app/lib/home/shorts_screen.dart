@@ -292,7 +292,7 @@ class _ShortVideoPageState extends State<_ShortVideoPage> with WidgetsBindingObs
     finally{if(mounted)setState(()=>downloading=false);}
   }
 
-  Future<void> share() => Share.share('Watch this NEXORA Short: ${widget.item['caption'] ?? 'Short video'} · ID $id');
+  Future<void> share() async { await Share.share('Watch this NEXORA Short: ${widget.item['caption'] ?? 'Short video'} · ID $id'); }
 
   @override
   Widget build(BuildContext context) {
