@@ -17,6 +17,8 @@ class _NexoraSearchScreenState extends State<NexoraSearchScreen> {
   List<Map<String, dynamic>> posts = [];
   List<Map<String, dynamic>> circles = [];
   List<Map<String, dynamic>> videos = [];
+  List<Map<String, dynamic>> pages = [];
+  List<Map<String, dynamic>> events = [];
 
   @override
   void dispose() { controller.dispose(); super.dispose(); }
@@ -24,7 +26,7 @@ class _NexoraSearchScreenState extends State<NexoraSearchScreen> {
   Future<void> search(String value) async {
     final term = value.trim();
     if (term.length < 2) {
-      setState(() { people = []; posts = []; circles = []; videos = []; error = null; });
+      setState(() { people = []; posts = []; circles = []; videos = []; pages = []; events = []; error = null; });
       return;
     }
     setState(() { loading = true; error = null; });
@@ -40,11 +42,18 @@ class _NexoraSearchScreenState extends State<NexoraSearchScreen> {
         db.from('video_library_items').select('id,title,description,created_at')
           .eq('status', 'ready').eq('visibility', 'public').ilike('title', pattern)
           .order('created_at', ascending: false).limit(20),
+        db.from('pages').select('id,name,description,page_type,visibility')
+          .eq('visibility', 'public').ilike('name', pattern).limit(20),
+        db.from('events').select('id,title,description,starts_at,visibility')
+          .eq('visibility', 'public').ilike('title', pattern)
+          .order('starts_at', ascending: true).limit(20),
       ]);
       people = List<Map<String, dynamic>>.from(results[0]);
       posts = List<Map<String, dynamic>>.from(results[1]);
       circles = List<Map<String, dynamic>>.from(results[2]);
       videos = List<Map<String, dynamic>>.from(results[3]);
+      pages = List<Map<String, dynamic>>.from(results[4]);
+      events = List<Map<String, dynamic>>.from(results[5]);
     } catch (e) { error = e.toString(); }
     finally { if (mounted) setState(() { loading = false; }); }
   }
@@ -106,7 +115,23 @@ class _NexoraSearchScreenState extends State<NexoraSearchScreen> {
             subtitle: Text((item['description'] ?? '').toString(), maxLines: 2, overflow: TextOverflow.ellipsis),
           )),
         ],
-        if (controller.text.trim().length >= 2 && !loading && people.isEmpty && posts.isEmpty && videos.isEmpty && circles.isEmpty)
+        if (pages.isNotEmpty) ...[
+          _heading('Pages'),
+          ...pages.map((item) => ListTile(
+            leading: const Icon(Icons.business_outlined),
+            title: Text((item['name'] ?? 'Page').toString()),
+            subtitle: Text((item['description'] ?? '').toString(), maxLines: 2, overflow: TextOverflow.ellipsis),
+          )),
+        ],
+        if (events.isNotEmpty) ...[
+          _heading('Events'),
+          ...events.map((item) => ListTile(
+            leading: const Icon(Icons.event_outlined),
+            title: Text((item['title'] ?? 'Event').toString()),
+            subtitle: Text((item['description'] ?? '').toString(), maxLines: 2, overflow: TextOverflow.ellipsis),
+          )),
+        ],
+        if (controller.text.trim().length >= 2 && !loading && people.isEmpty && posts.isEmpty && videos.isEmpty && circles.isEmpty && pages.isEmpty && events.isEmpty)
           const Padding(padding: EdgeInsets.only(top: 32), child: Center(child: Text('No results found'))),
       ])),
     ]),
