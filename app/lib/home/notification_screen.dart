@@ -81,7 +81,7 @@ class _NotificationScreenState extends State<NotificationScreen> {
                 padding: const EdgeInsets.symmetric(horizontal: 7, vertical: 3),
                 decoration: BoxDecoration(color: Theme.of(context).colorScheme.primary, borderRadius: BorderRadius.circular(20)),
                 alignment: Alignment.center,
-                child: Text('$pendingMessageRequests', style: const TextStyle(
+                child: Text('$pendingMessageRequests', style: TextStyle(
                   color: Theme.of(context).colorScheme.onPrimary, fontSize: 12, fontWeight: FontWeight.w800)),
               ),
             )),
