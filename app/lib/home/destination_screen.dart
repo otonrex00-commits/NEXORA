@@ -446,7 +446,7 @@ class _DestinationScreenState extends State<DestinationScreen> {
   }
 
   Future<Map<String, int>> _postStats(String postId) async {
-    final reactions = await db.from('post_reactions').select('id')
+    final reactions = await db.from('post_reactions').select('post_id')
       .eq('post_id', postId).eq('reaction', 'like');
     final comments = await db.from('post_comments').select('id')
       .eq('post_id', postId);
