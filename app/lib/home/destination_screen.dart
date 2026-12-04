@@ -715,7 +715,7 @@ class _DestinationScreenState extends State<DestinationScreen> {
       final profile = row['profiles'] as Map<String, dynamic>? ?? {};
       final identity = row['identities'] as Map<String, dynamic>? ?? {};
       final name = (identity['display_name'] ?? profile['display_name'] ?? profile['username'] ?? 'NEXORA member').toString();
-      return Card(color: const Color(0xFF191F2D), margin: const EdgeInsets.only(bottom: 12),
+      return Card( margin: const EdgeInsets.only(bottom: 12),
         child: Padding(padding: const EdgeInsets.all(16), child: Column(
           crossAxisAlignment: CrossAxisAlignment.start, children: [
             Row(children: [
@@ -836,7 +836,7 @@ class _DestinationScreenState extends State<DestinationScreen> {
     child: Padding(padding: const EdgeInsets.all(14), child: Text(value, style: TextStyle(color: Theme.of(context).colorScheme.onSurfaceVariant, fontWeight: FontWeight.w600))));
 
   List<Widget> _featureCards(List<(String, String)> items) => items.map((item) => Card(
-    color: const Color(0xFF191F2D), margin: const EdgeInsets.only(bottom: 10),
+    margin: const EdgeInsets.only(bottom: 10),
     child: ListTile(title: Text(item.$1, style: const TextStyle(fontWeight: FontWeight.w700)),
       subtitle: Text(item.$2, style: TextStyle(color: Theme.of(context).colorScheme.onSurfaceVariant, fontWeight: FontWeight.w600)),
       trailing: Icon(Icons.arrow_forward_ios, size: 14, color: Theme.of(context).colorScheme.onSurfaceVariant)),
