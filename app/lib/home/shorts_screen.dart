@@ -1,12 +1,24 @@
 import 'package:material_ui/material_ui.dart';
 import 'destination_screen.dart';
+import 'creator_verification_screen.dart';
 
 class ShortsScreen extends StatelessWidget {
   const ShortsScreen({super.key});
 
   @override
   Widget build(BuildContext context) => Scaffold(
-        appBar: AppBar(title: const Text('NEXORA SHORTS')),
+        appBar: AppBar(
+          title: const Text('NEXORA SHORTS'),
+          actions: [
+            IconButton(
+              tooltip: 'Shorts creator verification',
+              icon: const Icon(Icons.verified_outlined),
+              onPressed: () => Navigator.of(context).push(MaterialPageRoute<void>(
+                builder: (_) => const CreatorVerificationScreen(),
+              )),
+            ),
+          ],
+        ),
         body: Center(
           child: ConstrainedBox(
             constraints: const BoxConstraints(maxWidth: 420),
@@ -45,6 +57,14 @@ class ShortsScreen extends StatelessWidget {
                     ),
                   ),
                   const SizedBox(height: 22),
+                  OutlinedButton.icon(
+                    onPressed: () => Navigator.of(context).push(MaterialPageRoute<void>(
+                      builder: (_) => const CreatorVerificationScreen(),
+                    )),
+                    icon: const Icon(Icons.verified_outlined),
+                    label: const Text('Shorts creator verification'),
+                  ),
+                  const SizedBox(height: 10),
                   FilledButton.icon(
                     onPressed: () => Navigator.of(context).push(
                       MaterialPageRoute<void>(
