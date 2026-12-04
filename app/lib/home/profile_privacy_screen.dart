@@ -73,8 +73,11 @@ class _ProfilePrivacyScreenState extends State<ProfilePrivacyScreen> {
         try { await db.storage.from('nexora-media').remove([oldCoverPath!]); } catch (_) {}
         oldCoverPath = null;
       }
-      if (mounted) ScaffoldMessenger.of(context).showSnackBar(
-        const SnackBar(content: Text('Privacy and profile preferences saved.')));
+      if (mounted) {
+        ScaffoldMessenger.of(context).showSnackBar(
+          const SnackBar(content: Text('Privacy and profile preferences saved.')),
+        );
+      }
     } catch (e) { if (mounted) setState(() => error = e.toString()); }
     finally { if (mounted) setState(() => saving = false); }
   }
@@ -174,9 +177,14 @@ class _ProfilePrivacyScreenState extends State<ProfilePrivacyScreen> {
           onChanged: (value) => setState(() {
             final id = post['id'].toString();
             if (value == true) {
-              if (pinned.length < 3) pinned.add(id);
-              else error = 'You can pin up to three posts.';
-            } else { pinned.remove(id); }
+              if (pinned.length < 3) {
+                pinned.add(id);
+              } else {
+                error = 'You can pin up to three posts.';
+              }
+            } else {
+              pinned.remove(id);
+            }
           }),
         )),
         const SizedBox(height: 24),
