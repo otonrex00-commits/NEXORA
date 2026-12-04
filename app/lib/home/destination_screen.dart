@@ -11,6 +11,7 @@ import 'arcade_screen.dart';
 import 'stream_screen.dart';
 import 'group_conversation_screen.dart';
 import 'public_profile_screen.dart';
+import 'video_engagement_widget.dart';
 
 final db = Supabase.instance.client;
 
@@ -681,19 +682,24 @@ class _DestinationScreenState extends State<DestinationScreen> {
     }
     if (index == 1) {
       final channel = row['video_channels'] as Map<String, dynamic>? ?? {};
-      return Card(color: const Color(0xFF191F2D), child: ListTile(
-        leading: const CircleAvatar(child: Icon(Icons.play_arrow_rounded)),
-        title: Text((row['title'] ?? 'Video').toString()),
-        subtitle: Text('${channel['name'] ?? 'NEXORA creator'} · ${row['description'] ?? ''}'),
-        trailing: IconButton(
-          tooltip: 'Report video',
-          icon: const Icon(Icons.flag_outlined),
-          onPressed: () => reportNexoraContent(
-            context,
-            targetType: 'video',
-            targetId: row['id'].toString(),
+      return Card(color: const Color(0xFF191F2D), child: Column(
+        children: [
+          ListTile(
+            leading: const CircleAvatar(child: Icon(Icons.play_arrow_rounded)),
+            title: Text((row['title'] ?? 'Video').toString()),
+            subtitle: Text('${channel['name'] ?? 'NEXORA creator'} · ${row['description'] ?? ''}'),
+            trailing: IconButton(
+              tooltip: 'Report video',
+              icon: const Icon(Icons.flag_outlined),
+              onPressed: () => reportNexoraContent(
+                context,
+                targetType: 'video',
+                targetId: row['id'].toString(),
+              ),
+            ),
           ),
-        ),
+          VideoEngagementWidget(videoId: row['id'].toString()),
+        ],
       ));
     }
     if (index == 2) {
