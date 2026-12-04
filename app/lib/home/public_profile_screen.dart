@@ -20,6 +20,7 @@ class _PublicProfileScreenState extends State<PublicProfileScreen> {
   bool privateAccount = false;
   bool requestSent = false;
   bool updatingFollow = false;
+  final Set<String> verifiedScopes = {};
   int followers = 0;
   int followingCount = 0;
   String? error;
@@ -34,6 +35,11 @@ class _PublicProfileScreenState extends State<PublicProfileScreen> {
         .select('id,username,display_name,bio,avatar_path,cover_path,profile_theme,pinned_post_ids,account_private')
         .eq('id', widget.userId).single();
       profile = Map<String, dynamic>.from(data);
+      final badgeRows = await db.from('creator_verification_badges')
+        .select('scope').eq('user_id', widget.userId);
+      verifiedScopes
+        ..clear()
+        ..addAll(List<Map<String, dynamic>>.from(badgeRows).map((row) => row['scope'].toString()));
       final followerRows = await db.from('follows').select('follower_user_id')
         .eq('followed_user_id', widget.userId);
       final followingRows = await db.from('follows').select('followed_user_id')
@@ -207,7 +213,16 @@ class _PublicProfileScreenState extends State<PublicProfileScreen> {
                 CircleAvatar(radius: 46, backgroundImage: avatarUrl == null ? null : NetworkImage(avatarUrl!),
                   child: avatarUrl == null ? const Icon(Icons.person_outline, size: 42) : null),
                 const SizedBox(height: 14),
-                Text(name, style: TextStyle(fontSize: 22, fontWeight: FontWeight.w800, color: themeAccent)),
+                Row(mainAxisAlignment: MainAxisAlignment.center, children: [
+                  Flexible(child: Text(name, style: TextStyle(fontSize: 22, fontWeight: FontWeight.w800, color: themeAccent))),
+                  if (verifiedScopes.isNotEmpty) ...[
+                    const SizedBox(width: 6),
+                    if (verifiedScopes.contains('shorts'))
+                      const Tooltip(message: 'NEXORA Shorts verified', child: Icon(Icons.verified, size: 18, color: Color(0xFF4DA3FF))),
+                    if (verifiedScopes.contains('videos'))
+                      const Tooltip(message: 'NEXORA Videos verified', child: Icon(Icons.verified, size: 18, color: Color(0xFFC9A96E))),
+                  ],
+                ]),
                 if (handle.isNotEmpty) Text('@$handle', style: TextStyle(color: Theme.of(context).colorScheme.onSurfaceVariant)),
                 if ((profile?['bio'] ?? '').toString().isNotEmpty) ...[
                   const SizedBox(height: 10),
