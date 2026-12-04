@@ -10,7 +10,8 @@ import 'destination_screen.dart';
 import 'creator_verification_screen.dart';
 
 class ShortsScreen extends StatefulWidget {
-  const ShortsScreen({super.key});
+  const ShortsScreen({super.key, this.initialShortId});
+  final String? initialShortId;
   @override
   State<ShortsScreen> createState() => _ShortsScreenState();
 }
@@ -23,11 +24,12 @@ class _ShortsScreenState extends State<ShortsScreen> {
   bool uploading = false;
   String? error;
   List<Map<String, dynamic>> shorts = [];
+  PageController? pageController;
 
   @override
   void initState() { super.initState(); load(); }
   @override
-  void dispose() { caption.dispose(); super.dispose(); }
+  void dispose() { caption.dispose(); pageController?.dispose(); super.dispose(); }
 
   Future<void> load() async {
     setState(() { loading = true; error = null; });
@@ -36,7 +38,13 @@ class _ShortsScreenState extends State<ShortsScreen> {
         .select('id,owner_user_id,caption,created_at,media_assets!short_video_items_media_asset_id_fkey(storage_path)')
         .eq('status', 'ready').eq('visibility', 'public')
         .order('created_at', ascending: false).limit(60);
-      if (mounted) shorts = List<Map<String, dynamic>>.from(rows);
+      if (mounted) {
+        shorts = List<Map<String, dynamic>>.from(rows);
+        final initialIndex = widget.initialShortId == null ? 0
+          : shorts.indexWhere((item) => item['id'].toString() == widget.initialShortId);
+        pageController?.dispose();
+        pageController = PageController(initialPage: initialIndex < 0 ? 0 : initialIndex);
+      }
     } catch (e) { error = e.toString(); }
     finally { if (mounted) setState(() => loading = false); }
   }
@@ -87,6 +95,7 @@ class _ShortsScreenState extends State<ShortsScreen> {
       : error != null && shorts.isEmpty ? Center(child: Padding(padding: const EdgeInsets.all(24), child: Text(error!)))
       : shorts.isEmpty ? _emptyState()
       : PageView.builder(
+          controller: pageController,
           scrollDirection: Axis.vertical,
           itemCount: shorts.length,
           itemBuilder: (context, index) => _ShortVideoPage(
