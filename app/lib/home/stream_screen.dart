@@ -1,6 +1,7 @@
 import 'package:material_ui/material_ui.dart';
 import 'package:image_picker/image_picker.dart';
 import 'package:supabase_flutter/supabase_flutter.dart';
+import 'creator_verification_screen.dart';
 
 class StreamScreen extends StatefulWidget {
   const StreamScreen({super.key});
@@ -105,11 +106,30 @@ class _StreamScreenState extends State<StreamScreen> {
 
   @override
   Widget build(BuildContext context) => Scaffold(
-    appBar: AppBar(title: const Text('NEXORA VIDEOS')),
+    appBar: AppBar(
+      title: const Text('NEXORA VIDEOS'),
+      actions: [
+        IconButton(
+          tooltip: 'Creator verification',
+          icon: const Icon(Icons.verified_outlined),
+          onPressed: () => Navigator.of(context).push(MaterialPageRoute<void>(
+            builder: (_) => const CreatorVerificationScreen(),
+          )),
+        ),
+      ],
+    ),
     body: ListView(padding: const EdgeInsets.all(20), children: [
       const Text('Your videos and creator library', style: TextStyle(fontSize: 20, fontWeight: FontWeight.w800)),
       const SizedBox(height: 8),
       const Text('Create a channel, organise your videos and prepare releases. Uploads remain private until secure transcoding, moderation and playback are connected.'),
+      const SizedBox(height: 12),
+      OutlinedButton.icon(
+        onPressed: () => Navigator.of(context).push(MaterialPageRoute<void>(
+          builder: (_) => const CreatorVerificationScreen(),
+        )),
+        icon: const Icon(Icons.verified_outlined),
+        label: const Text('Apply for Shorts / Videos verification'),
+      ),
       const SizedBox(height: 18),
       Card(child: Padding(padding: const EdgeInsets.all(14), child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
         const Text('Creator channel', style: TextStyle(fontSize: 17, fontWeight: FontWeight.w800)),
