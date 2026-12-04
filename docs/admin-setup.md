@@ -4,11 +4,11 @@ The administrator console uses a dedicated Supabase Auth account and a server-ma
 
 ## Login identity
 
-- Username: `otonrex`
+- Username: `Autonre`
 - Supabase Auth email alias: `otonrex@nexora-admin.invalid`
 - Entry point: **Administrator access** on the sign-in screen.
 
-The email alias is an internal sign-in identifier; it is not a mailbox. Create the Auth user manually in the NEXORA Supabase project with email confirmation disabled for this pre-provisioned account. Set its password through the Supabase Dashboard. Do not commit the password to GitHub, app code, migrations, or environment files.
+The username shown in the app is `Autonre` (case-insensitive). The email alias is an internal sign-in identifier; it is not a mailbox. Create the Auth user manually in the NEXORA Supabase project with email confirmation disabled for this pre-provisioned account. Set its password through the Supabase Dashboard. Do not commit the password to GitHub, app code, migrations, or environment files.
 
 ## Grant administrator role
 
