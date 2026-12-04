@@ -1,6 +1,7 @@
 import 'package:material_ui/material_ui.dart';
 import 'package:supabase_flutter/supabase_flutter.dart';
 import 'digital_store_screen.dart';
+import 'crypto_wallet_screen.dart';
 
 class WalletScreen extends StatefulWidget {
   const WalletScreen({super.key});
@@ -93,6 +94,10 @@ class _WalletScreenState extends State<WalletScreen> {
               builder: (_) => const DigitalStoreScreen()))),
           _actionTile(Icons.workspace_premium_outlined, 'Subscriptions',
             'Review plans, benefits and renewal options.', false),
+          _actionTile(Icons.currency_bitcoin, 'Crypto wallet',
+            'Explore NEXORA non-custodial wallet setup on test networks.', true,
+            onTap: () => Navigator.of(context).push(MaterialPageRoute<void>(
+              builder: (_) => const CryptoWalletScreen()))),
           _actionTile(Icons.account_balance_outlined, 'Receive money',
             'Receive funds where supported and where your account is eligible.', false),
           const SizedBox(height: 22),
