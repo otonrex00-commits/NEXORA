@@ -170,65 +170,153 @@ class _LensScreenState extends State<LensScreen> {
     final c = camera;
     return Scaffold(
       backgroundColor: const Color(0xFF000000),
-      body: SafeArea(child: Column(children: [
-        Padding(padding: const EdgeInsets.fromLTRB(18, 8, 18, 12), child: Row(children: [
-          const Expanded(child: Text('LENS', style: TextStyle(
-            color: Colors.white, fontSize: 19, fontWeight: FontWeight.w800, letterSpacing: 3))),
-          IconButton(tooltip: 'Open media library', onPressed: _openLibrary,
-            icon: const Icon(Icons.photo_library_outlined, color: Colors.white)),
-          IconButton(tooltip: 'Switch camera', onPressed: _switchCamera,
-            icon: const Icon(Icons.cameraswitch_outlined, color: Colors.white)),
-        ])),
-        Expanded(child: Padding(padding: const EdgeInsets.symmetric(horizontal: 12),
-          child: ClipRRect(borderRadius: BorderRadius.circular(28),
-            child: Stack(fit: StackFit.expand, children: [
-              if (c != null && c.value.isInitialized)
-                _filteredPreview(CameraPreview(c))
-              else
-                const ColoredBox(color: Color(0xFF171717), child: Center(
-                  child: Icon(Icons.camera_alt_outlined, color: Colors.white54, size: 54))),
-              if (loadingCamera) const Center(child: CircularProgressIndicator()),
-              if (error != null) Align(alignment: Alignment.topCenter, child: Container(
-                margin: const EdgeInsets.all(14), padding: const EdgeInsets.all(12),
-                decoration: BoxDecoration(color: Colors.black87, borderRadius: BorderRadius.circular(12)),
-                child: Text(error!, style: const TextStyle(color: Colors.white), textAlign: TextAlign.center))),
-              Positioned(left: 0, right: 0, bottom: 18, child: SizedBox(height: 76,
-                child: ListView.separated(scrollDirection: Axis.horizontal,
-                  padding: const EdgeInsets.symmetric(horizontal: 16),
-                  itemCount: _filters.length,
-                  separatorBuilder: (_, __) => const SizedBox(width: 10),
-                  itemBuilder: (context, index) => GestureDetector(
-                    onTap: () => setState(() => filterIndex = index),
-                    child: Container(width: 76, alignment: Alignment.center,
-                      decoration: BoxDecoration(
-                        color: filterIndex == index ? Colors.white : Colors.black54,
-                        borderRadius: BorderRadius.circular(18),
-                        border: Border.all(color: filterIndex == index ? Colors.white : Colors.white30)),
-                      child: Text(_filters[index].name, style: TextStyle(
-                        color: filterIndex == index ? Colors.black : Colors.white,
-                        fontSize: 12, fontWeight: FontWeight.w700))),
+      body: SafeArea(
+        child: Column(
+          children: [
+            Padding(
+              padding: const EdgeInsets.fromLTRB(18, 8, 18, 12),
+              child: Row(
+                children: [
+                  const Expanded(
+                    child: Text('LENS', style: TextStyle(
+                      color: Colors.white, fontSize: 19,
+                      fontWeight: FontWeight.w800, letterSpacing: 3,
+                    )),
                   ),
-                ))),
-            ]))),
-        )),
-        Padding(padding: const EdgeInsets.fromLTRB(22, 16, 22, 18), child: Row(
-          mainAxisAlignment: MainAxisAlignment.spaceEvenly, children: [
-            IconButton(tooltip: 'Choose from gallery', onPressed: busy ? null : _pickGallery,
-              icon: const Icon(Icons.image_outlined, color: Colors.white, size: 28)),
-            GestureDetector(onTap: _capture, child: Container(width: 70, height: 70,
-              decoration: BoxDecoration(shape: BoxShape.circle, border: Border.all(color: Colors.white, width: 4)),
-              child: Center(child: Container(width: 54, height: 54,
-                decoration: const BoxDecoration(color: Colors.white, shape: BoxShape.circle))))),
-            GestureDetector(onTap: _toggleRecording, child: Container(width: 54, height: 54,
-              decoration: BoxDecoration(shape: BoxShape.circle,
-                color: recording ? Colors.red : Colors.white24,
-                border: Border.all(color: Colors.white, width: 2)),
-              child: Icon(recording ? Icons.stop : Icons.videocam, color: Colors.white))),
-          ])),
-        const Padding(padding: EdgeInsets.only(bottom: 10),
-          child: Text('Choose a look • Capture • Save to your private library',
-            style: TextStyle(color: Colors.white60, fontSize: 11))),
-      ])),
+                  IconButton(
+                    tooltip: 'Open media library',
+                    onPressed: _openLibrary,
+                    icon: const Icon(Icons.photo_library_outlined, color: Colors.white),
+                  ),
+                  IconButton(
+                    tooltip: 'Switch camera',
+                    onPressed: _switchCamera,
+                    icon: const Icon(Icons.cameraswitch_outlined, color: Colors.white),
+                  ),
+                ],
+              ),
+            ),
+            Expanded(
+              child: Padding(
+                padding: const EdgeInsets.symmetric(horizontal: 12),
+                child: ClipRRect(
+                  borderRadius: BorderRadius.circular(28),
+                  child: Stack(
+                    fit: StackFit.expand,
+                    children: [
+                      if (c != null && c.value.isInitialized)
+                        _filteredPreview(CameraPreview(c))
+                      else
+                        const ColoredBox(
+                          color: Color(0xFF171717),
+                          child: Center(
+                            child: Icon(Icons.camera_alt_outlined,
+                              color: Colors.white54, size: 54),
+                          ),
+                        ),
+                      if (loadingCamera)
+                        const Center(child: CircularProgressIndicator()),
+                      if (error != null)
+                        Align(
+                          alignment: Alignment.topCenter,
+                          child: Container(
+                            margin: const EdgeInsets.all(14),
+                            padding: const EdgeInsets.all(12),
+                            decoration: BoxDecoration(
+                              color: Colors.black87,
+                              borderRadius: BorderRadius.circular(12),
+                            ),
+                            child: Text(error!, textAlign: TextAlign.center,
+                              style: const TextStyle(color: Colors.white)),
+                          ),
+                        ),
+                      Positioned(
+                        left: 0, right: 0, bottom: 18,
+                        child: SizedBox(
+                          height: 76,
+                          child: ListView.separated(
+                            scrollDirection: Axis.horizontal,
+                            padding: const EdgeInsets.symmetric(horizontal: 16),
+                            itemCount: _filters.length,
+                            separatorBuilder: (_, __) => const SizedBox(width: 10),
+                            itemBuilder: (context, index) => GestureDetector(
+                              onTap: () => setState(() => filterIndex = index),
+                              child: Container(
+                                width: 76,
+                                alignment: Alignment.center,
+                                decoration: BoxDecoration(
+                                  color: filterIndex == index ? Colors.white : Colors.black54,
+                                  borderRadius: BorderRadius.circular(18),
+                                  border: Border.all(
+                                    color: filterIndex == index ? Colors.white : Colors.white30,
+                                  ),
+                                ),
+                                child: Text(_filters[index].name, style: TextStyle(
+                                  color: filterIndex == index ? Colors.black : Colors.white,
+                                  fontSize: 12, fontWeight: FontWeight.w700,
+                                )),
+                              ),
+                            ),
+                          ),
+                        ),
+                      ),
+                    ],
+                  ),
+                ),
+              ),
+            ),
+            Padding(
+              padding: const EdgeInsets.fromLTRB(22, 16, 22, 18),
+              child: Row(
+                mainAxisAlignment: MainAxisAlignment.spaceEvenly,
+                children: [
+                  IconButton(
+                    tooltip: 'Choose from gallery',
+                    onPressed: busy ? null : _pickGallery,
+                    icon: const Icon(Icons.image_outlined, color: Colors.white, size: 28),
+                  ),
+                  GestureDetector(
+                    onTap: _capture,
+                    child: Container(
+                      width: 70, height: 70,
+                      decoration: BoxDecoration(
+                        shape: BoxShape.circle,
+                        border: Border.all(color: Colors.white, width: 4),
+                      ),
+                      child: Center(
+                        child: Container(
+                          width: 54, height: 54,
+                          decoration: const BoxDecoration(
+                            color: Colors.white, shape: BoxShape.circle,
+                          ),
+                        ),
+                      ),
+                    ),
+                  ),
+                  GestureDetector(
+                    onTap: _toggleRecording,
+                    child: Container(
+                      width: 54, height: 54,
+                      decoration: BoxDecoration(
+                        shape: BoxShape.circle,
+                        color: recording ? Colors.red : Colors.white24,
+                        border: Border.all(color: Colors.white, width: 2),
+                      ),
+                      child: Icon(recording ? Icons.stop : Icons.videocam,
+                        color: Colors.white),
+                    ),
+                  ),
+                ],
+              ),
+            ),
+            const Padding(
+              padding: EdgeInsets.only(bottom: 10),
+              child: Text('Choose a look • Capture • Save to your private library',
+                style: TextStyle(color: Colors.white60, fontSize: 11)),
+            ),
+          ],
+        ),
+      ),
     );
   }
 
