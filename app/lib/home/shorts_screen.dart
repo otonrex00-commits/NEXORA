@@ -1,12 +1,16 @@
+import 'dart:convert';
 import 'package:material_ui/material_ui.dart';
 import 'package:image_picker/image_picker.dart';
 import 'package:supabase_flutter/supabase_flutter.dart';
+import 'package:video_player/video_player.dart';
+import 'package:share_plus/share_plus.dart';
+import 'package:shared_preferences/shared_preferences.dart';
+import '../services/video_download_service.dart';
 import 'destination_screen.dart';
 import 'creator_verification_screen.dart';
 
 class ShortsScreen extends StatefulWidget {
   const ShortsScreen({super.key});
-
   @override
   State<ShortsScreen> createState() => _ShortsScreenState();
 }
@@ -14,84 +18,59 @@ class ShortsScreen extends StatefulWidget {
 class _ShortsScreenState extends State<ShortsScreen> {
   final db = Supabase.instance.client;
   final picker = ImagePicker();
-  bool busy = false;
+  final caption = TextEditingController();
+  bool loading = true;
+  bool uploading = false;
   String? error;
-  List<Map<String, dynamic>> uploads = [];
+  List<Map<String, dynamic>> shorts = [];
 
   @override
-  void initState() {
-    super.initState();
-    load();
-  }
+  void initState() { super.initState(); load(); }
+  @override
+  void dispose() { caption.dispose(); super.dispose(); }
 
   Future<void> load() async {
+    setState(() { loading = true; error = null; });
     try {
       final rows = await db.from('short_video_items')
-          .select('id,caption,status,visibility,created_at')
-          .eq('owner_user_id', db.auth.currentUser!.id)
-          .order('created_at', ascending: false)
-          .limit(30);
-      if (mounted) {
-        setState(() => uploads = List<Map<String, dynamic>>.from(rows));
-      }
-    } catch (e) {
-      if (mounted) setState(() => error = e.toString());
-    }
+        .select('id,owner_user_id,caption,created_at,media_assets!short_video_items_media_asset_id_fkey(storage_path),profiles!short_video_items_owner_user_id_fkey(username,display_name,avatar_path)')
+        .eq('status', 'ready').eq('visibility', 'public')
+        .order('created_at', ascending: false).limit(60);
+      if (mounted) shorts = List<Map<String, dynamic>>.from(rows);
+    } catch (e) { error = e.toString(); }
+    finally { if (mounted) setState(() => loading = false); }
   }
 
-  Future<void> createShort() async {
-    setState(() { busy = true; error = null; });
-    String? uploadedPath;
+  Future<void> uploadShort() async {
+    if (uploading) return;
+    setState(() { uploading = true; error = null; });
+    String? path;
     try {
-      final file = await picker.pickVideo(
-        source: ImageSource.gallery,
-        maxDuration: const Duration(seconds: 180),
-      );
+      final file = await picker.pickVideo(source: ImageSource.gallery, maxDuration: const Duration(seconds: 180));
       if (file == null) return;
       final bytes = await file.readAsBytes();
-      if (bytes.isEmpty || bytes.length > 50 * 1024 * 1024) {
-        throw Exception('Choose a Short smaller than 50 MB.');
-      }
+      if (bytes.isEmpty || bytes.length > 50 * 1024 * 1024) throw Exception('Choose a video under 50 MB and no longer than 3 minutes.');
       final uid = db.auth.currentUser!.id;
       final ext = file.name.toLowerCase().endsWith('.mov') ? 'mov' : 'mp4';
       final mime = ext == 'mov' ? 'video/quicktime' : 'video/mp4';
-      uploadedPath = '$uid/shorts/${DateTime.now().microsecondsSinceEpoch}.$ext';
-      await db.storage.from('nexora-media').uploadBinary(
-        uploadedPath,
-        bytes,
-        fileOptions: FileOptions(contentType: mime, upsert: false),
-      );
+      path = '$uid/shorts/${DateTime.now().microsecondsSinceEpoch}.$ext';
+      await db.storage.from('nexora-media').uploadBinary(path, bytes, fileOptions: FileOptions(contentType: mime, upsert: false));
       final asset = await db.from('media_assets').insert({
-        'owner_user_id': uid,
-        'storage_path': uploadedPath,
-        'media_type': 'video',
-        'mime_type': mime,
-        'byte_size': bytes.length,
-        'visibility': 'private',
+        'owner_user_id': uid, 'storage_path': path, 'media_type': 'video',
+        'mime_type': mime, 'byte_size': bytes.length, 'visibility': 'private',
       }).select('id').single();
       await db.from('short_video_items').insert({
-        'owner_user_id': uid,
-        'media_asset_id': asset['id'],
-        'caption': '',
-        'status': 'processing',
-        'visibility': 'public',
+        'owner_user_id': uid, 'media_asset_id': asset['id'],
+        'caption': caption.text.trim(), 'status': 'processing', 'visibility': 'public',
       });
-      await load();
-      if (mounted) {
-        ScaffoldMessenger.of(context).showSnackBar(
-          const SnackBar(content: Text(
-            'Short uploaded. It will appear in the public feed after processing and review are connected.',
-          )),
-        );
-      }
+      caption.clear();
+      if (mounted) ScaffoldMessenger.of(context).showSnackBar(const SnackBar(
+        content: Text('Short uploaded and queued. It will enter the feed after video processing and moderation are enabled.'),
+      ));
     } catch (e) {
-      if (uploadedPath != null) {
-        try { await db.storage.from('nexora-media').remove([uploadedPath]); } catch (_) {}
-      }
-      if (mounted) setState(() => error = 'Short upload failed: $e');
-    } finally {
-      if (mounted) setState(() => busy = false);
-    }
+      if (path != null) { try { await db.storage.from('nexora-media').remove([path]); } catch (_) {} }
+      if (mounted) setState(() => error = 'Upload failed: $e');
+    } finally { if (mounted) setState(() => uploading = false); }
   }
 
   @override
@@ -99,102 +78,247 @@ class _ShortsScreenState extends State<ShortsScreen> {
     appBar: AppBar(
       title: const Text('NEXORA SHORTS'),
       actions: [
-        IconButton(
-          tooltip: 'Shorts creator verification',
-          icon: const Icon(Icons.verified_outlined),
-          onPressed: () => Navigator.of(context).push(MaterialPageRoute<void>(
-            builder: (_) => const CreatorVerificationScreen(),
-          )),
-        ),
+        IconButton(tooltip: 'Creator verification', icon: const Icon(Icons.verified_outlined),
+          onPressed: () => Navigator.of(context).push(MaterialPageRoute<void>(builder: (_) => const CreatorVerificationScreen()))),
+        IconButton(tooltip: 'Refresh Shorts', icon: const Icon(Icons.refresh), onPressed: load),
       ],
     ),
+    body: loading ? const Center(child: CircularProgressIndicator())
+      : error != null && shorts.isEmpty ? Center(child: Padding(padding: const EdgeInsets.all(24), child: Text(error!)))
+      : shorts.isEmpty ? _emptyState()
+      : PageView.builder(
+          scrollDirection: Axis.vertical,
+          itemCount: shorts.length,
+          itemBuilder: (context, index) => _ShortVideoPage(
+            key: ValueKey(shorts[index]['id']),
+            item: shorts[index],
+          ),
+        ),
     floatingActionButton: FloatingActionButton.extended(
-      onPressed: busy ? null : createShort,
-      icon: const Icon(Icons.add),
-      label: Text(busy ? 'Uploading…' : 'Create Short'),
+      onPressed: uploading ? null : uploadShort,
+      icon: uploading ? const SizedBox(width: 18,height:18,child:CircularProgressIndicator(strokeWidth:2)) : const Icon(Icons.add),
+      label: Text(uploading ? 'Uploading' : 'Create Short'),
     ),
-    body: ListView(
-      padding: const EdgeInsets.all(20),
-      children: [
-        Center(
-          child: ConstrainedBox(
-            constraints: const BoxConstraints(maxWidth: 420),
-            child: Padding(
-              padding: const EdgeInsets.all(12),
-              child: Column(
-                mainAxisSize: MainAxisSize.min,
-                children: [
-                  Container(
-                    width: 76,
-                    height: 76,
-                    decoration: BoxDecoration(
-                      color: const Color(0xFFC9A96E).withValues(alpha: 0.14),
-                      borderRadius: BorderRadius.circular(24),
-                    ),
-                    child: const Icon(
-                      Icons.smart_display_outlined,
-                      size: 38,
-                      color: Color(0xFFC9A96E),
-                    ),
-                  ),
-                  const SizedBox(height: 20),
-                  const Text(
-                    'Short videos, made to move',
-                    textAlign: TextAlign.center,
-                    style: TextStyle(fontSize: 22, fontWeight: FontWeight.w800),
-                  ),
-                  const SizedBox(height: 10),
-                  Text(
-                    'Upload vertical videos up to 3 minutes. Swipe playback, '
-                    'public streaming and creator effects are the next stage '
-                    'of the Shorts player pipeline.',
-                    textAlign: TextAlign.center,
-                    style: TextStyle(
-                      color: Theme.of(context).colorScheme.onSurfaceVariant,
-                    ),
-                  ),
-                  const SizedBox(height: 18),
-                  OutlinedButton.icon(
-                    onPressed: () => Navigator.of(context).push(MaterialPageRoute<void>(
-                      builder: (_) => const CreatorVerificationScreen(),
-                    )),
-                    icon: const Icon(Icons.verified_outlined),
-                    label: const Text('Shorts creator verification'),
-                  ),
-                  const SizedBox(height: 8),
-                  FilledButton.icon(
-                    onPressed: () => Navigator.of(context).push(
-                      MaterialPageRoute<void>(
-                        builder: (_) => const DestinationScreen(index: 3),
-                      ),
-                    ),
-                    icon: const Icon(Icons.camera_alt_outlined),
-                    label: const Text('Open Lens'),
-                  ),
-                ],
-              ),
-            ),
-          ),
-        ),
-        const SizedBox(height: 20),
-        const Text('Your Shorts', style: TextStyle(fontSize: 18, fontWeight: FontWeight.w800)),
-        if (busy) const LinearProgressIndicator(),
-        if (error != null) Padding(
-          padding: const EdgeInsets.only(top: 10),
-          child: Text(error!, style: const TextStyle(color: Colors.redAccent)),
-        ),
-        if (uploads.isEmpty) const Padding(
-          padding: EdgeInsets.only(top: 12),
-          child: Text('Your uploaded Shorts will appear here.'),
-        ),
-        ...uploads.map((item) => Card(
-          child: ListTile(
-            leading: const Icon(Icons.smart_display_outlined),
-            title: Text((item['caption'] ?? 'Untitled Short').toString()),
-            subtitle: Text('${item['status']} · ${item['visibility']}'),
-          ),
-        )),
-      ],
-    ),
+  );
+
+  Widget _emptyState() => Center(child: Padding(
+    padding: const EdgeInsets.all(28),
+    child: Column(mainAxisSize: MainAxisSize.min, children: [
+      const Icon(Icons.smart_display_outlined, size: 64),
+      const SizedBox(height: 16),
+      const Text('Your Shorts feed starts here', style: TextStyle(fontSize: 21, fontWeight: FontWeight.w800)),
+      const SizedBox(height: 8),
+      const Text('Swipe vertically to move between short videos. Upload a Short to start building your creator library.', textAlign: TextAlign.center),
+      const SizedBox(height: 18),
+      OutlinedButton.icon(onPressed: () => Navigator.of(context).push(MaterialPageRoute<void>(builder: (_) => const CreatorVerificationScreen())),
+        icon: const Icon(Icons.verified_outlined), label: const Text('Creator verification')),
+      const SizedBox(height: 8),
+      TextButton.icon(onPressed: () => Navigator.of(context).push(MaterialPageRoute<void>(builder: (_) => const DestinationScreen(index: 3))),
+        icon: const Icon(Icons.camera_alt_outlined), label: const Text('Open Lens')),
+    ]),
+  ));
+}
+
+class _ShortVideoPage extends StatefulWidget {
+  const _ShortVideoPage({super.key, required this.item});
+  final Map<String, dynamic> item;
+  @override
+  State<_ShortVideoPage> createState() => _ShortVideoPageState();
+}
+
+class _ShortVideoPageState extends State<_ShortVideoPage> with WidgetsBindingObserver {
+  final db = Supabase.instance.client;
+  VideoPlayerController? player;
+  bool liked = false, following = false, downloading = false;
+  int likes = 0, comments = 0;
+  String? error;
+  String? creatorName;
+  String? creatorHandle;
+  bool pausedByLifecycle = false;
+
+  String get id => widget.item['id'].toString();
+  String get ownerId => widget.item['owner_user_id'].toString();
+
+  @override
+  void initState() {
+    super.initState();
+    WidgetsBinding.instance.addObserver(this);
+    load();
+  }
+
+  @override
+  void dispose() {
+    WidgetsBinding.instance.removeObserver(this);
+    player?.dispose();
+    super.dispose();
+  }
+
+  @override
+  void didChangeAppLifecycleState(AppLifecycleState state) {
+    if (state != AppLifecycleState.resumed && player?.value.isPlaying == true) {
+      pausedByLifecycle = true;
+      player?.pause();
+    } else if (state == AppLifecycleState.resumed && pausedByLifecycle) {
+      pausedByLifecycle = false;
+      player?.play();
+    }
+  }
+
+  Future<void> load() async {
+    try {
+      final asset = widget.item['media_assets'] as Map<String, dynamic>?;
+      if (asset == null || asset['storage_path'] == null) throw Exception('Video file is unavailable.');
+      final url = await db.storage.from('nexora-media').createSignedUrl(asset['storage_path'].toString(), 3600);
+      final controller = VideoPlayerController.networkUrl(Uri.parse(url));
+      await controller.initialize();
+      await controller.setLooping(true);
+      final profile = await db.from('profiles').select('display_name,username').eq('id', ownerId).maybeSingle();
+      final uid = db.auth.currentUser!.id;
+      final results = await Future.wait([
+        db.from('video_engagement').select('id').eq('video_kind','short').eq('video_id',id).eq('reaction','like'),
+        db.from('video_comments').select('id').eq('video_kind','short').eq('video_id',id),
+        db.from('video_engagement').select('reaction').eq('video_kind','short').eq('video_id',id).eq('user_id',uid).maybeSingle(),
+        db.from('follows').select('followed_user_id').eq('follower_user_id',uid).eq('followed_user_id',ownerId).maybeSingle(),
+      ]);
+      if (!mounted) { await controller.dispose(); return; }
+      setState(() {
+        player = controller;
+        likes = List<Map<String,dynamic>>.from(results[0]).length;
+        comments = List<Map<String,dynamic>>.from(results[1]).length;
+        liked = (results[2] as Map<String,dynamic>?)?['reaction'] == 'like';
+        following = results[3] != null;
+        creatorName = (profile?['display_name'] ?? 'NEXORA creator').toString();
+        creatorHandle = profile?['username']?.toString();
+      });
+      await controller.play();
+    } catch (e) { if (mounted) setState(() => error = e.toString()); }
+  }
+
+  Future<void> toggleLike() async {
+    final uid = db.auth.currentUser!.id;
+    final before = liked;
+    setState(() { liked = !before; likes = (likes + (before ? -1 : 1)).clamp(0, 1 << 30).toInt(); });
+    try {
+      if (before) {
+        await db.from('video_engagement').delete().eq('user_id',uid).eq('video_kind','short').eq('video_id',id);
+      } else {
+        await db.from('video_engagement').upsert({'user_id':uid,'video_kind':'short','video_id':id,'reaction':'like'},
+          onConflict:'user_id,video_kind,video_id');
+      }
+    } catch (e) {
+      if (mounted) setState(() { liked = before; likes = (likes + (before ? 1 : -1)).clamp(0, 1 << 30).toInt(); });
+      if (mounted) ScaffoldMessenger.of(context).showSnackBar(SnackBar(content: Text('Like not saved: $e')));
+    }
+  }
+
+  Future<void> toggleFollow() async {
+    final uid = db.auth.currentUser!.id;
+    if (uid == ownerId) return;
+    final before = following;
+    setState(() => following = !before);
+    try {
+      if (before) {
+        await db.from('follows').delete().eq('follower_user_id',uid).eq('followed_user_id',ownerId);
+      } else {
+        await db.from('follows').insert({'follower_user_id':uid,'followed_user_id':ownerId});
+      }
+    } catch (e) {
+      if (mounted) setState(() => following = before);
+      if (mounted) ScaffoldMessenger.of(context).showSnackBar(SnackBar(content: Text('Follow could not be updated: $e')));
+    }
+  }
+
+  Future<void> openComments() async {
+    final composer = TextEditingController();
+    List<Map<String,dynamic>> items = [];
+    try {
+      final rows = await db.from('video_comments').select('id,author_user_id,body,created_at')
+        .eq('video_kind','short').eq('video_id',id).order('created_at',ascending:true).limit(100);
+      items = List<Map<String,dynamic>>.from(rows);
+    } catch (_) {}
+    if (!mounted) { composer.dispose(); return; }
+    await showModalBottomSheet<void>(context:context,isScrollControlled:true,showDragHandle:true,
+      builder:(ctx)=>StatefulBuilder(builder:(ctx,refresh)=>Padding(
+        padding:EdgeInsets.only(left:16,right:16,top:12,bottom:MediaQuery.of(ctx).viewInsets.bottom+16),
+        child:SizedBox(height:MediaQuery.of(ctx).size.height*.68,child:Column(children:[
+          const Align(alignment:Alignment.centerLeft,child:Text('Comments',style:TextStyle(fontSize:20,fontWeight:FontWeight.w800))),
+          const SizedBox(height:10),
+          Expanded(child:items.isEmpty?const Center(child:Text('Be the first to comment.')):ListView(children:items.map((row)=>ListTile(
+            leading:const CircleAvatar(child:Icon(Icons.person_outline)),
+            title:const Text('NEXORA member'),subtitle:Text(row['body'].toString()),
+          )).toList())),
+          Row(children:[
+            Expanded(child:TextField(controller:composer,minLines:1,maxLines:3,decoration:const InputDecoration(hintText:'Add a comment',border:OutlineInputBorder()))),
+            IconButton.filled(onPressed:()async{
+              final body=composer.text.trim(); if(body.isEmpty)return;
+              try{
+                await db.from('video_comments').insert({'video_id':id,'video_kind':'short','author_user_id':db.auth.currentUser!.id,'body':body});
+                composer.clear();
+                final rows=await db.from('video_comments').select('id,author_user_id,body,created_at').eq('video_kind','short').eq('video_id',id).order('created_at').limit(100);
+                refresh(()=>items=List<Map<String,dynamic>>.from(rows));
+                if(mounted)setState(()=>comments=items.length);
+              }catch(e){if(mounted)ScaffoldMessenger.of(context).showSnackBar(SnackBar(content:Text('Comment failed: $e')));}
+            },icon:const Icon(Icons.send)),
+          ]),
+        ])),
+      )));
+    composer.dispose();
+  }
+
+  Future<void> download() async {
+    if(downloading)return;
+    setState(()=>downloading=true);
+    try{
+      final asset=widget.item['media_assets'] as Map<String,dynamic>;
+      final url=await db.storage.from('nexora-media').createSignedUrl(asset['storage_path'].toString(),3600);
+      final path=await saveVideoOffline(url:url,title:(widget.item['caption']??'NEXORA Short').toString());
+      if(path==null)throw Exception('Offline downloads are available in the mobile app.');
+      final prefs=await SharedPreferences.getInstance();
+      final raw=prefs.getStringList('nexora_offline_video_downloads')??[];
+      final entries=raw.map((s){try{return Map<String,dynamic>.from(jsonDecode(s));}catch(_){return <String,dynamic>{};}}).where((e)=>e.isNotEmpty&&e['id']!=id).toList();
+      entries.add({'id':id,'title':widget.item['caption']??'NEXORA Short','kind':'short','localPath':path,'downloadedAt':DateTime.now().toIso8601String()});
+      await prefs.setStringList('nexora_offline_video_downloads',entries.map(jsonEncode).toList());
+      if(mounted)ScaffoldMessenger.of(context).showSnackBar(const SnackBar(content:Text('Short saved for offline viewing.')));
+    }catch(e){if(mounted)ScaffoldMessenger.of(context).showSnackBar(SnackBar(content:Text('Download failed: $e')));}
+    finally{if(mounted)setState(()=>downloading=false);}
+  }
+
+  Future<void> share() => Share.share('Watch this NEXORA Short: ${widget.item['caption'] ?? 'Short video'} · ID $id');
+
+  @override
+  Widget build(BuildContext context) {
+    final controller=player;
+    return Stack(fit:StackFit.expand,children:[
+      Container(color:Colors.black),
+      if(controller!=null&&controller.value.isInitialized)
+        GestureDetector(onTap:()=>setState(()=>controller.value.isPlaying?controller.pause():controller.play()),
+          child:Center(child:AspectRatio(aspectRatio:controller.value.aspectRatio,child:VideoPlayer(controller)))),
+      if(error!=null)Center(child:Padding(padding:const EdgeInsets.all(20),child:Text(error!,style:const TextStyle(color:Colors.white)))),
+      if(controller==null&&error==null)const Center(child:CircularProgressIndicator()),
+      Positioned(left:14,right:86,bottom:26,child:Column(crossAxisAlignment:CrossAxisAlignment.start,children:[
+        Text(creatorName??'NEXORA creator',style:const TextStyle(color:Colors.white,fontSize:16,fontWeight:FontWeight.w800)),
+        if(creatorHandle!=null)Text('@$creatorHandle',style:const TextStyle(color:Colors.white70)),
+        const SizedBox(height:8),
+        Text((widget.item['caption']??'').toString(),maxLines:4,overflow:TextOverflow.ellipsis,style:const TextStyle(color:Colors.white,fontSize:14)),
+      ])),
+      Positioned(right:10,bottom:24,child:Column(children:[
+        _action(Icons.favorite,liked?'$likes':'$likes',toggleLike,liked?const Color(0xFFE56C88):Colors.white),
+        _action(Icons.mode_comment_outlined,'$comments',openComments,Colors.white),
+        _action(Icons.share_outlined,'Share',share,Colors.white),
+        _action(following?Icons.person:Icons.person_add_alt_1,following?'Following':'Follow',toggleFollow,Colors.white),
+        _action(Icons.download_outlined,downloading?'Saving':'Download',download,Colors.white),
+        _action(Icons.flag_outlined,'Report',()=>reportNexoraContent(context,targetType:'short',targetId:id),Colors.white),
+      ])),
+      if(controller!=null&&controller.value.isInitialized)
+        Positioned(left:0,right:0,bottom:0,child:VideoProgressIndicator(controller,allowScrubbing:true,padding:const EdgeInsets.symmetric(horizontal:12,vertical:4))),
+    ]);
+  }
+
+  Widget _action(IconData icon,String label,VoidCallback onTap,Color color)=>Padding(
+    padding:const EdgeInsets.only(bottom:14),
+    child:SizedBox(width:66,child:Column(children:[
+      IconButton(onPressed:onTap,icon:Icon(icon,color:color,size:27),tooltip:label),
+      Text(label,style:const TextStyle(color:Colors.white,fontSize:10),maxLines:1,overflow:TextOverflow.ellipsis),
+    ])),
   );
 }
