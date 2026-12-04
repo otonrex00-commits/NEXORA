@@ -125,8 +125,7 @@ class _DestinationScreenState extends State<DestinationScreen> {
       final userId = db.auth.currentUser!.id;
       pendingRequestsStream = db.from('message_requests')
           .stream(primaryKey: ['id'])
-          .eq('recipient_user_id', userId)
-          .eq('status', 'pending');
+          .eq('recipient_user_id', userId);
     }
     load();
   }
@@ -560,7 +559,7 @@ class _DestinationScreenState extends State<DestinationScreen> {
             StreamBuilder<List<Map<String, dynamic>>>(
               stream: pendingRequestsStream,
               builder: (context, snapshot) {
-                final count = snapshot.data?.length ?? 0;
+                final count = snapshot.data?.where((row) => row['status'] == 'pending').length ?? 0;
                 return Card(child: ListTile(
                   leading: const Icon(Icons.mark_chat_unread_outlined),
                   title: const Text('Message requests'),
