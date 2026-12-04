@@ -985,6 +985,9 @@ class _ConversationScreenState extends State<ConversationScreen> {
 
   Future<void> markMessagesRead(List<Map<String, dynamic>> items) async {
     final me = db.auth.currentUser!.id;
+    final preferences = await db.from('user_preferences').select('read_receipts_enabled')
+      .eq('user_id', me).maybeSingle();
+    if (preferences?['read_receipts_enabled'] == false) return;
     final pending = items.where((item) => item['sender_user_id'] != me && !_receiptedMessageIds.contains(item['id'].toString())).toList();
     if (pending.isEmpty) return;
     final now = DateTime.now().toUtc().toIso8601String();
