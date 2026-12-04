@@ -1,0 +1,150 @@
+import 'package:material_ui/material_ui.dart';
+import 'package:supabase_flutter/supabase_flutter.dart';
+
+class PublicProfileScreen extends StatefulWidget {
+  const PublicProfileScreen({super.key, required this.userId});
+  final String userId;
+  @override
+  State<PublicProfileScreen> createState() => _PublicProfileScreenState();
+}
+
+class _PublicProfileScreenState extends State<PublicProfileScreen> {
+  final db = Supabase.instance.client;
+  Map<String, dynamic>? profile;
+  List<Map<String, dynamic>> posts = [];
+  String? avatarUrl;
+  bool loading = true;
+  bool following = false;
+  bool updatingFollow = false;
+  int followers = 0;
+  int followingCount = 0;
+  String? error;
+
+  @override
+  void initState() { super.initState(); load(); }
+
+  Future<void> load() async {
+    setState(() { loading = true; error = null; });
+    try {
+      final data = await db.from('profiles')
+        .select('id,username,display_name,bio,avatar_path')
+        .eq('id', widget.userId).single();
+      profile = Map<String, dynamic>.from(data);
+      final results = await Future.wait([
+        db.from('follows').select('follower_user_id').eq('followed_user_id', widget.userId),
+        db.from('follows').select('followed_user_id').eq('follower_user_id', widget.userId),
+        db.from('posts').select('id,body,media_paths,created_at')
+          .eq('author_user_id', widget.userId).eq('visibility', 'public')
+          .order('created_at', ascending: false).limit(30),
+      ]);
+      followers = List<Map<String, dynamic>>.from(results[0]).length;
+      followingCount = List<Map<String, dynamic>>.from(results[1]).length;
+      posts = List<Map<String, dynamic>>.from(results[2]);
+      final me = db.auth.currentUser?.id;
+      if (me != null && me != widget.userId) {
+        final relation = await db.from('follows').select('follower_user_id')
+          .eq('follower_user_id', me).eq('followed_user_id', widget.userId).maybeSingle();
+        following = relation != null;
+      }
+      final path = profile?['avatar_path']?.toString();
+      if (path != null && path.isNotEmpty) {
+        avatarUrl = await db.storage.from('nexora-media').createSignedUrl(path, 3600);
+      }
+    } catch (e) { error = e.toString(); }
+    finally { if (mounted) setState(() { loading = false; }); }
+  }
+
+  Future<void> toggleFollow() async {
+    final me = db.auth.currentUser?.id;
+    if (me == null || me == widget.userId || updatingFollow) return;
+    setState(() => updatingFollow = true);
+    try {
+      if (following) {
+        await db.from('follows').delete()
+          .eq('follower_user_id', me).eq('followed_user_id', widget.userId);
+        following = false;
+        followers = (followers - 1).clamp(0, 1 << 30);
+      } else {
+        await db.from('follows').insert({
+          'follower_user_id': me, 'followed_user_id': widget.userId,
+        });
+        following = true;
+        followers += 1;
+      }
+    } catch (e) { error = e.toString(); }
+    finally { if (mounted) setState(() => updatingFollow = false); }
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    final isMe = db.auth.currentUser?.id == widget.userId;
+    final name = (profile?['display_name'] ?? 'NEXORA member').toString();
+    final handle = (profile?['username'] ?? '').toString();
+    return Scaffold(
+      appBar: AppBar(title: const Text('Profile')),
+      body: loading ? const Center(child: CircularProgressIndicator())
+        : error != null && profile == null ? Center(child: Padding(
+            padding: const EdgeInsets.all(24), child: Text(error!)))
+        : RefreshIndicator(onRefresh: load, child: ListView(
+            padding: const EdgeInsets.fromLTRB(20, 24, 20, 32),
+            children: [
+              Center(child: Column(children: [
+                CircleAvatar(radius: 46, backgroundImage: avatarUrl == null ? null : NetworkImage(avatarUrl!),
+                  child: avatarUrl == null ? const Icon(Icons.person_outline, size: 42) : null),
+                const SizedBox(height: 14),
+                Text(name, style: const TextStyle(fontSize: 22, fontWeight: FontWeight.w800)),
+                if (handle.isNotEmpty) Text('@$handle', style: TextStyle(color: Theme.of(context).colorScheme.onSurfaceVariant)),
+                if ((profile?['bio'] ?? '').toString().isNotEmpty) ...[
+                  const SizedBox(height: 10),
+                  Text(profile!['bio'].toString(), textAlign: TextAlign.center),
+                ],
+                const SizedBox(height: 18),
+                Row(mainAxisAlignment: MainAxisAlignment.center, children: [
+                  _stat('Posts', posts.length),
+                  const SizedBox(width: 28),
+                  _stat('Followers', followers),
+                  const SizedBox(width: 28),
+                  _stat('Following', followingCount),
+                ]),
+                if (!isMe) ...[
+                  const SizedBox(height: 18),
+                  SizedBox(width: 180, child: FilledButton(
+                    onPressed: updatingFollow ? null : toggleFollow,
+                    child: Text(updatingFollow ? 'Please wait...' : following ? 'Following' : 'Follow'),
+                  )),
+                ],
+              ])),
+              const SizedBox(height: 28),
+              const Text('Posts', style: TextStyle(fontSize: 18, fontWeight: FontWeight.w800)),
+              const SizedBox(height: 12),
+              if (posts.isEmpty) const Padding(
+                padding: EdgeInsets.symmetric(vertical: 32),
+                child: Center(child: Text('No public posts yet')),
+              ),
+              ...posts.map((post) => Card(
+                margin: const EdgeInsets.only(bottom: 12),
+                child: Padding(padding: const EdgeInsets.all(16), child: Column(
+                  crossAxisAlignment: CrossAxisAlignment.start,
+                  children: [
+                    if ((post['body'] ?? '').toString().isNotEmpty) Text(post['body'].toString()),
+                    ...((post['media_paths'] as List<dynamic>? ?? const []).map((path) =>
+                      Padding(padding: const EdgeInsets.only(top: 10), child: FutureBuilder<String>(
+                        future: db.storage.from('nexora-media').createSignedUrl(path.toString(), 900),
+                        builder: (_, snap) => snap.hasData
+                          ? ClipRRect(borderRadius: BorderRadius.circular(12), child: Image.network(snap.data!, width: double.infinity, fit: BoxFit.cover))
+                          : const SizedBox(height: 120, child: Center(child: CircularProgressIndicator(strokeWidth: 2))),
+                      )),
+                    )),
+                  ],
+                )),
+              )),
+            ],
+          )),
+    );
+  }
+
+  Widget _stat(String label, int value) => Column(children: [
+    Text(value.toString(), style: const TextStyle(fontSize: 18, fontWeight: FontWeight.w800)),
+    Text(label, style: TextStyle(fontSize: 12, color: Theme.of(context).colorScheme.onSurfaceVariant)),
+  ]);
+}
