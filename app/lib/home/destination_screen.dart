@@ -604,7 +604,7 @@ class _DestinationScreenState extends State<DestinationScreen> {
                       ),
                       alignment: Alignment.center,
                       child: Text('$count', style: const TextStyle(
-                        color: Color(0xFF10131B), fontSize: 12, fontWeight: FontWeight.w800)),
+                        color: Color(0xFF101010), fontSize: 12, fontWeight: FontWeight.w800)),
                     ),
                     const SizedBox(width: 8),
                     const Icon(Icons.chevron_right),
@@ -828,7 +828,7 @@ class _DestinationScreenState extends State<DestinationScreen> {
     }
     if (index == 2) {
       final c = row['conversations'] as Map<String, dynamic>? ?? {};
-      return Card(color: const Color(0xFF191F2D), child: ListTile(
+      return Card(color: const Color(0xFF171717), child: ListTile(
         leading: const CircleAvatar(child: Icon(Icons.forum_outlined)),
         title: Text((c['title'] ?? 'Direct conversation').toString()),
         subtitle: Text((c['conversation_type'] ?? 'direct').toString()),
@@ -836,7 +836,7 @@ class _DestinationScreenState extends State<DestinationScreen> {
           ConversationScreen(conversationId: c['id'].toString(), title: (c['title'] ?? 'Conversation').toString()))),
       ));
     }
-    return Card(color: const Color(0xFF191F2D), child: ListTile(
+    return Card(color: const Color(0xFF171717), child: ListTile(
       leading: const CircleAvatar(child: Icon(Icons.groups_2_outlined)),
       title: Text((row['name'] ?? 'Circle').toString()),
       subtitle: Text((row['description'] ?? 'Public community').toString()),
@@ -1343,7 +1343,7 @@ class _ConversationScreenState extends State<ConversationScreen> {
                     ),
                     child: Container(margin: const EdgeInsets.only(bottom: 10), padding: const EdgeInsets.all(12),
                     constraints: const BoxConstraints(maxWidth: 300),
-                    decoration: BoxDecoration(color: mine ? const Color(0xFF34436B) : const Color(0xFF202635),
+                    decoration: BoxDecoration(color: mine ? const Color(0xFF332A1C) : const Color(0xFF171717),
                       borderRadius: BorderRadius.circular(16)),
                     child: Column(crossAxisAlignment: CrossAxisAlignment.end, mainAxisSize: MainAxisSize.min, children: [
                       if (item['media_path'] != null)
