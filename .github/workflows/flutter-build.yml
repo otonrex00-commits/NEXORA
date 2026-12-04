@@ -72,6 +72,9 @@ jobs:
           '''
           if 'NSCameraUsageDescription' not in text:
               text = text.replace(marker, entries + '\n' + marker)
+          face_id = '<key>NSFaceIDUsageDescription</key><string>NEXORA uses Face ID to protect access to your crypto wallet.</string>'
+          if 'NSFaceIDUsageDescription' not in text:
+              text = text.replace(marker, face_id + '\n' + marker)
           plist.write_text(text)
           PY
       - run: flutter pub get
@@ -131,6 +134,9 @@ jobs:
           '''
           if 'NSCameraUsageDescription' not in text:
               text = text.replace(marker, entries + '\n' + marker)
+          face_id = '<key>NSFaceIDUsageDescription</key><string>NEXORA uses Face ID to protect access to your crypto wallet.</string>'
+          if 'NSFaceIDUsageDescription' not in text:
+              text = text.replace(marker, face_id + '\n' + marker)
           plist.write_text(text)
           PY
       - run: flutter pub get
