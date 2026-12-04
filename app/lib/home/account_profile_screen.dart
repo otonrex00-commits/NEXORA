@@ -25,6 +25,8 @@ class _AccountProfileScreenState extends State<AccountProfileScreen> {
   final scaffoldKey = GlobalKey<ScaffoldState>();
   Map<String, dynamic>? profile;
   List<Map<String, dynamic>> posts = [];
+  List<Map<String, dynamic>> privatePosts = [];
+  List<Map<String, dynamic>> savedPosts = [];
   String? avatarUrl;
   int followers = 0, following = 0, likes = 0, postCount = 0;
   bool loading = true;
@@ -47,12 +49,21 @@ class _AccountProfileScreenState extends State<AccountProfileScreen> {
         db.from('posts').select('id,body,media_paths,created_at')
           .eq('author_user_id', uid).order('created_at', ascending: false).limit(60),
         db.from('posts').select('id').eq('author_user_id', uid),
+        db.from('posts').select('id,body,media_paths,created_at').eq('author_user_id', uid).eq('visibility', 'private').order('created_at', ascending: false).limit(60),
+        db.from('saved_posts').select('post_id').eq('user_id', uid).order('created_at', ascending: false).limit(60),
       ]);
       followers = (results[0] as List).length;
       following = (results[1] as List).length;
       posts = List<Map<String, dynamic>>.from(results[2] as List);
       final allPostIds = (results[3] as List).map((p) => p['id'].toString()).toList();
       postCount = allPostIds.length;
+      privatePosts = List<Map<String, dynamic>>.from(results[4] as List);
+      final savedIds = (results[5] as List).map((row) => row['post_id'].toString()).toList();
+      if (savedIds.isNotEmpty) {
+        final savedRows = await db.from('posts').select('id,body,media_paths,created_at').inFilter('id', savedIds);
+        final byId = {for (final row in savedRows) row['id'].toString(): Map<String, dynamic>.from(row)};
+        savedPosts = savedIds.map((id) => byId[id]).whereType<Map<String, dynamic>>().toList();
+      } else { savedPosts = []; }
       final ids = allPostIds;
       if (ids.isNotEmpty) {
         final reactions = await db.from('post_reactions').select('post_id').inFilter('post_id', ids);
@@ -65,7 +76,7 @@ class _AccountProfileScreenState extends State<AccountProfileScreen> {
     finally { if (mounted) setState(() => loading = false); }
   }
 
-  void openMenu(String value) {
+  Future<void> openMenu(String value) async {
     Widget? page;
     switch (value) {
       case 'edit': page = const ProfileScreen(); break;
@@ -85,12 +96,21 @@ class _AccountProfileScreenState extends State<AccountProfileScreen> {
       case 'support': page = const SupportScreen(); break;
       case 'stream': page = const StreamScreen(); break;
       case 'signout':
-        db.auth.signOut();
+        final confirmed = await showDialog<bool>(context: context, builder: (dialogContext) => AlertDialog(
+          title: const Text('Sign out?'),
+          content: const Text('You will need to sign in again to access your account.'),
+          actions: [
+            TextButton(onPressed: () => Navigator.pop(dialogContext, false), child: const Text('Cancel')),
+            FilledButton(onPressed: () => Navigator.pop(dialogContext, true), child: const Text('Sign out')),
+          ],
+        ));
+        if (confirmed == true) await db.auth.signOut();
         return;
     }
-    if (page != null) Navigator.of(context).push(MaterialPageRoute<void>(builder: (_) => page!)).then((_) {
-      if (mounted) load();
-    });
+    if (page != null) {
+      await Navigator.of(context).push(MaterialPageRoute<void>(builder: (_) => page!));
+      if (mounted) await load();
+    }
   }
 
   @override
@@ -109,7 +129,11 @@ class _AccountProfileScreenState extends State<AccountProfileScreen> {
       ),
       body: loading ? const Center(child: CircularProgressIndicator())
         : error != null && profile == null ? Center(child: Padding(
-            padding: const EdgeInsets.all(24), child: Text(error!)))
+            padding: const EdgeInsets.all(24), child: Column(mainAxisSize: MainAxisSize.min, children: [
+              Text(error!, textAlign: TextAlign.center),
+              const SizedBox(height: 12),
+              FilledButton.icon(onPressed: load, icon: const Icon(Icons.refresh), label: const Text('Try again')),
+            ])))
         : RefreshIndicator(onRefresh: load, child: ListView(
           padding: const EdgeInsets.only(bottom: 28),
           children: [
@@ -153,15 +177,9 @@ class _AccountProfileScreenState extends State<AccountProfileScreen> {
               _tabButton(Icons.bookmark_border, 2),
             ]),
             const Divider(height: 1),
-            if (tab == 0) _postGrid(),
-            if (tab == 1) const Padding(
-              padding: EdgeInsets.all(28),
-              child: Center(child: Text('Your private posts will appear here.')),
-            ),
-            if (tab == 2) const Padding(
-              padding: EdgeInsets.all(28),
-              child: Center(child: Text('Your saved posts are in My Library.')),
-            ),
+            if (tab == 0) _postGrid(posts, emptyMessage: 'You have not posted anything yet.'),
+            if (tab == 1) _postGrid(privatePosts, emptyMessage: 'You have no private posts yet.'),
+            if (tab == 2) _postGrid(savedPosts, emptyMessage: 'You have not saved any posts yet.'),
           ],
         )),
     );
@@ -221,10 +239,10 @@ class _AccountProfileScreenState extends State<AccountProfileScreen> {
     return GridView.builder(
       shrinkWrap: true, physics: const NeverScrollableScrollPhysics(),
       padding: const EdgeInsets.all(2),
-      itemCount: posts.length, gridDelegate: const SliverGridDelegateWithFixedCrossAxisCount(
+      itemCount: items.length, gridDelegate: const SliverGridDelegateWithFixedCrossAxisCount(
         crossAxisCount: 3, crossAxisSpacing: 2, mainAxisSpacing: 2, childAspectRatio: 0.82),
       itemBuilder: (context, index) {
-        final post = posts[index];
+        final post = items[index];
         final media = List<dynamic>.from(post['media_paths'] ?? const []);
         if (media.isEmpty) return Container(
           color: Theme.of(context).colorScheme.surfaceContainerHighest,
