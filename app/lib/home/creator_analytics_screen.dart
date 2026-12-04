@@ -29,7 +29,6 @@ class _CreatorAnalyticsScreenState extends State<CreatorAnalyticsScreen> {
       final ownPosts = List<Map<String, dynamic>>.from(result[0]);
       final postIds = ownPosts.map((row) => row['id'].toString()).toList();
       final ownVideos = List<Map<String, dynamic>>.from(result[3]);
-      final videoIds = ownVideos.map((row) => row['id'].toString()).toList();
       postCount = ownPosts.length;
       followers = List<Map<String, dynamic>>.from(result[1]).length;
       following = List<Map<String, dynamic>>.from(result[2]).length;
