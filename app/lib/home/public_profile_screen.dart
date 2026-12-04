@@ -63,7 +63,7 @@ class _PublicProfileScreenState extends State<PublicProfileScreen> {
         await db.from('follows').delete()
           .eq('follower_user_id', me).eq('followed_user_id', widget.userId);
         following = false;
-        followers = (followers - 1).clamp(0, 1 << 30);
+        if (followers > 0) followers -= 1;
       } else {
         await db.from('follows').insert({
           'follower_user_id': me, 'followed_user_id': widget.userId,
