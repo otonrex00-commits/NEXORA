@@ -22,10 +22,11 @@ class AccountProfileScreen extends StatefulWidget {
 
 class _AccountProfileScreenState extends State<AccountProfileScreen> {
   final db = Supabase.instance.client;
+  final scaffoldKey = GlobalKey<ScaffoldState>();
   Map<String, dynamic>? profile;
   List<Map<String, dynamic>> posts = [];
   String? avatarUrl;
-  int followers = 0, following = 0, likes = 0;
+  int followers = 0, following = 0, likes = 0, postCount = 0;
   bool loading = true;
   String? error;
   int tab = 0;
@@ -45,11 +46,14 @@ class _AccountProfileScreenState extends State<AccountProfileScreen> {
         db.from('follows').select('followed_user_id').eq('follower_user_id', uid),
         db.from('posts').select('id,body,media_paths,created_at')
           .eq('author_user_id', uid).order('created_at', ascending: false).limit(60),
+        db.from('posts').select('id').eq('author_user_id', uid),
       ]);
       followers = (results[0] as List).length;
       following = (results[1] as List).length;
       posts = List<Map<String, dynamic>>.from(results[2] as List);
-      final ids = posts.map((p) => p['id'].toString()).toList();
+      final allPostIds = (results[3] as List).map((p) => p['id'].toString()).toList();
+      postCount = allPostIds.length;
+      final ids = allPostIds;
       if (ids.isNotEmpty) {
         final reactions = await db.from('post_reactions').select('post_id').inFilter('post_id', ids);
         likes = (reactions as List).length;
@@ -94,32 +98,12 @@ class _AccountProfileScreenState extends State<AccountProfileScreen> {
     final name = (profile?['display_name'] ?? 'NEXORA member').toString();
     final handle = (profile?['username'] ?? '').toString();
     return Scaffold(
+      key: scaffoldKey,
+      endDrawer: _accountDrawer(),
       appBar: AppBar(
         title: Text(handle.isEmpty ? 'Profile' : '@$handle'),
         actions: [
-          PopupMenuButton<String>(
-            tooltip: 'Account menu',
-            icon: const Icon(Icons.menu_rounded),
-            onSelected: openMenu,
-            itemBuilder: (_) => const [
-              PopupMenuItem(value: 'edit', child: ListTile(dense: true, leading: Icon(Icons.edit_outlined), title: Text('Edit profile'))),
-              PopupMenuItem(value: 'public', child: ListTile(dense: true, leading: Icon(Icons.open_in_new), title: Text('View public profile'))),
-              PopupMenuDivider(),
-              PopupMenuItem(value: 'identity', child: ListTile(dense: true, leading: Icon(Icons.badge_outlined), title: Text('Identity switcher'))),
-              PopupMenuItem(value: 'pages', child: ListTile(dense: true, leading: Icon(Icons.flag_outlined), title: Text('Pages'))),
-              PopupMenuItem(value: 'events', child: ListTile(dense: true, leading: Icon(Icons.event_outlined), title: Text('Events'))),
-              PopupMenuItem(value: 'security', child: ListTile(dense: true, leading: Icon(Icons.shield_outlined), title: Text('Security center'))),
-              PopupMenuItem(value: 'library', child: ListTile(dense: true, leading: Icon(Icons.bookmarks_outlined), title: Text('My library'))),
-              PopupMenuItem(value: 'analytics', child: ListTile(dense: true, leading: Icon(Icons.insights_outlined), title: Text('Creator analytics'))),
-              PopupMenuItem(value: 'stream', child: ListTile(dense: true, leading: Icon(Icons.play_circle_outline), title: Text('Videos & Stream'))),
-              PopupMenuItem(value: 'privacy', child: ListTile(dense: true, leading: Icon(Icons.lock_outline), title: Text('Profile & privacy'))),
-              PopupMenuItem(value: 'highlights', child: ListTile(dense: true, leading: Icon(Icons.auto_awesome_outlined), title: Text('Story highlights'))),
-              PopupMenuItem(value: 'themes', child: ListTile(dense: true, leading: Icon(Icons.palette_outlined), title: Text('Themes'))),
-              PopupMenuItem(value: 'support', child: ListTile(dense: true, leading: Icon(Icons.help_outline), title: Text('Help & support'))),
-              PopupMenuDivider(),
-              PopupMenuItem(value: 'signout', child: ListTile(dense: true, leading: Icon(Icons.logout), title: Text('Sign out'))),
-            ],
-          ),
+          IconButton(tooltip: 'Account menu', onPressed: () => scaffoldKey.currentState?.openEndDrawer(), icon: const Icon(Icons.menu_rounded)),
           const SizedBox(width: 8),
         ],
       ),
@@ -137,9 +121,9 @@ class _AccountProfileScreenState extends State<AccountProfileScreen> {
                     child: avatarUrl == null ? const Icon(Icons.person_outline, size: 42) : null),
                   const SizedBox(width: 22),
                   Expanded(child: Row(mainAxisAlignment: MainAxisAlignment.spaceAround, children: [
-                    _stat('Posts', posts.length),
-                    _stat('Followers', followers),
                     _stat('Following', following),
+                    _stat('Followers', followers),
+                    _stat('Likes', likes),
                   ])),
                 ]),
                 const SizedBox(height: 14),
@@ -149,7 +133,7 @@ class _AccountProfileScreenState extends State<AccountProfileScreen> {
                   const SizedBox(height: 8), Text(profile!['bio'].toString()),
                 ],
                 const SizedBox(height: 8),
-                Text('$likes likes across your posts', style: TextStyle(color: Theme.of(context).colorScheme.onSurfaceVariant, fontSize: 13)),
+                Text('$postCount posts', style: TextStyle(color: Theme.of(context).colorScheme.onSurfaceVariant, fontSize: 13)),
                 const SizedBox(height: 14),
                 Row(children: [
                   Expanded(child: OutlinedButton.icon(
@@ -182,6 +166,39 @@ class _AccountProfileScreenState extends State<AccountProfileScreen> {
         )),
     );
   }
+
+  Widget _accountDrawer() => Drawer(
+    child: SafeArea(
+      child: ListView(
+        padding: const EdgeInsets.symmetric(vertical: 12),
+        children: [
+          const Padding(padding: EdgeInsets.fromLTRB(20, 12, 20, 16),
+            child: Text('Account & settings', style: TextStyle(fontSize: 20, fontWeight: FontWeight.w800))),
+          _drawerItem(Icons.edit_outlined, 'Edit profile', 'edit'),
+          _drawerItem(Icons.open_in_new, 'View public profile', 'public'),
+          const Divider(),
+          _drawerItem(Icons.badge_outlined, 'Identity switcher', 'identity'),
+          _drawerItem(Icons.flag_outlined, 'Pages', 'pages'),
+          _drawerItem(Icons.event_outlined, 'Events', 'events'),
+          _drawerItem(Icons.shield_outlined, 'Security center', 'security'),
+          _drawerItem(Icons.bookmarks_outlined, 'My library', 'library'),
+          _drawerItem(Icons.insights_outlined, 'Creator analytics', 'analytics'),
+          _drawerItem(Icons.play_circle_outline, 'Videos & Stream', 'stream'),
+          _drawerItem(Icons.lock_outline, 'Profile & privacy', 'privacy'),
+          _drawerItem(Icons.auto_awesome_outlined, 'Story highlights', 'highlights'),
+          _drawerItem(Icons.palette_outlined, 'Themes', 'themes'),
+          _drawerItem(Icons.help_outline, 'Help & support', 'support'),
+          const Divider(),
+          _drawerItem(Icons.logout, 'Sign out', 'signout'),
+        ],
+      ),
+    ),
+  );
+
+  Widget _drawerItem(IconData icon, String title, String value) => ListTile(
+    leading: Icon(icon), title: Text(title), minLeadingWidth: 24,
+    onTap: () { Navigator.of(context).pop(); openMenu(value); },
+  );
 
   Widget _stat(String label, int value) => Column(children: [
     Text(value.toString(), style: const TextStyle(fontSize: 19, fontWeight: FontWeight.w800)),
