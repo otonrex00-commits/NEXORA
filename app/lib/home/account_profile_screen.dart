@@ -233,9 +233,9 @@ class _AccountProfileScreenState extends State<AccountProfileScreen> {
       child: Icon(icon, color: tab == value ? Theme.of(context).colorScheme.primary : Theme.of(context).colorScheme.onSurfaceVariant)),
   ));
 
-  Widget _postGrid() {
-    if (posts.isEmpty) return const Padding(
-      padding: EdgeInsets.all(36), child: Center(child: Text('You have not posted anything yet.')));
+  Widget _postGrid(List<Map<String, dynamic>> items, {required String emptyMessage}) {
+    if (items.isEmpty) return Padding(
+      padding: const EdgeInsets.all(36), child: Center(child: Text(emptyMessage)));
     return GridView.builder(
       shrinkWrap: true, physics: const NeverScrollableScrollPhysics(),
       padding: const EdgeInsets.all(2),
