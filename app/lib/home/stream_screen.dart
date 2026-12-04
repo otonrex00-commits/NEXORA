@@ -1,4 +1,6 @@
 import 'package:material_ui/material_ui.dart';
+import 'package:flutter/foundation.dart';
+import 'package:http/http.dart' as http;
 import 'package:image_picker/image_picker.dart';
 import 'package:supabase_flutter/supabase_flutter.dart';
 import 'creator_verification_screen.dart';
@@ -69,40 +71,57 @@ class _StreamScreenState extends State<StreamScreen> {
     if (name.length < 2) { setState(() => error = 'Add a video title first.'); return; }
     setState(() { busy = true; error = null; });
     try {
-      final file = await picker.pickVideo(source: ImageSource.gallery,
-        maxDuration: const Duration(minutes: 5));
-      if (file == null) {
-        return;
-      }
-      final bytes = await file.readAsBytes();
-      if (bytes.isEmpty || bytes.length > 50 * 1024 * 1024) {
-        throw Exception('This upload currently supports video files up to 50 MB.');
-      }
+      final file = await picker.pickVideo(source: ImageSource.gallery);
+      if (file == null) return;
       final userId = db.auth.currentUser!.id;
-      final ext = file.name.toLowerCase().endsWith('.mov') ? 'mov' : 'mp4';
-      final mime = ext == 'mov' ? 'video/quicktime' : 'video/mp4';
-      final path = '$userId/stream/${DateTime.now().microsecondsSinceEpoch}.$ext';
-      await db.storage.from('nexora-media').uploadBinary(path, bytes,
-        fileOptions: FileOptions(contentType: mime, upsert: false));
+      if (db.auth.currentSession == null) throw Exception('Your session expired. Sign in again.');
+      final response = await db.functions.invoke('nexora-video-upload',
+        body: {'title': name, 'maxDurationSeconds': 21600});
+      if (response.status != 200 || response.data is! Map || response.data['uploadURL'] == null) {
+        final message = response.data is Map ? response.data['error'] : null;
+        throw Exception(message ?? 'Unable to prepare the video upload.');
+      }
+      final uploadUrl = response.data['uploadURL'].toString();
+      final streamUid = response.data['uid'].toString();
+      final request = http.MultipartRequest('POST', Uri.parse(uploadUrl));
+      if (kIsWeb) {
+        request.files.add(http.MultipartFile.fromBytes('file', await file.readAsBytes(),
+          filename: file.name, contentType: http.MediaType('video','mp4')));
+      } else {
+        request.files.add(await http.MultipartFile.fromPath('file', file.path,
+          filename: file.name, contentType: http.MediaType('video','mp4')));
+      }
+      final streamed = await request.send();
+      if (streamed.statusCode < 200 || streamed.statusCode >= 300) {
+        final detail = await streamed.stream.bytesToString();
+        throw Exception('Video upload failed (${streamed.statusCode}). $detail');
+      }
       final media = await db.from('media_assets').insert({
-        'owner_user_id': userId, 'storage_path': path, 'media_type': 'video',
-        'mime_type': mime, 'byte_size': bytes.length, 'visibility': 'private',
+        'owner_user_id': userId, 'storage_path': 'cloudflare-stream/$streamUid',
+        'media_type': 'video', 'mime_type': 'video/mp4',
+        'byte_size': await file.length(), 'visibility': 'private',
       }).select('id').single();
-      await db.from('video_library_items').insert({
+      final video = await db.from('video_library_items').insert({
         'owner_user_id': userId, 'media_asset_id': media['id'],
-        'channel_id': selectedChannelId,
-        'title': name, 'description': description.text.trim(),
-        'status': 'processing', 'visibility': videoVisibility,
+        'channel_id': selectedChannelId, 'title': name,
+        'description': description.text.trim(), 'status': 'processing',
+        'visibility': videoVisibility, 'cloudflare_stream_uid': streamUid,
+      }).select('id').single();
+      await db.from('video_stream_uploads').insert({
+        'owner_user_id': userId, 'video_id': video['id'],
+        'provider': 'cloudflare_stream', 'provider_uid': streamUid,
+        'upload_status': 'processing',
       });
       title.clear(); description.clear();
       await load();
-      if (mounted) {
-        ScaffoldMessenger.of(context).showSnackBar(
-          const SnackBar(content: Text('Video uploaded to your private library. Processing services are not connected yet.')),
-        );
-      }
-    } catch (e) { if (mounted) setState(() => error = e.toString()); }
-    finally { if (mounted) setState(() => busy = false); }
+      if (mounted) ScaffoldMessenger.of(context).showSnackBar(
+        const SnackBar(content: Text('Upload complete. NEXORA is processing your video for adaptive streaming. It will publish after processing and moderation.')),
+      );
+    } catch (e) {
+      if (mounted) setState(() => error = e.toString());
+    } finally {
+      if (mounted) setState(() => busy = false);
+    }
   }
 
   @override
@@ -122,7 +141,7 @@ class _StreamScreenState extends State<StreamScreen> {
     body: ListView(padding: const EdgeInsets.all(20), children: [
       const Text('Your videos and creator library', style: TextStyle(fontSize: 20, fontWeight: FontWeight.w800)),
       const SizedBox(height: 8),
-      const Text('Create a public creator channel, organise your videos and prepare releases. Uploaded files remain unavailable to viewers until secure transcoding, moderation and playback are connected.'),
+      const Text('Create a public creator channel, organise your videos and prepare releases. Videos are uploaded to secure Cloudflare Stream processing, converted for adaptive playback and held for NEXORA moderation before publication.'),
       const SizedBox(height: 12),
       OutlinedButton.icon(
         onPressed: () => Navigator.of(context).push(MaterialPageRoute<void>(
