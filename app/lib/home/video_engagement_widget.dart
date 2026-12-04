@@ -12,49 +12,94 @@ class _VideoEngagementWidgetState extends State<VideoEngagementWidget> {
   final db = Supabase.instance.client;
   bool loading = true, liked = false, busy = false;
   int likes = 0, comments = 0;
+  String? loadError;
 
   @override
   void initState() { super.initState(); load(); }
+
+  @override
+  void didUpdateWidget(covariant VideoEngagementWidget oldWidget) {
+    super.didUpdateWidget(oldWidget);
+    if (oldWidget.videoId != widget.videoId) {
+      loading = true;
+      liked = false;
+      likes = 0;
+      comments = 0;
+      load();
+    }
+  }
 
   Future<void> load() async {
     try {
       final uid = db.auth.currentUser!.id;
       final reactionRows = await db.from('video_reactions').select('user_id')
-        .eq('video_id', widget.videoId);
+        .eq('video_id', widget.videoId).eq('reaction', 'like');
       final commentRows = await db.from('video_comments').select('id')
         .eq('video_id', widget.videoId);
-      final ownReaction = await db.from('video_reactions').select('user_id')
+      final ownReaction = await db.from('video_reactions').select('reaction')
         .eq('video_id', widget.videoId).eq('user_id', uid).maybeSingle();
       if (!mounted) return;
       setState(() {
         likes = List<Map<String, dynamic>>.from(reactionRows).length;
         comments = List<Map<String, dynamic>>.from(commentRows).length;
-        liked = ownReaction != null;
+        liked = ownReaction?['reaction'] == 'like';
         loading = false;
+        loadError = null;
       });
-    } catch (_) { if (mounted) setState(() => loading = false); }
+    } catch (e) {
+      if (mounted) setState(() { loading = false; loadError = e.toString(); });
+    }
   }
 
   Future<void> toggleLike() async {
-    if (busy) return;
-    setState(() => busy = true);
+    if (busy || loading) return;
+    final uid = db.auth.currentUser?.id;
+    if (uid == null) {
+      ScaffoldMessenger.of(context).showSnackBar(
+        const SnackBar(content: Text('Sign in to like this video.')),
+      );
+      return;
+    }
+
+    final previousLiked = liked;
+    final previousLikes = likes;
+    final nextLiked = !previousLiked;
+
+    // Optimistic, local-only update: the video list is not reloaded or rebuilt.
+    setState(() {
+      liked = nextLiked;
+      likes = (likes + (nextLiked ? 1 : -1)).clamp(0, 1 << 31);
+      busy = true;
+      loadError = null;
+    });
+
     try {
-      final uid = db.auth.currentUser!.id;
-      if (liked) {
-        await db.from('video_reactions').delete()
-          .eq('video_id', widget.videoId).eq('user_id', uid);
-        liked = false;
-        if (likes > 0) likes -= 1;
+      if (nextLiked) {
+        await db.from('video_reactions').upsert({
+          'video_id': widget.videoId,
+          'user_id': uid,
+          'reaction': 'like',
+        }, onConflict: 'video_id,user_id');
       } else {
-        await db.from('video_reactions').insert({
-          'video_id': widget.videoId, 'user_id': uid, 'reaction': 'like',
-        });
-        liked = true;
-        likes += 1;
+        await db.from('video_reactions').delete()
+          .eq('video_id', widget.videoId)
+          .eq('user_id', uid)
+          .eq('reaction', 'like');
       }
     } catch (e) {
-      if (mounted) ScaffoldMessenger.of(context).showSnackBar(SnackBar(content: Text('Reaction failed: $e')));
-    } finally { if (mounted) setState(() => busy = false); }
+      if (mounted) {
+        setState(() {
+          liked = previousLiked;
+          likes = previousLikes;
+          loadError = 'Could not update your like. Please try again.';
+        });
+        ScaffoldMessenger.of(context).showSnackBar(
+          SnackBar(content: Text('Like was not saved: $e')),
+        );
+      }
+    } finally {
+      if (mounted) setState(() => busy = false);
+    }
   }
 
   Future<void> openComments() async {
@@ -117,8 +162,11 @@ class _VideoEngagementWidgetState extends State<VideoEngagementWidget> {
     padding: const EdgeInsets.fromLTRB(12, 0, 12, 8),
     child: Row(children: [
       TextButton.icon(onPressed: busy || loading ? null : toggleLike,
-        icon: Icon(liked ? Icons.favorite : Icons.favorite_border,
-          color: liked ? const Color(0xFFE56C88) : null),
+        style: TextButton.styleFrom(foregroundColor: liked ? const Color(0xFFE56C88) : null),
+        icon: busy
+          ? const SizedBox(width: 16, height: 16, child: CircularProgressIndicator(strokeWidth: 2))
+          : Icon(liked ? Icons.favorite : Icons.favorite_border,
+              color: liked ? const Color(0xFFE56C88) : null),
         label: Text('Like ${loading ? '—' : likes}')),
       TextButton.icon(onPressed: openComments,
         icon: const Icon(Icons.mode_comment_outlined), label: Text('Comment $comments')),
