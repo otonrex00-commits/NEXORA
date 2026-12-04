@@ -82,7 +82,9 @@ class _AccountProfileScreenState extends State<AccountProfileScreen> {
       case 'edit': page = const ProfileScreen(); break;
       case 'public':
         final uid = db.auth.currentUser?.id;
-        if (uid != null) page = PublicProfileScreen(userId: uid);
+        if (uid != null) {
+          page = PublicProfileScreen(userId: uid);
+        }
         break;
       case 'identity': page = const IdentityScreen(); break;
       case 'pages': page = const PagesScreen(); break;
@@ -109,7 +111,9 @@ class _AccountProfileScreenState extends State<AccountProfileScreen> {
     }
     if (page != null) {
       await Navigator.of(context).push(MaterialPageRoute<void>(builder: (_) => page!));
-      if (mounted) await load();
+      if (mounted) {
+        await load();
+      }
     }
   }
 
@@ -215,7 +219,10 @@ class _AccountProfileScreenState extends State<AccountProfileScreen> {
 
   Widget _drawerItem(IconData icon, String title, String value) => ListTile(
     leading: Icon(icon), title: Text(title), minLeadingWidth: 24,
-    onTap: () { Navigator.of(context).pop(); openMenu(value); },
+    onTap: () {
+      Navigator.of(context).pop();
+      openMenu(value);
+    },
   );
 
   Widget _stat(String label, int value) => Column(children: [
