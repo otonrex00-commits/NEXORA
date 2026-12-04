@@ -59,4 +59,16 @@ void main() {
     expect(controller.isLight, isFalse);
     expect(controller.themeData.brightness, Brightness.dark);
   });
+  testWidgets('administrator access opens the dedicated Autonre login', (tester) async {
+    await tester.pumpWidget(const MaterialApp(home: PhoneAuthScreen()));
+
+    await tester.tap(find.text('Administrator access'));
+    await tester.pumpAndSettle();
+
+    expect(find.text('Administrator access'), findsOneWidget);
+    expect(find.text('Sign in as administrator'), findsOneWidget);
+    final usernameField = tester.widget<TextField>(find.byType(TextField).first);
+    expect(usernameField.controller?.text, 'Autonre');
+  });
+
 }
