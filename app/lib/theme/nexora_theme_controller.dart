@@ -1,8 +1,9 @@
 import 'package:material_ui/material_ui.dart';
 import 'package:shared_preferences/shared_preferences.dart';
+import 'package:supabase_flutter/supabase_flutter.dart';
 import 'nexora_design_tokens.dart';
 
-enum NexoraThemeKind { defaultTheme, go, myTheme, premium }
+enum NexoraThemeKind { defaultTheme, go, myTheme, premium, diamond, gold, obsidian, aurora }
 
 class NexoraThemeController extends ChangeNotifier {
   NexoraThemeController._();
@@ -15,6 +16,18 @@ class NexoraThemeController extends ChangeNotifier {
   NexoraThemeKind _selected = NexoraThemeKind.defaultTheme;
   int _myAccent = 0xFF8293FF;
   bool _isLight = false;
+  final Set<String> _unlockedThemeKeys = <String>{};
+
+  static const premiumThemeKeys = <NexoraThemeKind, String>{
+    NexoraThemeKind.diamond: 'theme:diamond',
+    NexoraThemeKind.gold: 'theme:gold',
+    NexoraThemeKind.obsidian: 'theme:obsidian',
+    NexoraThemeKind.aurora: 'theme:aurora',
+  };
+
+  bool isUnlocked(NexoraThemeKind theme) =>
+      !premiumThemeKeys.containsKey(theme) ||
+      _unlockedThemeKeys.contains(premiumThemeKeys[theme]);
 
   NexoraThemeKind get selected => _selected;
   int get myAccent => _myAccent;
@@ -28,19 +41,40 @@ class NexoraThemeController extends ChangeNotifier {
     _selected = parsed.isEmpty ? NexoraThemeKind.defaultTheme : parsed.first;
     _myAccent = prefs.getInt(_accentKey) ?? 0xFF8293FF;
     _isLight = prefs.getBool(_lightKey) ?? false;
+    await refreshEntitlements();
 
-    // Paid themes remain locked until a server-verified entitlement service
-    // is connected. A local preference can never grant paid access.
-    if (_selected == NexoraThemeKind.go ||
-        _selected == NexoraThemeKind.premium) {
+    // Paid themes remain locked until a server-verified store entitlement exists.
+    if (!isUnlocked(_selected)) {
       _selected = NexoraThemeKind.defaultTheme;
       await prefs.setString(_themeKey, _selected.name);
     }
     notifyListeners();
   }
 
+  Future<void> refreshEntitlements() async {
+    _unlockedThemeKeys.clear();
+    final user = Supabase.instance.instance.client.auth.currentUser;
+    if (user == null) return;
+    try {
+      final rows = await Supabase.instance.client.from('store_entitlements')
+        .select('entitlement_key,starts_at,ends_at')
+        .eq('user_id', user.id).isFilter('revoked_at', null);
+      final now = DateTime.now().toUtc();
+      for (final row in rows) {
+        final starts = DateTime.tryParse(row['starts_at']?.toString() ?? '');
+        final ends = DateTime.tryParse(row['ends_at']?.toString() ?? '');
+        if (starts != null && starts.isAfter(now)) continue;
+        if (ends != null && !ends.isAfter(now)) continue;
+        final key = row['entitlement_key']?.toString();
+        if (key != null) _unlockedThemeKeys.add(key);
+      }
+    } catch (_) {
+      _unlockedThemeKeys.clear();
+    }
+  }
+
   Future<bool> select(NexoraThemeKind theme) async {
-    if (theme == NexoraThemeKind.go || theme == NexoraThemeKind.premium) {
+    if (!isUnlocked(theme) || theme == NexoraThemeKind.go || theme == NexoraThemeKind.premium) {
       return false;
     }
     _selected = theme;
@@ -67,23 +101,38 @@ class NexoraThemeController extends ChangeNotifier {
   Future<void> setMyThemeLight(bool light) => setLightMode(light);
 
   ThemeData get themeData {
-    final accent = _selected == NexoraThemeKind.myTheme
+    final premiumAccents = <NexoraThemeKind, Color>{
+      NexoraThemeKind.diamond: const Color(0xFF8FBDE8),
+      NexoraThemeKind.gold: const Color(0xFFD6B15E),
+      NexoraThemeKind.obsidian: const Color(0xFFC5CCDA),
+      NexoraThemeKind.aurora: const Color(0xFF62D6C6),
+    };
+    final premiumSurfaces = <NexoraThemeKind, Color>{
+      NexoraThemeKind.diamond: const Color(0xFFF1F6FC),
+      NexoraThemeKind.gold: const Color(0xFF17130B),
+      NexoraThemeKind.obsidian: const Color(0xFF080A0F),
+      NexoraThemeKind.aurora: const Color(0xFF0B1720),
+    };
+    final isPremiumLight = _selected == NexoraThemeKind.diamond;
+    final lightAppearance = premiumThemeKeys.containsKey(_selected)
+      ? isPremiumLight : _isLight;
+    final accent = premiumAccents[_selected] ?? (_selected == NexoraThemeKind.myTheme
       ? Color(_myAccent)
-      : (_isLight ? const Color(0xFF3159C8) : NexoraDesignTokens.electricBlue);
+      : (lightAppearance ? const Color(0xFF3159C8) : NexoraDesignTokens.electricBlue));
     final scheme = ColorScheme.fromSeed(
       seedColor: accent,
-      brightness: _isLight ? Brightness.light : Brightness.dark,
+      brightness: lightAppearance ? Brightness.light : Brightness.dark,
     ).copyWith(
       primary: accent,
       secondary: _isLight ? const Color(0xFF6655A8) : NexoraDesignTokens.violet,
-      surface: _isLight ? NexoraDesignTokens.lightSurface : NexoraDesignTokens.darkSurface,
-      onSurface: _isLight ? NexoraDesignTokens.lightText : NexoraDesignTokens.softWhite,
-      onSurfaceVariant: _isLight ? NexoraDesignTokens.mutedText : NexoraDesignTokens.darkMutedText,
+      surface: premiumSurfaces[_selected] ?? (lightAppearance ? NexoraDesignTokens.lightSurface : NexoraDesignTokens.darkSurface),
+      onSurface: lightAppearance ? NexoraDesignTokens.lightText : NexoraDesignTokens.softWhite,
+      onSurfaceVariant: lightAppearance ? NexoraDesignTokens.mutedText : NexoraDesignTokens.darkMutedText,
     );
 
     return ThemeData(
       useMaterial3: true,
-      brightness: _isLight ? Brightness.light : Brightness.dark,
+      brightness: lightAppearance ? Brightness.light : Brightness.dark,
       colorScheme: scheme,
       textTheme: (_isLight ? ThemeData.light().textTheme : ThemeData.dark().textTheme)
           .apply(bodyColor: scheme.onSurface, displayColor: scheme.onSurface)
@@ -109,14 +158,14 @@ class NexoraThemeController extends ChangeNotifier {
             headlineSmall: (_isLight ? ThemeData.light().textTheme.headlineSmall : ThemeData.dark().textTheme.headlineSmall)
                 ?.copyWith(fontWeight: FontWeight.w800),
           ),
-      scaffoldBackgroundColor: _isLight
+      scaffoldBackgroundColor: premiumSurfaces[_selected] ?? (lightAppearance
         ? NexoraDesignTokens.lightBackground
-        : NexoraDesignTokens.black,
-      dividerColor: _isLight ? const Color(0xFFDCE2EC) : const Color(0xFF2A3448),
+        : NexoraDesignTokens.black),
+      dividerColor: lightAppearance ? const Color(0xFFDCE2EC) : const Color(0xFF2A3448),
       appBarTheme: AppBarTheme(
-        backgroundColor: _isLight
+        backgroundColor: premiumSurfaces[_selected] ?? (lightAppearance
           ? NexoraDesignTokens.lightBackground
-          : NexoraDesignTokens.black,
+          : NexoraDesignTokens.black),
         foregroundColor: scheme.onSurface,
         elevation: 0,
         centerTitle: false,
@@ -134,13 +183,13 @@ class NexoraThemeController extends ChangeNotifier {
         shape: RoundedRectangleBorder(
           borderRadius: BorderRadius.circular(NexoraDesignTokens.radiusMedium),
           side: BorderSide(
-            color: _isLight ? const Color(0xFFE2E7EF) : const Color(0xFF273247),
+            color: lightAppearance ? const Color(0xFFE2E7EF) : const Color(0xFF273247),
           ),
         ),
       ),
       inputDecorationTheme: InputDecorationTheme(
         filled: true,
-        fillColor: _isLight ? const Color(0xFFFFFFFF) : NexoraDesignTokens.charcoal,
+        fillColor: lightAppearance ? const Color(0xFFFFFFFF) : NexoraDesignTokens.charcoal,
         border: OutlineInputBorder(
           borderRadius: BorderRadius.circular(NexoraDesignTokens.radiusSmall),
         ),
