@@ -8,6 +8,7 @@ import 'identity_screen.dart';
 import 'pages_screen.dart';
 import 'events_screen.dart';
 import 'profile_screen.dart';
+import 'account_profile_screen.dart';
 import 'support_screen.dart';
 import 'search_screen.dart';
 import 'stream_screen.dart';
@@ -80,83 +81,12 @@ class _NexoraHomeState extends State<NexoraHome> {
                 );
               },
             ),
-            PopupMenuButton<String>(
-              tooltip: 'More',
-              onSelected: (value) {
-                switch (value) {
-                  case 'profile':
-                    Navigator.of(context).push(MaterialPageRoute<void>(
-                        builder: (_) => const ProfileScreen()));
-                    break;
-                  case 'identity':
-                    Navigator.of(context).push(MaterialPageRoute<void>(
-                        builder: (_) => const IdentityScreen()));
-                    break;
-                  case 'pages':
-                    Navigator.of(context).push(MaterialPageRoute<void>(
-                        builder: (_) => const PagesScreen()));
-                    break;
-                  case 'events':
-                    Navigator.of(context).push(MaterialPageRoute<void>(
-                        builder: (_) => const EventsScreen()));
-                    break;
-                  case 'control':
-                    Navigator.of(context).push(MaterialPageRoute<void>(
-                        builder: (_) => const SecurityCenterScreen()));
-                    break;
-                  case 'library':
-                    Navigator.of(context).push(MaterialPageRoute<void>(
-                        builder: (_) => const MyLibraryScreen()));
-                    break;
-                  case 'analytics':
-                    Navigator.of(context).push(MaterialPageRoute<void>(
-                        builder: (_) => const CreatorAnalyticsScreen()));
-                    break;
-                  case 'privacy':
-                    Navigator.of(context).push(MaterialPageRoute<void>(
-                        builder: (_) => const ProfilePrivacyScreen()));
-                    break;
-                  case 'highlights':
-                    Navigator.of(context).push(MaterialPageRoute<void>(
-                        builder: (_) => const StoryHighlightsScreen()));
-                    break;
-                  case 'themes':
-                    Navigator.of(context).push(MaterialPageRoute<void>(
-                        builder: (_) => const ThemeSettingsScreen()));
-                    break;
-                  case 'store':
-                    Navigator.of(context).push(MaterialPageRoute<void>(
-                        builder: (_) => const DigitalStoreScreen()));
-                    break;
-                  case 'support':
-                    Navigator.of(context).push(MaterialPageRoute<void>(
-                        builder: (_) => const SupportScreen()));
-                    break;
-                  case 'signout':
-                    Supabase.instance.client.auth.signOut();
-                    break;
-                }
-              },
-              itemBuilder: (context) => const [
-                PopupMenuItem(value: 'profile', child: Text('My Profile')),
-                PopupMenuItem(value: 'identity', child: Text('Identity switcher')),
-                PopupMenuItem(value: 'pages', child: Text('Pages')),
-                PopupMenuItem(value: 'events', child: Text('Events')),
-                PopupMenuItem(value: 'control', child: Text('Security Center')),
-                PopupMenuItem(value: 'library', child: Text('My Library')),
-                PopupMenuItem(value: 'analytics', child: Text('Creator Analytics')),
-                PopupMenuItem(value: 'privacy', child: Text('Profile & Privacy')),
-                PopupMenuItem(value: 'highlights', child: Text('Story Highlights')),
-                PopupMenuItem(value: 'themes', child: Text('Themes')),
-                PopupMenuItem(value: 'store', child: Text('Digital Store')),
-                PopupMenuItem(value: 'support', child: Text('Help & Support')),
-                PopupMenuItem(value: 'signout', child: Text('Sign out')),
-              ],
-            ),
+
+            IconButton(tooltip: 'Profile', onPressed: () => Navigator.of(context).push(MaterialPageRoute<void>(builder: (_) => const AccountProfileScreen())), icon: const Icon(Icons.person_outline)),
             const SizedBox(width: 8),
           ],
         ),
-        floatingActionButton: FloatingActionButton(
+        floatingActionButton: desktop ? FloatingActionButton(
           tooltip: 'Create',
           onPressed: _openCreateSheet,
           child: const Icon(Icons.add),
@@ -180,21 +110,50 @@ class _NexoraHomeState extends State<NexoraHome> {
                 Expanded(child: content),
               ])
             : content,
-        bottomNavigationBar: desktop
-            ? null
-            : NavigationBar(
-                selectedIndex: selected,
-                onDestinationSelected: (value) =>
-                    setState(() => selected = value),
-                destinations: sections
-                    .map((section) => NavigationDestination(
-                          icon: Icon(section.$2),
-                          label: section.$1,
-                        ))
-                    .toList(),
-              ),
+        bottomNavigationBar: desktop ? null : SafeArea(
+          top: false,
+          child: Container(
+            height: 64,
+            decoration: BoxDecoration(
+              color: Theme.of(context).colorScheme.surface,
+              border: Border(top: BorderSide(color: Theme.of(context).colorScheme.outlineVariant.withValues(alpha: 0.45))),
+            ),
+            child: Row(children: [
+              _mobileItem(0, Icons.home_outlined, 'Home'),
+              _mobileItem(5, Icons.people_outline, 'Friends'),
+              Expanded(child: Center(child: SizedBox(
+                width: 52, height: 44,
+                child: FilledButton(
+                  style: FilledButton.styleFrom(padding: EdgeInsets.zero, shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(14))),
+                  onPressed: _openCreateSheet,
+                  child: const Icon(Icons.add, size: 28),
+                ),
+              ))),
+              _mobileItem(2, Icons.chat_bubble_outline, 'Inbox'),
+              Expanded(child: InkWell(
+                onTap: () => Navigator.of(context).push(MaterialPageRoute<void>(builder: (_) => const AccountProfileScreen())),
+                child: Column(mainAxisAlignment: MainAxisAlignment.center, children: const [
+                  Icon(Icons.person_outline), SizedBox(height: 3), Text('Profile', style: TextStyle(fontSize: 10)),
+                ]),
+              )),
+            ]),
+          ),
+        ),
       );
     });
+  }
+
+  Widget _mobileItem(int destination, IconData icon, String label) {
+    final active = selected == destination;
+    return Expanded(child: InkWell(
+      onTap: () => setState(() => selected = destination),
+      child: Column(mainAxisAlignment: MainAxisAlignment.center, children: [
+        Icon(icon, color: active ? Theme.of(context).colorScheme.primary : Theme.of(context).colorScheme.onSurfaceVariant),
+        const SizedBox(height: 3),
+        Text(label, style: TextStyle(fontSize: 10, fontWeight: active ? FontWeight.w700 : FontWeight.w500,
+          color: active ? Theme.of(context).colorScheme.primary : Theme.of(context).colorScheme.onSurfaceVariant)),
+      ]),
+    ));
   }
 
   Future<int> _unreadNotificationCount() async {
