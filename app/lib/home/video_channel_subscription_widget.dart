@@ -29,14 +29,21 @@ class _VideoChannelSubscriptionWidgetState extends State<VideoChannelSubscriptio
   Future<void> load() async {
     try {
       final uid = db.auth.currentUser!.id;
-      final rows = await db.from('video_channel_subscriptions')
-        .select('subscriber_user_id,notifications_enabled')
-        .eq('channel_id', widget.channelId);
-      final matching = List<Map<String, dynamic>>.from(rows)
-        .where((row) => row['subscriber_user_id'] == uid).toList();
-      final own = matching.isEmpty ? null : matching.first;
+      final results = await Future.wait([
+        db.from('video_channel_subscriptions')
+          .select('subscriber_user_id,notifications_enabled')
+          .eq('channel_id', widget.channelId)
+          .eq('subscriber_user_id', uid)
+          .maybeSingle(),
+        db.from('video_channel_subscriber_counts')
+          .select('subscriber_count')
+          .eq('channel_id', widget.channelId)
+          .maybeSingle(),
+      ]);
+      final own = results[0] as Map<String, dynamic>?;
+      final countRow = results[1] as Map<String, dynamic>?;
       if (mounted) setState(() {
-        count = List<Map<String, dynamic>>.from(rows).length;
+        count = (countRow?['subscriber_count'] as num?)?.toInt() ?? 0;
         subscribed = own != null;
         notifications = own?['notifications_enabled'] as bool? ?? true;
         loading = false;
