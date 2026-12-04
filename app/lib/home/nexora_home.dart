@@ -9,6 +9,7 @@ import 'search_screen.dart';
 import 'stream_screen.dart';
 import 'shorts_screen.dart';
 import 'downloads_screen.dart';
+import 'creator_verification_admin_screen.dart';
 
 class NexoraHome extends StatefulWidget {
   const NexoraHome({super.key});
@@ -85,6 +86,14 @@ class _NexoraHomeState extends State<NexoraHome> {
               },
             ),
 
+            if (Supabase.instance.client.auth.currentUser?.appMetadata['role'] == 'admin')
+              IconButton(
+                tooltip: 'Admin review',
+                onPressed: () => Navigator.of(context).push(MaterialPageRoute<void>(
+                  builder: (_) => const CreatorVerificationAdminScreen(),
+                )),
+                icon: const Icon(Icons.admin_panel_settings_outlined),
+              ),
             IconButton(tooltip: 'Profile', onPressed: () => Navigator.of(context).push(MaterialPageRoute<void>(builder: (_) => const AccountProfileScreen())), icon: const Icon(Icons.person_outline)),
             const SizedBox(width: 8),
           ],
