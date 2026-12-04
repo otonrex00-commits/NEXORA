@@ -16,7 +16,7 @@ class NexoraHome extends StatefulWidget {
 }
 
 class _NexoraHomeState extends State<NexoraHome> {
-  int selected = 0;
+  int selected = 1;
   static const sections = [
     ('Shorts', Icons.smart_display_outlined),
     ('Home', Icons.dynamic_feed_outlined),
@@ -32,9 +32,9 @@ class _NexoraHomeState extends State<NexoraHome> {
     return LayoutBuilder(builder: (context, constraints) {
       final desktop = constraints.maxWidth >= 900;
       final content = SafeArea(
-        child: selected == 6
+        child: selected == 0
             ? const ShortsScreen(key: ValueKey('shorts'))
-            : DestinationScreen(key: ValueKey(selected), index: selected == 0 ? 0 : selected == 1 ? 0 : selected == 2 ? 1 : selected == 3 ? 2 : selected == 4 ? 3 : selected == 5 ? 4 : 5),
+            : DestinationScreen(key: ValueKey(selected), index: selected == 1 ? 0 : selected == 2 ? 1 : selected == 3 ? 2 : selected == 4 ? 3 : selected == 5 ? 4 : 5),
       );
       return Scaffold(
         appBar: AppBar(
@@ -118,9 +118,9 @@ class _NexoraHomeState extends State<NexoraHome> {
                 ],
               ),
               child: Row(children: [
-                _mobileItem(6, Icons.smart_display_outlined, 'Shorts'),
-                _mobileItem(0, Icons.home_outlined, 'Home'),
-                _mobileItem(5, Icons.explore_outlined, 'Explore'),
+                _mobileItem(0, Icons.smart_display_outlined, 'Shorts'),
+                _mobileItem(1, Icons.home_outlined, 'Home'),
+                _mobileItem(6, Icons.explore_outlined, 'Explore'),
                 Expanded(child: Center(child: SizedBox(
                   width: 48, height: 44,
                   child: FilledButton(
@@ -134,8 +134,8 @@ class _NexoraHomeState extends State<NexoraHome> {
                     child: const Icon(Icons.add, size: 26),
                   ),
                 ))),
-                _mobileItem(2, Icons.chat_bubble_outline, 'Connect'),
-                _mobileItem(1, Icons.play_circle_outline, 'Videos'),
+                _mobileItem(3, Icons.chat_bubble_outline, 'Connect'),
+                _mobileItem(2, Icons.play_circle_outline, 'Videos'),
                 Expanded(child: InkWell(
                   borderRadius: BorderRadius.circular(18),
                   onTap: () => Navigator.of(context).push(MaterialPageRoute<void>(builder: (_) => const AccountProfileScreen())),
