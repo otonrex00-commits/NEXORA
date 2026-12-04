@@ -61,6 +61,11 @@ class _ProfilePrivacyScreenState extends State<ProfilePrivacyScreen> {
         'pinned_post_ids': pinned.toList(),
         'updated_at': DateTime.now().toUtc().toIso8601String(),
       }, onConflict: 'user_id');
+      await db.from('profiles').update({
+        'cover_path': coverPath, 'profile_theme': theme,
+        'pinned_post_ids': pinned.toList(),
+        'updated_at': DateTime.now().toUtc().toIso8601String(),
+      }).eq('id', uid);
       if (mounted) ScaffoldMessenger.of(context).showSnackBar(
         const SnackBar(content: Text('Privacy and profile preferences saved.')));
     } catch (e) { if (mounted) setState(() => error = e.toString()); }
