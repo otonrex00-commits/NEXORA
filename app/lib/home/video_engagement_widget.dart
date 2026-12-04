@@ -19,17 +19,18 @@ class _VideoEngagementWidgetState extends State<VideoEngagementWidget> {
   Future<void> load() async {
     try {
       final uid = db.auth.currentUser!.id;
-      final result = await Future.wait([
-        db.from('video_reactions').select('user_id').eq('video_id', widget.videoId),
-        db.from('video_comments').select('id').eq('video_id', widget.videoId),
-        db.from('video_reactions').select('user_id')
-          .eq('video_id', widget.videoId).eq('user_id', uid).maybeSingle(),
-      ]);
+      final uid = db.auth.currentUser!.id;
+      final reactionRows = await db.from('video_reactions').select('user_id')
+        .eq('video_id', widget.videoId);
+      final commentRows = await db.from('video_comments').select('id')
+        .eq('video_id', widget.videoId);
+      final ownReaction = await db.from('video_reactions').select('user_id')
+        .eq('video_id', widget.videoId).eq('user_id', uid).maybeSingle();
       if (!mounted) return;
       setState(() {
-        likes = List<Map<String, dynamic>>.from(result[0]).length;
-        comments = List<Map<String, dynamic>>.from(result[1]).length;
-        liked = result[2] != null;
+        likes = List<Map<String, dynamic>>.from(reactionRows).length;
+        comments = List<Map<String, dynamic>>.from(commentRows).length;
+        liked = ownReaction != null;
         loading = false;
       });
     } catch (_) { if (mounted) setState(() => loading = false); }
