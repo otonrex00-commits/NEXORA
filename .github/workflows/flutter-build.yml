@@ -1,4 +1,8 @@
 name: NEXORA Flutter builds
+
+concurrency:
+  group: nexora-flutter-${{ github.ref }}
+  cancel-in-progress: true
 # Re-run Android and iOS verification for the current auth and moderation changes
 on:
   workflow_dispatch:
