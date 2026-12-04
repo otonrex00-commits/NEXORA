@@ -75,6 +75,8 @@ end;
 $$;
 revoke all on function private.accept_dm_request(uuid) from public;
 revoke all on function private.decline_dm_request(uuid) from public;
+revoke all on function private.accept_dm_request(uuid) from anon;
+revoke all on function private.decline_dm_request(uuid) from anon;
 grant execute on function private.accept_dm_request(uuid) to authenticated;
 grant execute on function private.decline_dm_request(uuid) to authenticated;
 
@@ -88,6 +90,8 @@ set search_path = pg_catalog, public, private
 as $$ select private.decline_dm_request(p_request_id); $$;
 revoke all on function public.accept_dm_request(uuid) from public;
 revoke all on function public.decline_dm_request(uuid) from public;
+revoke all on function public.accept_dm_request(uuid) from anon;
+revoke all on function public.decline_dm_request(uuid) from anon;
 grant execute on function public.accept_dm_request(uuid) to authenticated;
 grant execute on function public.decline_dm_request(uuid) to authenticated;
 
