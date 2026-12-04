@@ -120,7 +120,7 @@ class _NexoraHomeState extends State<NexoraHome> {
             ),
             child: Row(children: [
               _mobileItem(0, Icons.home_outlined, 'Home'),
-              _mobileItem(5, Icons.people_outline, 'Friends'),
+              _mobileItem(5, Icons.explore_outlined, 'Discover'),
               Expanded(child: Center(child: SizedBox(
                 width: 52, height: 44,
                 child: FilledButton(
@@ -180,7 +180,7 @@ class _NexoraHomeState extends State<NexoraHome> {
           ListTile(leading: const Icon(Icons.camera_alt_outlined), title: const Text('Open Lens'), onTap: () => Navigator.pop(ctx, 'lens')),
           ListTile(leading: const Icon(Icons.sports_esports_outlined), title: const Text('Play Arcade'), onTap: () => Navigator.pop(ctx, 'arcade')),
           ListTile(leading: const Icon(Icons.videocam_outlined), title: const Text('Video'), onTap: () => Navigator.pop(ctx, 'stream')),
-          ListTile(leading: const Icon(Icons.groups_outlined), title: const Text('Circle'), onTap: () => Navigator.pop(ctx, 'discover')),
+          ListTile(leading: const Icon(Icons.groups_outlined), title: const Text('Browse circles'), onTap: () => Navigator.pop(ctx, 'discover')),
           ListTile(leading: const Icon(Icons.event_outlined), title: const Text('Event'), onTap: () => Navigator.pop(ctx, 'events')),
         ]),
       )),
