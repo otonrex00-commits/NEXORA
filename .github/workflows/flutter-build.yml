@@ -34,7 +34,7 @@ jobs:
           root = tree.getroot()
           android_ns = 'http://schemas.android.com/apk/res/android'
           ET.register_namespace('android', android_ns)
-          for permission in ['android.permission.CAMERA', 'android.permission.RECORD_AUDIO']:
+          for permission in ['android.permission.CAMERA', 'android.permission.RECORD_AUDIO', 'android.permission.USE_BIOMETRIC', 'android.permission.USE_FINGERPRINT']:
               if not any(node.get(f'{{{android_ns}}}name') == permission for node in root.findall('uses-permission')):
                   node = ET.Element('uses-permission')
                   node.set(f'{{{android_ns}}}name', permission)
@@ -51,6 +51,17 @@ jobs:
               embedding.set(f'{{{android_ns}}}name', 'flutterEmbedding')
           embedding.set(f'{{{android_ns}}}value', '2')
           tree.write(manifest, encoding='utf-8', xml_declaration=True)
+          activity = Path('android/app/src/main/kotlin/com/example/nexora/MainActivity.kt')
+          if not activity.exists():
+              matches = list(Path('android/app/src/main/kotlin').rglob('MainActivity.kt'))
+              if not matches:
+                  raise RuntimeError('Generated Android MainActivity.kt was not found')
+              activity = matches[0]
+          activity_text = activity.read_text()
+          activity_text = activity_text.replace('import io.flutter.embedding.android.FlutterActivity', 'import io.flutter.embedding.android.FlutterFragmentActivity')
+          activity_text = activity_text.replace('extends FlutterActivity', 'extends FlutterFragmentActivity')
+          activity_text = activity_text.replace('class MainActivity: FlutterActivity()', 'class MainActivity: FlutterFragmentActivity()')
+          activity.write_text(activity_text)
           plist = Path('ios/Runner/Info.plist')
           text = plist.read_text()
           marker = '</dict>'
