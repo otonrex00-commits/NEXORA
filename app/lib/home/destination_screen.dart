@@ -103,6 +103,7 @@ class _DestinationScreenState extends State<DestinationScreen> {
   XFile? _postImage;
   List<Map<String, dynamic>> stories = [];
   final Map<String, Future<String>> _avatarUrlCache = {};
+  String feedPreference = 'for_you';
 
   static const titles = ['PULSE', 'STREAM', 'CONNECT', 'LENS', 'ARCADE', 'DISCOVER'];
   static const descriptions = [
@@ -132,16 +133,28 @@ class _DestinationScreenState extends State<DestinationScreen> {
     try {
       switch (widget.index) {
         case 0:
-          final data = await db.from('posts').select('id,author_user_id,body,media_paths,created_at,profiles!posts_author_profile_fkey(username,display_name,avatar_path),identities!posts_identity_id_fkey(display_name,identity_type)').eq('visibility', 'public').order('created_at', ascending: false).limit(40);
-          rows = List<Map<String, dynamic>>.from(data);
-          final storyData = await db.from('stories').select('id,author_user_id,media_path,caption,expires_at,created_at').gt('expires_at', DateTime.now().toUtc().toIso8601String()).order('created_at', ascending: false).limit(30);
-          stories = List<Map<String, dynamic>>.from(storyData);
+          final uid = db.auth.currentUser!.id;
+          final preferences = await db.from('user_preferences').select('feed_preference')
+            .eq('user_id', uid).maybeSingle();
+          feedPreference = (preferences?['feed_preference'] ?? 'for_you').toString();
           final following = await db.from('follows').select('followed_user_id')
-            .eq('follower_user_id', db.auth.currentUser!.id);
+            .eq('follower_user_id', uid);
           followedIds
             ..clear()
             ..addAll(List<Map<String, dynamic>>.from(following)
               .map((item) => item['followed_user_id'].toString()));
+          if (feedPreference == 'following' && followedIds.isEmpty) {
+            rows = [];
+          } else {
+            var query = db.from('posts').select('id,author_user_id,body,media_paths,created_at,profiles!posts_author_profile_fkey(username,display_name,avatar_path),identities!posts_identity_id_fkey(display_name,identity_type)').eq('visibility', 'public');
+            if (feedPreference == 'following') {
+              query = query.inFilter('author_user_id', followedIds.toList());
+            }
+            final data = await query.order('created_at', ascending: false).limit(40);
+            rows = List<Map<String, dynamic>>.from(data);
+          }
+          final storyData = await db.from('stories').select('id,author_user_id,media_path,caption,expires_at,created_at').gt('expires_at', DateTime.now().toUtc().toIso8601String()).order('created_at', ascending: false).limit(30);
+          stories = List<Map<String, dynamic>>.from(storyData);
           break;
         case 1:
           final videos = await db.from('video_library_items')
@@ -443,6 +456,30 @@ class _DestinationScreenState extends State<DestinationScreen> {
           const SizedBox(height: 8),
           Text(descriptions[index], style: Theme.of(context).textTheme.titleMedium?.copyWith(color: Theme.of(context).colorScheme.onSurfaceVariant)),
           const SizedBox(height: 22),
+          if (index == 0) ...[
+            SegmentedButton<String>(
+              segments: const [
+                ButtonSegment(value: 'for_you', label: Text('For You')),
+                ButtonSegment(value: 'following', label: Text('Following')),
+                ButtonSegment(value: 'latest', label: Text('Latest')),
+              ],
+              selected: {feedPreference},
+              onSelectionChanged: (values) async {
+                final next = values.first;
+                setState(() => feedPreference = next);
+                try {
+                  await db.from('user_preferences').upsert({
+                    'user_id': db.auth.currentUser!.id,
+                    'feed_preference': next,
+                  }, onConflict: 'user_id');
+                  await load();
+                } catch (e) {
+                  if (mounted) setState(() => error = e.toString());
+                }
+              },
+            ),
+            const SizedBox(height: 14),
+          ],
           if (index == 1) ...[
             Card(child: ListTile(
               leading: const Icon(Icons.video_library_outlined),
