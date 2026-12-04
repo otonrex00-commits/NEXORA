@@ -153,7 +153,7 @@ class _NexoraHomeState extends State<NexoraHome> {
         Icon(icon, color: active ? const Color(0xFFC9A96E) : const Color(0xFF71717A)),
         const SizedBox(height: 3),
         Text(label, style: TextStyle(fontSize: 10, fontWeight: active ? FontWeight.w700 : FontWeight.w500,
-          color: active ? const Color(0xFFC9A96E) : const Color(0xFFA1A1AA)),
+          color: active ? const Color(0xFFC9A96E) : const Color(0xFFA1A1AA))),
       ]),
     ));
   }
