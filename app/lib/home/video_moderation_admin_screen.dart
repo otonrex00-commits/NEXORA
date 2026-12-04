@@ -23,7 +23,7 @@ class _VideoModerationAdminScreenState extends State<VideoModerationAdminScreen>
     try{
       final results=await Future.wait([
         db.from('short_video_items').select('id,owner_user_id,caption,created_at').eq('status','processing').order('created_at').limit(100),
-        db.from('video_library_items').select('id,owner_user_id,title,description,created_at').eq('status','processing').order('created_at').limit(100),
+        db.from('video_library_items').select('id,owner_user_id,title,description,created_at,video_stream_uploads!inner(upload_status)').eq('status','processing').eq('video_stream_uploads.upload_status','ready').order('created_at').limit(100),
       ]);
       if(mounted)setState(() {
         shorts=List<Map<String,dynamic>>.from(results[0]);
