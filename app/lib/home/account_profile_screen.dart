@@ -66,7 +66,7 @@ class _AccountProfileScreenState extends State<AccountProfileScreen> {
       } else { savedPosts = []; }
       final ids = allPostIds;
       if (ids.isNotEmpty) {
-        final reactions = await db.from('post_reactions').select('post_id').inFilter('post_id', ids);
+        final reactions = await db.from('post_reactions').select('post_id').eq('reaction', 'like').inFilter('post_id', ids);
         likes = (reactions as List).length;
       } else { likes = 0; }
       final path = profile?['avatar_path']?.toString();
