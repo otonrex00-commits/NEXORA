@@ -95,11 +95,13 @@ class _ProfilePrivacyScreenState extends State<ProfilePrivacyScreen> {
         fileOptions: const FileOptions(contentType: 'image/jpeg', upsert: false));
       final previous = coverPath;
       final signed = await db.storage.from('nexora-media').createSignedUrl(path, 1800);
-      if (mounted) setState(() {
-        oldCoverPath ??= previous;
-        coverPath = path;
-        coverUrl = signed;
-      });
+      if (mounted) {
+        setState(() {
+          oldCoverPath ??= previous;
+          coverPath = path;
+          coverUrl = signed;
+        });
+      }
     } catch (e) { if (mounted) setState(() => error = e.toString()); }
     finally { if (mounted) setState(() => uploading = false); }
   }
