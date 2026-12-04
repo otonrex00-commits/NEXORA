@@ -106,6 +106,7 @@ class _DestinationScreenState extends State<DestinationScreen> {
   List<Map<String, dynamic>> stories = [];
   final Map<String, Future<String>> _avatarUrlCache = {};
   String feedPreference = 'for_you';
+  late final Stream<List<Map<String, dynamic>>> pendingRequestsStream;
 
   static const titles = ['PULSE', 'STREAM', 'CONNECT', 'LENS', 'ARCADE', 'DISCOVER'];
   static const descriptions = [
@@ -120,6 +121,13 @@ class _DestinationScreenState extends State<DestinationScreen> {
   @override
   void initState() {
     super.initState();
+    if (widget.index == 2) {
+      final userId = db.auth.currentUser!.id;
+      pendingRequestsStream = db.from('message_requests')
+          .stream(primaryKey: ['id'])
+          .eq('recipient_user_id', userId)
+          .eq('status', 'pending');
+    }
     load();
   }
 
@@ -549,18 +557,18 @@ class _DestinationScreenState extends State<DestinationScreen> {
           ],
           if (index == 2) ...[
             _composer('Enter a NEXORA username to start a direct chat', createDirectConversation, 'Start chat'),
-            FutureBuilder<List<Map<String, dynamic>>>(
-              future: db.from('message_requests').select('id')
-                .eq('recipient_user_id', db.auth.currentUser!.id)
-                .eq('status', 'pending'),
+            StreamBuilder<List<Map<String, dynamic>>>(
+              stream: pendingRequestsStream,
               builder: (context, snapshot) {
                 final count = snapshot.data?.length ?? 0;
                 return Card(child: ListTile(
                   leading: const Icon(Icons.mark_chat_unread_outlined),
                   title: const Text('Message requests'),
-                  subtitle: Text(count == 0
-                    ? 'Review messages from new people'
-                    : '$count pending request${count == 1 ? '' : 's'} waiting for you'),
+                  subtitle: Text(snapshot.hasError
+                    ? 'Unable to load requests'
+                    : count == 0
+                      ? 'Review messages from new people'
+                      : '$count pending request${count == 1 ? '' : 's'} waiting for you'),
                   trailing: Row(mainAxisSize: MainAxisSize.min, children: [
                     if (count > 0) Container(
                       constraints: const BoxConstraints(minWidth: 24, minHeight: 24),
