@@ -1,0 +1,154 @@
+import 'package:material_ui/material_ui.dart';
+import 'package:image_picker/image_picker.dart';
+import 'package:supabase_flutter/supabase_flutter.dart';
+
+class ProfilePrivacyScreen extends StatefulWidget {
+  const ProfilePrivacyScreen({super.key});
+  @override
+  State<ProfilePrivacyScreen> createState() => _ProfilePrivacyScreenState();
+}
+
+class _ProfilePrivacyScreenState extends State<ProfilePrivacyScreen> {
+  final db = Supabase.instance.client;
+  final picker = ImagePicker();
+  bool loading = true, saving = false, uploading = false;
+  bool privateAccount = false, messageRequests = true, onlineStatus = true, readReceipts = true;
+  String feed = 'for_you', theme = 'classic';
+  String? coverPath, coverUrl, error;
+  List<Map<String, dynamic>> blocked = [];
+
+  @override
+  void initState() { super.initState(); load(); }
+
+  Future<void> load() async {
+    setState(() { loading = true; error = null; });
+    try {
+      final uid = db.auth.currentUser!.id;
+      final row = await db.from('user_preferences').select().eq('user_id', uid).maybeSingle();
+      if (row != null) {
+        privateAccount = row['account_private'] == true;
+        messageRequests = row['allow_message_requests'] != false;
+        onlineStatus = row['show_online_status'] != false;
+        readReceipts = row['read_receipts_enabled'] != false;
+        feed = (row['feed_preference'] ?? 'for_you').toString();
+        theme = (row['profile_theme'] ?? 'classic').toString();
+        coverPath = row['profile_cover_path']?.toString();
+      }
+      if (coverPath != null && coverPath!.isNotEmpty) {
+        coverUrl = await db.storage.from('nexora-media').createSignedUrl(coverPath!, 1800);
+      }
+      final rows = await db.from('blocked_users').select('blocked_user_id')
+        .eq('blocker_user_id', uid).order('created_at', ascending: false);
+      blocked = List<Map<String, dynamic>>.from(rows);
+    } catch (e) { error = e.toString(); }
+    finally { if (mounted) setState(() { loading = false; }); }
+  }
+
+  Future<void> save() async {
+    setState(() { saving = true; error = null; });
+    try {
+      final uid = db.auth.currentUser!.id;
+      await db.from('user_preferences').upsert({
+        'user_id': uid, 'account_private': privateAccount,
+        'allow_message_requests': messageRequests, 'show_online_status': onlineStatus,
+        'read_receipts_enabled': readReceipts, 'feed_preference': feed,
+        'profile_theme': theme, 'profile_cover_path': coverPath,
+        'updated_at': DateTime.now().toUtc().toIso8601String(),
+      }, onConflict: 'user_id');
+      if (mounted) ScaffoldMessenger.of(context).showSnackBar(
+        const SnackBar(content: Text('Privacy and profile preferences saved.')));
+    } catch (e) { if (mounted) setState(() => error = e.toString()); }
+    finally { if (mounted) setState(() => saving = false); }
+  }
+
+  Future<void> chooseCover() async {
+    setState(() { uploading = true; error = null; });
+    try {
+      final file = await picker.pickImage(source: ImageSource.gallery, maxWidth: 1800, maxHeight: 1000, imageQuality: 85);
+      if (file == null) return;
+      final bytes = await file.readAsBytes();
+      if (bytes.isEmpty || bytes.length > 10 * 1024 * 1024) throw Exception('Choose an image under 10 MB.');
+      final uid = db.auth.currentUser!.id;
+      final path = '$uid/profile/cover-${DateTime.now().microsecondsSinceEpoch}.jpg';
+      await db.storage.from('nexora-media').uploadBinary(path, bytes,
+        fileOptions: const FileOptions(contentType: 'image/jpeg', upsert: false));
+      final previous = coverPath;
+      final signed = await db.storage.from('nexora-media').createSignedUrl(path, 1800);
+      if (mounted) setState(() { coverPath = path; coverUrl = signed; });
+      if (previous != null && previous.isNotEmpty) {
+        try { await db.storage.from('nexora-media').remove([previous]); } catch (_) {}
+      }
+    } catch (e) { if (mounted) setState(() => error = e.toString()); }
+    finally { if (mounted) setState(() => uploading = false); }
+  }
+
+  Future<void> unblock(String id) async {
+    try {
+      await db.from('blocked_users').delete()
+        .eq('blocker_user_id', db.auth.currentUser!.id).eq('blocked_user_id', id);
+      await load();
+    } catch (e) { if (mounted) setState(() => error = e.toString()); }
+  }
+
+  @override
+  Widget build(BuildContext context) => Scaffold(
+    appBar: AppBar(title: const Text('Profile & Privacy')),
+    body: loading ? const Center(child: CircularProgressIndicator()) : ListView(
+      padding: const EdgeInsets.all(20), children: [
+        const Text('Profile appearance', style: TextStyle(fontSize: 19, fontWeight: FontWeight.w800)),
+        const SizedBox(height: 12),
+        ClipRRect(borderRadius: BorderRadius.circular(16), child: SizedBox(height: 140,
+          child: coverUrl == null ? const ColoredBox(color: Color(0xFF17191F), child: Center(child: Text('Profile cover image')))
+            : Image.network(coverUrl!, fit: BoxFit.cover, width: double.infinity))),
+        const SizedBox(height: 8),
+        OutlinedButton.icon(onPressed: uploading ? null : chooseCover,
+          icon: const Icon(Icons.wallpaper_outlined), label: Text(uploading ? 'Uploading...' : 'Change cover image')),
+        const SizedBox(height: 12),
+        DropdownButtonFormField<String>(
+          initialValue: theme, decoration: const InputDecoration(labelText: 'Profile theme', border: OutlineInputBorder()),
+          items: const [
+            DropdownMenuItem(value: 'classic', child: Text('Classic black')),
+            DropdownMenuItem(value: 'silver', child: Text('Silver')),
+            DropdownMenuItem(value: 'midnight', child: Text('Midnight')),
+            DropdownMenuItem(value: 'violet', child: Text('Violet')),
+          ], onChanged: (v) { if (v != null) setState(() => theme = v); }),
+        const SizedBox(height: 24),
+        const Text('Feed preference', style: TextStyle(fontSize: 19, fontWeight: FontWeight.w800)),
+        const SizedBox(height: 8),
+        SegmentedButton<String>(
+          segments: const [
+            ButtonSegment(value: 'for_you', label: Text('For You')),
+            ButtonSegment(value: 'following', label: Text('Following')),
+            ButtonSegment(value: 'latest', label: Text('Latest')),
+          ], selected: {feed}, onSelectionChanged: (v) => setState(() => feed = v.first),
+        ),
+        const SizedBox(height: 6),
+        Text('For You currently uses the public feed until personalized ranking is enabled.',
+          style: TextStyle(fontSize: 12, color: Theme.of(context).colorScheme.onSurfaceVariant)),
+        const SizedBox(height: 24),
+        const Text('Privacy controls', style: TextStyle(fontSize: 19, fontWeight: FontWeight.w800)),
+        SwitchListTile(contentPadding: EdgeInsets.zero, title: const Text('Private account'),
+          subtitle: const Text('Profile visibility preference. Follow approval is not yet enforced across every destination.'),
+          value: privateAccount, onChanged: (v) => setState(() => privateAccount = v)),
+        SwitchListTile(contentPadding: EdgeInsets.zero, title: const Text('Allow message requests'),
+          value: messageRequests, onChanged: (v) => setState(() => messageRequests = v)),
+        SwitchListTile(contentPadding: EdgeInsets.zero, title: const Text('Show online status'),
+          value: onlineStatus, onChanged: (v) => setState(() => onlineStatus = v)),
+        SwitchListTile(contentPadding: EdgeInsets.zero, title: const Text('Read receipts'),
+          value: readReceipts, onChanged: (v) => setState(() => readReceipts = v)),
+        const SizedBox(height: 12),
+        FilledButton(onPressed: saving ? null : save, child: Text(saving ? 'Saving...' : 'Save preferences')),
+        const SizedBox(height: 28),
+        const Text('Blocked accounts', style: TextStyle(fontSize: 19, fontWeight: FontWeight.w800)),
+        if (blocked.isEmpty) const Padding(padding: EdgeInsets.symmetric(vertical: 12), child: Text('You have not blocked anyone.')),
+        ...blocked.map((row) => ListTile(
+          contentPadding: EdgeInsets.zero, leading: const Icon(Icons.person_off_outlined),
+          title: Text(row['blocked_user_id'].toString(), maxLines: 1, overflow: TextOverflow.ellipsis),
+          trailing: TextButton(onPressed: () => unblock(row['blocked_user_id'].toString()), child: const Text('Unblock')),
+        )),
+        if (error != null) Padding(padding: const EdgeInsets.only(top: 12),
+          child: Text(error!, style: TextStyle(color: Theme.of(context).colorScheme.error))),
+      ],
+    ),
+  );
+}
