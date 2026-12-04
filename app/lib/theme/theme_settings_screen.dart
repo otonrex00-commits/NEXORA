@@ -19,11 +19,11 @@ class _ThemeSettingsScreenState extends State<ThemeSettingsScreen> {
   }
 
   static const _accents = <int>[
-    0xFF6578F6,
+    0xFFC9A96E,
+    0xFFE5D3AC,
     0xFF8B5CF6,
     0xFF0F9D8A,
     0xFFD97757,
-    0xFFCA4D83,
     0xFF3D86C6,
   ];
 
