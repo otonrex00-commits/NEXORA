@@ -1,6 +1,7 @@
 import 'package:material_ui/material_ui.dart';
 import 'package:image_picker/image_picker.dart';
 import 'package:supabase_flutter/supabase_flutter.dart';
+import 'public_profile_screen.dart';
 
 class ProfileScreen extends StatefulWidget {
   const ProfileScreen({super.key});
@@ -110,7 +111,17 @@ class _ProfileScreenState extends State<ProfileScreen> {
 
   @override
   Widget build(BuildContext context) => Scaffold(
-    appBar: AppBar(title: const Text('My Profile')),
+    appBar: AppBar(title: const Text('My Profile'), actions: [
+      IconButton(
+        tooltip: 'View public profile',
+        onPressed: () {
+          final id = Supabase.instance.client.auth.currentUser?.id;
+          if (id != null) Navigator.of(context).push(MaterialPageRoute<void>(
+            builder: (_) => PublicProfileScreen(userId: id)));
+        },
+        icon: const Icon(Icons.open_in_new),
+      ),
+    ]),
     body: loading ? const Center(child: CircularProgressIndicator()) : ListView(padding: const EdgeInsets.all(20), children: [
       Center(child: Column(children: [
         Container(width: 96, height: 96, decoration: BoxDecoration(
