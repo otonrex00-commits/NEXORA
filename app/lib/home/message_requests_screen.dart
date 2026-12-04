@@ -158,12 +158,12 @@ class _MessageRequestsScreenState extends State<MessageRequestsScreen> {
                     Center(child: FilledButton.tonal(onPressed: load, child: const Text('Try again'))),
                   ])
                 : visibleRequests.isEmpty
-                    ? ListView(children: const [
-                        SizedBox(height: 90),
+                    ? ListView(children: [
+                        const SizedBox(height: 90),
                         Icon(selectedTab == 0 ? Icons.mark_chat_unread_outlined : Icons.outbox_outlined, size: 42),
-                        SizedBox(height: 12),
+                        const SizedBox(height: 12),
                         Center(child: Text(selectedTab == 0 ? 'No incoming requests' : 'No pending sent requests', style: const TextStyle(fontWeight: FontWeight.w700))),
-                        SizedBox(height: 6),
+                        const SizedBox(height: 6),
                         Center(child: Text(selectedTab == 0 ? 'Requests from people you do not follow will appear here.' : 'Requests you send will appear here until they are accepted or declined.')),
                       ])
                     : ListView.separated(
