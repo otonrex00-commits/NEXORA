@@ -77,6 +77,45 @@ class _PublicProfileScreenState extends State<PublicProfileScreen> {
     finally { if (mounted) setState(() { loading = false; }); }
   }
 
+  Future<void> viewHighlight(Map<String, dynamic> highlight) async {
+    try {
+      final items = await db.from('story_highlight_items')
+        .select('media_path,caption,sort_order')
+        .eq('highlight_id', highlight['id'])
+        .order('sort_order', ascending: true);
+      final rows = List<Map<String, dynamic>>.from(items);
+      if (!mounted) return;
+      await showModalBottomSheet<void>(
+        context: context, isScrollControlled: true, showDragHandle: true,
+        builder: (ctx) => SafeArea(child: SizedBox(
+          height: MediaQuery.of(ctx).size.height * 0.78,
+          child: ListView(padding: const EdgeInsets.all(16), children: [
+            Text(highlight['title'].toString(), style: const TextStyle(fontSize: 20, fontWeight: FontWeight.w800)),
+            const SizedBox(height: 12),
+            if (rows.isEmpty) const Text('This highlight has no stories yet.'),
+            ...rows.map((item) => Padding(
+              padding: const EdgeInsets.only(bottom: 14),
+              child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
+                FutureBuilder<String>(
+                  future: db.storage.from('nexora-media').createSignedUrl(item['media_path'].toString(), 1800),
+                  builder: (_, snap) => snap.hasData
+                    ? ClipRRect(borderRadius: BorderRadius.circular(14), child: Image.network(
+                        snap.data!, width: double.infinity, fit: BoxFit.contain,
+                        errorBuilder: (_, __, ___) => const SizedBox(height: 120, child: Center(child: Text('Media unavailable')))))
+                    : const SizedBox(height: 140, child: Center(child: CircularProgressIndicator())),
+                ),
+                if ((item['caption'] ?? '').toString().isNotEmpty)
+                  Padding(padding: const EdgeInsets.only(top: 6), child: Text(item['caption'].toString())),
+              ]),
+            )),
+          ]),
+        )),
+      );
+    } catch (e) {
+      if (mounted) ScaffoldMessenger.of(context).showSnackBar(SnackBar(content: Text('Unable to open highlight: $e')));
+    }
+  }
+
   Future<void> toggleFollow() async {
     final me = db.auth.currentUser?.id;
     if (me == null || me == widget.userId || updatingFollow) return;
@@ -156,12 +195,16 @@ class _PublicProfileScreenState extends State<PublicProfileScreen> {
                 SizedBox(height: 90, child: ListView(scrollDirection: Axis.horizontal,
                   children: highlights.map((item) => Padding(
                     padding: const EdgeInsets.only(right: 12),
-                    child: Column(children: [
-                      CircleAvatar(radius: 28, child: const Icon(Icons.auto_awesome_outlined)),
-                      const SizedBox(height: 6),
-                      SizedBox(width: 76, child: Text(item['title'].toString(), textAlign: TextAlign.center,
-                        maxLines: 1, overflow: TextOverflow.ellipsis, style: const TextStyle(fontSize: 11))),
-                    ]),
+                    child: InkWell(
+                      borderRadius: BorderRadius.circular(40),
+                      onTap: () => viewHighlight(item),
+                      child: Column(children: [
+                        CircleAvatar(radius: 28, child: const Icon(Icons.auto_awesome_outlined)),
+                        const SizedBox(height: 6),
+                        SizedBox(width: 76, child: Text(item['title'].toString(), textAlign: TextAlign.center,
+                          maxLines: 1, overflow: TextOverflow.ellipsis, style: const TextStyle(fontSize: 11))),
+                      ]),
+                    ),
                   )).toList(),
                 )),
               ],
