@@ -12,6 +12,7 @@ import 'stream_screen.dart';
 import 'group_conversation_screen.dart';
 import 'public_profile_screen.dart';
 import 'video_engagement_widget.dart';
+import 'video_channel_subscription_widget.dart';
 import 'message_requests_screen.dart';
 
 final db = Supabase.instance.client;
@@ -167,7 +168,7 @@ class _DestinationScreenState extends State<DestinationScreen> {
           break;
         case 1:
           final videos = await db.from('video_library_items')
-            .select('id,title,description,created_at,video_channels(name)')
+            .select('id,title,description,created_at,channel_id,video_channels(id,name)')
             .eq('status', 'ready').eq('visibility', 'public')
             .order('created_at', ascending: false).limit(40);
           rows = List<Map<String, dynamic>>.from(videos);
@@ -822,6 +823,11 @@ class _DestinationScreenState extends State<DestinationScreen> {
               ),
             ),
           ),
+          if (row['channel_id'] != null)
+            Padding(
+              padding: const EdgeInsets.fromLTRB(12, 0, 12, 10),
+              child: VideoChannelSubscriptionWidget(channelId: row['channel_id'].toString()),
+            ),
           VideoEngagementWidget(videoId: row['id'].toString()),
         ],
       ));
