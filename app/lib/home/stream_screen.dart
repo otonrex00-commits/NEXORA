@@ -1,6 +1,7 @@
 import 'package:material_ui/material_ui.dart';
 import 'package:flutter/foundation.dart';
 import 'package:http/http.dart' as http;
+import 'package:http_parser/http_parser.dart';
 import 'package:image_picker/image_picker.dart';
 import 'package:supabase_flutter/supabase_flutter.dart';
 import 'creator_verification_screen.dart';
@@ -83,19 +84,6 @@ class _StreamScreenState extends State<StreamScreen> {
       }
       final uploadUrl = response.data['uploadURL'].toString();
       final streamUid = response.data['uid'].toString();
-      final request = http.MultipartRequest('POST', Uri.parse(uploadUrl));
-      if (kIsWeb) {
-        request.files.add(http.MultipartFile.fromBytes('file', await file.readAsBytes(),
-          filename: file.name, contentType: http.MediaType('video','mp4')));
-      } else {
-        request.files.add(await http.MultipartFile.fromPath('file', file.path,
-          filename: file.name, contentType: http.MediaType('video','mp4')));
-      }
-      final streamed = await request.send();
-      if (streamed.statusCode < 200 || streamed.statusCode >= 300) {
-        final detail = await streamed.stream.bytesToString();
-        throw Exception('Video upload failed (${streamed.statusCode}). $detail');
-      }
       final media = await db.from('media_assets').insert({
         'owner_user_id': userId, 'storage_path': 'cloudflare-stream/$streamUid',
         'media_type': 'video', 'mime_type': 'video/mp4',
@@ -110,8 +98,23 @@ class _StreamScreenState extends State<StreamScreen> {
       await db.from('video_stream_uploads').insert({
         'owner_user_id': userId, 'video_id': video['id'],
         'provider': 'cloudflare_stream', 'provider_uid': streamUid,
-        'upload_status': 'processing',
+        'upload_status': 'uploading',
       });
+      final request = http.MultipartRequest('POST', Uri.parse(uploadUrl));
+      if (kIsWeb) {
+        request.files.add(http.MultipartFile.fromBytes('file', await file.readAsBytes(),
+          filename: file.name, contentType: MediaType('video','mp4')));
+      } else {
+        request.files.add(await http.MultipartFile.fromPath('file', file.path,
+          filename: file.name, contentType: MediaType('video','mp4')));
+      }
+      final streamed = await request.send();
+      if (streamed.statusCode < 200 || streamed.statusCode >= 300) {
+        final detail = await streamed.stream.bytesToString();
+        await db.from('video_library_items').update({'status':'failed','processing_error':'Upload failed: ${streamed.statusCode}'}).eq('id',video['id']);
+        await db.from('video_stream_uploads').update({'upload_status':'error'}).eq('video_id',video['id']);
+        throw Exception('Video upload failed (${streamed.statusCode}). $detail');
+      }
       title.clear(); description.clear();
       await load();
       if (mounted) ScaffoldMessenger.of(context).showSnackBar(
