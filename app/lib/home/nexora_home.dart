@@ -9,6 +9,8 @@ import 'pages_screen.dart';
 import 'events_screen.dart';
 import 'profile_screen.dart';
 import 'support_screen.dart';
+import 'search_screen.dart';
+import 'stream_screen.dart';
 import '../theme/theme_settings_screen.dart';
 
 class NexoraHome extends StatefulWidget {
@@ -40,6 +42,12 @@ class _NexoraHomeState extends State<NexoraHome> {
           title: const Text('NEXORA',
               style: TextStyle(fontWeight: FontWeight.w800, letterSpacing: 2)),
           actions: [
+            IconButton(
+              tooltip: 'Search',
+              onPressed: () => Navigator.of(context).push(MaterialPageRoute<void>(
+                  builder: (_) => const NexoraSearchScreen())),
+              icon: const Icon(Icons.search),
+            ),
             IconButton(
               tooltip: 'Wallet',
               onPressed: () => Navigator.of(context).push(MaterialPageRoute<void>(
@@ -108,6 +116,11 @@ class _NexoraHomeState extends State<NexoraHome> {
             const SizedBox(width: 8),
           ],
         ),
+        floatingActionButton: FloatingActionButton(
+          tooltip: 'Create',
+          onPressed: _openCreateSheet,
+          child: const Icon(Icons.add),
+        ),
         body: desktop
             ? Row(children: [
                 NavigationRail(
@@ -142,6 +155,40 @@ class _NexoraHomeState extends State<NexoraHome> {
               ),
       );
     });
+  }
+
+  Future<void> _openCreateSheet() async {
+    final choice = await showModalBottomSheet<String>(
+      context: context,
+      showDragHandle: true,
+      builder: (ctx) => SafeArea(child: Padding(
+        padding: const EdgeInsets.fromLTRB(20, 8, 20, 24),
+        child: Column(mainAxisSize: MainAxisSize.min, children: [
+          const Align(alignment: Alignment.centerLeft, child: Text(
+            'Create something', style: TextStyle(fontSize: 20, fontWeight: FontWeight.w800))),
+          const SizedBox(height: 12),
+          ListTile(leading: const Icon(Icons.article_outlined), title: const Text('Post or story'), onTap: () => Navigator.pop(ctx, 'pulse')),
+          ListTile(leading: const Icon(Icons.videocam_outlined), title: const Text('Video'), onTap: () => Navigator.pop(ctx, 'stream')),
+          ListTile(leading: const Icon(Icons.groups_outlined), title: const Text('Circle'), onTap: () => Navigator.pop(ctx, 'discover')),
+          ListTile(leading: const Icon(Icons.event_outlined), title: const Text('Event'), onTap: () => Navigator.pop(ctx, 'events')),
+        ]),
+      )),
+    );
+    if (!mounted || choice == null) return;
+    switch (choice) {
+      case 'pulse':
+        setState(() => selected = 0);
+        break;
+      case 'stream':
+        await Navigator.of(context).push(MaterialPageRoute<void>(builder: (_) => const StreamScreen()));
+        break;
+      case 'discover':
+        setState(() => selected = 5);
+        break;
+      case 'events':
+        await Navigator.of(context).push(MaterialPageRoute<void>(builder: (_) => const EventsScreen()));
+        break;
+    }
   }
 
   void _openUtility(String title, String description) {
