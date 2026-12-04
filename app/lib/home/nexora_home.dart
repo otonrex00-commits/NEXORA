@@ -11,6 +11,9 @@ import 'profile_screen.dart';
 import 'support_screen.dart';
 import 'search_screen.dart';
 import 'stream_screen.dart';
+import 'my_library_screen.dart';
+import 'security_center_screen.dart';
+import 'creator_analytics_screen.dart';
 import '../theme/theme_settings_screen.dart';
 
 class NexoraHome extends StatefulWidget {
@@ -81,8 +84,16 @@ class _NexoraHomeState extends State<NexoraHome> {
                         builder: (_) => const EventsScreen()));
                     break;
                   case 'control':
-                    _openUtility('Control Center',
-                        'Account, security, privacy, devices, themes, accessibility, storage and permissions.');
+                    Navigator.of(context).push(MaterialPageRoute<void>(
+                        builder: (_) => const SecurityCenterScreen()));
+                    break;
+                  case 'library':
+                    Navigator.of(context).push(MaterialPageRoute<void>(
+                        builder: (_) => const MyLibraryScreen()));
+                    break;
+                  case 'analytics':
+                    Navigator.of(context).push(MaterialPageRoute<void>(
+                        builder: (_) => const CreatorAnalyticsScreen()));
                     break;
                   case 'themes':
                     Navigator.of(context).push(MaterialPageRoute<void>(
@@ -106,7 +117,9 @@ class _NexoraHomeState extends State<NexoraHome> {
                 PopupMenuItem(value: 'identity', child: Text('Identity switcher')),
                 PopupMenuItem(value: 'pages', child: Text('Pages')),
                 PopupMenuItem(value: 'events', child: Text('Events')),
-                PopupMenuItem(value: 'control', child: Text('Control Center')),
+                PopupMenuItem(value: 'control', child: Text('Security Center')),
+                PopupMenuItem(value: 'library', child: Text('My Library')),
+                PopupMenuItem(value: 'analytics', child: Text('Creator Analytics')),
                 PopupMenuItem(value: 'themes', child: Text('Themes')),
                 PopupMenuItem(value: 'store', child: Text('Digital Store')),
                 PopupMenuItem(value: 'support', child: Text('Help & Support')),
