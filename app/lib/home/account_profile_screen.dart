@@ -240,6 +240,62 @@ class _AccountProfileScreenState extends State<AccountProfileScreen> {
       child: Icon(icon, color: tab == value ? Theme.of(context).colorScheme.primary : Theme.of(context).colorScheme.onSurfaceVariant)),
   ));
 
+  Future<void> _openPost(Map<String, dynamic> post) async {
+    final media = List<dynamic>.from(post['media_paths'] ?? const []);
+    try {
+      final urls = <String>[];
+      for (final path in media) {
+        urls.add(await db.storage.from('nexora-media').createSignedUrl(path.toString(), 900));
+      }
+      if (!mounted) return;
+      await showDialog<void>(
+        context: context,
+        builder: (dialogContext) => Dialog(
+          child: ConstrainedBox(
+            constraints: BoxConstraints(maxHeight: MediaQuery.of(dialogContext).size.height * 0.82),
+            child: SingleChildScrollView(
+              padding: const EdgeInsets.all(18),
+              child: Column(
+                crossAxisAlignment: CrossAxisAlignment.start,
+                mainAxisSize: MainAxisSize.min,
+                children: [
+                  if ((post['body'] ?? '').toString().trim().isNotEmpty)
+                    Text(post['body'].toString(), style: Theme.of(dialogContext).textTheme.bodyLarge),
+                  ...urls.map((url) => Padding(
+                    padding: const EdgeInsets.only(top: 12),
+                    child: ClipRRect(
+                      borderRadius: BorderRadius.circular(12),
+                      child: Image.network(url, width: double.infinity, fit: BoxFit.contain,
+                        errorBuilder: (_, __, ___) => const Padding(
+                          padding: EdgeInsets.all(20),
+                          child: Text('This media is unavailable'),
+                        ),
+                      ),
+                    ),
+                  )),
+                  const SizedBox(height: 12),
+                  Align(
+                    alignment: Alignment.centerRight,
+                    child: TextButton(
+                      onPressed: () => Navigator.pop(dialogContext),
+                      child: const Text('Close'),
+                    ),
+                  ),
+                ],
+              ),
+            ),
+          ),
+        ),
+      );
+    } catch (e) {
+      if (mounted) {
+        ScaffoldMessenger.of(context).showSnackBar(
+          SnackBar(content: Text('Unable to open this post: $e')),
+        );
+      }
+    }
+  }
+
   Widget _postGrid(List<Map<String, dynamic>> items, {required String emptyMessage}) {
     if (items.isEmpty) return Padding(
       padding: const EdgeInsets.all(36), child: Center(child: Text(emptyMessage)));
@@ -251,19 +307,25 @@ class _AccountProfileScreenState extends State<AccountProfileScreen> {
       itemBuilder: (context, index) {
         final post = items[index];
         final media = List<dynamic>.from(post['media_paths'] ?? const []);
-        if (media.isEmpty) return Container(
-          color: Theme.of(context).colorScheme.surfaceContainerHighest,
-          padding: const EdgeInsets.all(8),
-          child: Center(child: Text((post['body'] ?? 'Text post').toString(),
-            maxLines: 5, overflow: TextOverflow.ellipsis, textAlign: TextAlign.center,
-            style: const TextStyle(fontSize: 11))),
+        if (media.isEmpty) return InkWell(
+          onTap: () => _openPost(post),
+          child: Container(
+            color: Theme.of(context).colorScheme.surfaceContainerHighest,
+            padding: const EdgeInsets.all(8),
+            child: Center(child: Text((post['body'] ?? 'Text post').toString(),
+              maxLines: 5, overflow: TextOverflow.ellipsis, textAlign: TextAlign.center,
+              style: const TextStyle(fontSize: 11))),
+          ),
         );
-        return FutureBuilder<String>(
+        return InkWell(
+          onTap: () => _openPost(post),
+          child: FutureBuilder<String>(
           future: db.storage.from('nexora-media').createSignedUrl(media.first.toString(), 900),
           builder: (_, snap) => snap.hasData
             ? Image.network(snap.data!, fit: BoxFit.cover,
                 errorBuilder: (_, __, ___) => const ColoredBox(color: Colors.black12, child: Icon(Icons.image_not_supported_outlined)))
             : const ColoredBox(color: Colors.black12, child: Center(child: CircularProgressIndicator(strokeWidth: 2))),
+          ),
         );
       },
     );
