@@ -83,6 +83,8 @@ class _VideoEngagementWidgetState extends State<VideoEngagementWidget> {
           .eq('user_id', uid)
           .eq('reaction', 'like');
       }
+      // Re-read authoritative server counts after the mutation is committed.
+      await load();
     } catch (e) {
       if (mounted) {
         setState(() {
