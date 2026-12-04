@@ -66,7 +66,7 @@ class _NexoraHomeState extends State<NexoraHome> {
                 return IconButton(
                   tooltip: count > 0 ? '$count unread notifications' : 'Notifications',
                   onPressed: () => Navigator.of(context).push(MaterialPageRoute<void>(
-                      builder: (_) => const NotificationScreen())),
+                      builder: (_) => const NotificationScreen())).then((_) { if (mounted) setState(() {}); }),
                   icon: Stack(clipBehavior: Clip.none, children: [
                     const Icon(Icons.notifications_none),
                     if (count > 0) Positioned(right: -5, top: -5, child: Container(
