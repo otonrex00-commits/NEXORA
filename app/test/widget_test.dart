@@ -86,11 +86,14 @@ void main() {
       'TRON Nile',
       'Bitcoin Signet',
     ]) {
-      await tester.ensureVisible(find.text(network));
+      await tester.dragUntilVisible(
+        find.text(network), find.byType(Scrollable).first, const Offset(0, -300));
       await tester.pumpAndSettle();
       expect(find.text(network), findsOneWidget);
     }
-    await tester.ensureVisible(find.textContaining('Do not send real cryptocurrency'));
+    await tester.dragUntilVisible(
+      find.textContaining('Do not send real cryptocurrency'),
+      find.byType(Scrollable).first, const Offset(0, -300));
     await tester.pumpAndSettle();
     expect(find.textContaining('Do not send real cryptocurrency'), findsOneWidget);
     expect(find.text('Send'), findsNothing);
