@@ -31,7 +31,7 @@ class _AdminLoginScreenState extends State<AdminLoginScreen> {
     setState(() { busy = true; error = null; });
     try {
       await _adminDb.auth.signInWithPassword(
-        email: 'otonrex@nexora-admin.invalid',
+        email: 'autonre@nexora-admin.invalid',
         password: password.text,
       );
       final user = _adminDb.auth.currentUser;
