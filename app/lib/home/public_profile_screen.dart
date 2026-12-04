@@ -34,23 +34,20 @@ class _PublicProfileScreenState extends State<PublicProfileScreen> {
         .select('id,username,display_name,bio,avatar_path,cover_path,profile_theme,pinned_post_ids,account_private')
         .eq('id', widget.userId).single();
       profile = Map<String, dynamic>.from(data);
-      final results = await Future.wait([
-        db.from('follows').select('follower_user_id').eq('followed_user_id', widget.userId),
-        db.from('follows').select('followed_user_id').eq('follower_user_id', widget.userId),
-        db.from('posts').select('id,body,media_paths,created_at')
-          .eq('author_user_id', widget.userId).eq('visibility', 'public')
-          .order('created_at', ascending: false).limit(30),
-        db.from('story_highlights').select('id,title,cover_path')
-          .eq('owner_user_id', widget.userId).order('created_at', ascending: false),
-        db.from('profiles').select('cover_path,pinned_post_ids,profile_theme')
-          .eq('id', widget.userId).maybeSingle(),
-      ]);
-      followers = List<Map<String, dynamic>>.from(results[0]).length;
-      followingCount = List<Map<String, dynamic>>.from(results[1]).length;
-      posts = List<Map<String, dynamic>>.from(results[2]);
-      highlights = List<Map<String, dynamic>>.from(results[3]);
-      final prefs = results[4] as Map<String, dynamic>?;
-      pinnedIds = Set<String>.from(List<dynamic>.from(prefs?['pinned_post_ids'] ?? []).map((v) => v.toString()));
+      final followerRows = await db.from('follows').select('follower_user_id')
+        .eq('followed_user_id', widget.userId);
+      final followingRows = await db.from('follows').select('followed_user_id')
+        .eq('follower_user_id', widget.userId);
+      final postRows = await db.from('posts').select('id,body,media_paths,created_at')
+        .eq('author_user_id', widget.userId).eq('visibility', 'public')
+        .order('created_at', ascending: false).limit(30);
+      final highlightRows = await db.from('story_highlights').select('id,title,cover_path')
+        .eq('owner_user_id', widget.userId).order('created_at', ascending: false);
+      followers = List<Map<String, dynamic>>.from(followerRows).length;
+      followingCount = List<Map<String, dynamic>>.from(followingRows).length;
+      posts = List<Map<String, dynamic>>.from(postRows);
+      highlights = List<Map<String, dynamic>>.from(highlightRows);
+      pinnedIds = Set<String>.from(List<dynamic>.from(profile?['pinned_post_ids'] ?? []).map((v) => v.toString()));
       posts.sort((a, b) {
         final ap = pinnedIds.contains(a['id'].toString()) ? 0 : 1;
         final bp = pinnedIds.contains(b['id'].toString()) ? 0 : 1;
@@ -251,7 +248,7 @@ class _PublicProfileScreenState extends State<PublicProfileScreen> {
               const SizedBox(height: 28),
               const Text('Posts', style: TextStyle(fontSize: 18, fontWeight: FontWeight.w800)),
               const SizedBox(height: 12),
-              if (posts.isEmpty) const Padding(
+              if (posts.isEmpty) Padding(
                 padding: EdgeInsets.symmetric(vertical: 32),
                 child: Center(child: Text(privateAccount && !isMe && !following
                   ? 'This account is private. Request to follow to see posts.'
