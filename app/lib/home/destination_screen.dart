@@ -507,7 +507,7 @@ class _DestinationScreenState extends State<DestinationScreen> {
       child: ListView(
         padding: const EdgeInsets.fromLTRB(20, 16, 20, 32),
         children: [
-          Text(titles[index], style: const TextStyle(color: Color(0xFF9CA8C7), letterSpacing: 2, fontWeight: FontWeight.w800)),
+          Text(titles[index], style: TextStyle(color: Theme.of(context).colorScheme.onSurfaceVariant, letterSpacing: 2, fontWeight: FontWeight.w800)),
           const SizedBox(height: 8),
           Text(descriptions[index], style: Theme.of(context).textTheme.titleMedium?.copyWith(color: Theme.of(context).colorScheme.onSurfaceVariant)),
           const SizedBox(height: 22),
@@ -585,7 +585,7 @@ class _DestinationScreenState extends State<DestinationScreen> {
                       constraints: const BoxConstraints(minWidth: 24, minHeight: 24),
                       padding: const EdgeInsets.symmetric(horizontal: 7, vertical: 3),
                       decoration: BoxDecoration(
-                        color: const Color(0xFF9BAAFF),
+                        color: Theme.of(context).colorScheme.primary,
                         borderRadius: BorderRadius.circular(20),
                       ),
                       alignment: Alignment.center,
@@ -773,7 +773,7 @@ class _DestinationScreenState extends State<DestinationScreen> {
     }
     if (index == 1) {
       final channel = row['video_channels'] as Map<String, dynamic>? ?? {};
-      return Card(color: const Color(0xFF191F2D), child: Column(
+      return Card( child: Column(
         children: [
           ListTile(
             leading: const CircleAvatar(child: Icon(Icons.play_arrow_rounded)),
@@ -832,8 +832,8 @@ class _DestinationScreenState extends State<DestinationScreen> {
       Text('Pull down to refresh', style: TextStyle(color: Theme.of(context).colorScheme.onSurfaceVariant, fontSize: 12, fontWeight: FontWeight.w600)),
     ]));
 
-  Widget _errorCard(String value) => Card(color: const Color(0xFF38242A),
-    child: Padding(padding: const EdgeInsets.all(14), child: Text(value, style: TextStyle(color: Theme.of(context).colorScheme.onSurfaceVariant, fontWeight: FontWeight.w600))));
+  Widget _errorCard(String value) => Card(color: Theme.of(context).colorScheme.errorContainer,
+    child: Padding(padding: const EdgeInsets.all(14), child: Text(value, style: TextStyle(color: Theme.of(context).colorScheme.onErrorContainer, fontWeight: FontWeight.w600))));
 
   List<Widget> _featureCards(List<(String, String)> items) => items.map((item) => Card(
     margin: const EdgeInsets.only(bottom: 10),
