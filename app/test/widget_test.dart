@@ -1,8 +1,9 @@
 import 'dart:ui' show Brightness;
-import 'package:material_ui/material_ui.dart' show Image;
+import 'package:material_ui/material_ui.dart' show Image, MaterialApp, TextField;
 import 'package:flutter_test/flutter_test.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 import 'package:nexora/main.dart';
+import 'package:nexora/auth/phone_auth_screen.dart';
 import 'package:nexora/theme/nexora_theme_controller.dart';
 
 void main() {
@@ -29,6 +30,10 @@ void main() {
 
     expect(await controller.select(NexoraThemeKind.go), isFalse);
     expect(await controller.select(NexoraThemeKind.premium), isFalse);
+    expect(await controller.select(NexoraThemeKind.diamond), isFalse);
+    expect(await controller.select(NexoraThemeKind.gold), isFalse);
+    expect(await controller.select(NexoraThemeKind.obsidian), isFalse);
+    expect(await controller.select(NexoraThemeKind.aurora), isFalse);
     expect(controller.selected, NexoraThemeKind.defaultTheme);
 
     expect(await controller.select(NexoraThemeKind.myTheme), isTrue);
