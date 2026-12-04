@@ -1,7 +1,6 @@
 import 'package:material_ui/material_ui.dart';
 import 'package:flutter/foundation.dart';
-import 'package:http/http.dart' as http;
-import 'package:http_parser/http_parser.dart';
+import 'package:tus_client/tus_client.dart';
 import 'package:image_picker/image_picker.dart';
 import 'package:supabase_flutter/supabase_flutter.dart';
 import 'creator_verification_screen.dart';
@@ -77,7 +76,7 @@ class _StreamScreenState extends State<StreamScreen> {
       final userId = db.auth.currentUser!.id;
       if (db.auth.currentSession == null) throw Exception('Your session expired. Sign in again.');
       final response = await db.functions.invoke('nexora-video-upload',
-        body: {'title': name, 'maxDurationSeconds': 21600});
+        body: {'title': name, 'fileSize': await file.length(), 'fileName': file.name, 'maxDurationSeconds': 21600});
       if (response.status != 200 || response.data is! Map || response.data['uploadURL'] == null) {
         final message = response.data is Map ? response.data['error'] : null;
         throw Exception(message ?? 'Unable to prepare the video upload.');
@@ -100,21 +99,13 @@ class _StreamScreenState extends State<StreamScreen> {
         'provider': 'cloudflare_stream', 'provider_uid': streamUid,
         'upload_status': 'uploading',
       });
-      final request = http.MultipartRequest('POST', Uri.parse(uploadUrl));
-      if (kIsWeb) {
-        request.files.add(http.MultipartFile.fromBytes('file', await file.readAsBytes(),
-          filename: file.name, contentType: MediaType('video','mp4')));
-      } else {
-        request.files.add(await http.MultipartFile.fromPath('file', file.path,
-          filename: file.name, contentType: MediaType('video','mp4')));
-      }
-      final streamed = await request.send();
-      if (streamed.statusCode < 200 || streamed.statusCode >= 300) {
-        final detail = await streamed.stream.bytesToString();
-        await db.from('video_library_items').update({'status':'failed','processing_error':'Upload failed: ${streamed.statusCode}'}).eq('id',video['id']);
-        await db.from('video_stream_uploads').update({'upload_status':'error'}).eq('video_id',video['id']);
-        throw Exception('Video upload failed (${streamed.statusCode}). $detail');
-      }
+      final tus = TusClient(
+        Uri.parse(uploadUrl),
+        file,
+        maxChunkSize: 5 * 1024 * 1024,
+        store: TusMemoryStore(),
+      );
+      await tus.upload();
       title.clear(); description.clear();
       await load();
       if (mounted) ScaffoldMessenger.of(context).showSnackBar(
