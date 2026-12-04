@@ -445,17 +445,31 @@ class _DestinationScreenState extends State<DestinationScreen> {
     );
   }
 
+  Future<Map<String, int>> _postStats(String postId) async {
+    final reactions = await db.from('post_reactions').select('id')
+      .eq('post_id', postId).eq('reaction', 'like');
+    final comments = await db.from('post_comments').select('id')
+      .eq('post_id', postId);
+    return {
+      'likes': List<Map<String, dynamic>>.from(reactions).length,
+      'comments': List<Map<String, dynamic>>.from(comments).length,
+    };
+  }
+
   Future<void> toggleLike(String postId) async {
     try {
       final userId = db.auth.currentUser!.id;
-      final existing = await db.from('post_reactions').select('post_id')
+      final existing = await db.from('post_reactions').select('reaction')
         .eq('post_id', postId).eq('user_id', userId).maybeSingle();
-      if (existing == null) {
-        await db.from('post_reactions').insert({'post_id': postId, 'user_id': userId, 'reaction': 'like'});
+      if (existing?['reaction'] == 'like') {
+        await db.from('post_reactions').delete()
+          .eq('post_id', postId).eq('user_id', userId);
       } else {
-        await db.from('post_reactions').delete().eq('post_id', postId).eq('user_id', userId);
+        await db.from('post_reactions').upsert({
+          'post_id': postId, 'user_id': userId, 'reaction': 'like',
+        }, onConflict: 'post_id,user_id');
       }
-      if (mounted) setState(() {});
+      if (mounted) await load();
     } catch (e) {
       if (mounted) setState(() => error = e.toString());
     }
@@ -757,15 +771,34 @@ class _DestinationScreenState extends State<DestinationScreen> {
             const SizedBox(height: 12),
             Text(_date(row['created_at']), style: TextStyle(color: Theme.of(context).colorScheme.onSurfaceVariant, fontSize: 12, fontWeight: FontWeight.w600)),
             const Divider(height: 20),
+            FutureBuilder<Map<String, int>>(
+              future: _postStats(row['id'].toString()),
+              builder: (context, snapshot) {
+                final stats = snapshot.data ?? const <String, int>{};
+                return Padding(
+                  padding: const EdgeInsets.only(bottom: 8),
+                  child: Row(children: [
+                    Text('${stats['likes'] ?? 0} likes',
+                      style: Theme.of(context).textTheme.bodySmall),
+                    const SizedBox(width: 14),
+                    Text('${stats['comments'] ?? 0} comments',
+                      style: Theme.of(context).textTheme.bodySmall),
+                  ]),
+                );
+              },
+            ),
             Row(children: [
               GestureDetector(
                 onLongPress: () => choosePostReaction(row['id'].toString()),
                 child: TextButton.icon(onPressed: () => toggleLike(row['id'].toString()),
                   icon: const Icon(Icons.thumb_up_alt_outlined, size: 18), label: const Text('Like')),
               ),
-              TextButton.icon(onPressed: () => Navigator.of(context).push(MaterialPageRoute<void>(builder: (_) =>
-                PostCommentsScreen(postId: row['id'].toString()))),
-                icon: const Icon(Icons.mode_comment_outlined, size: 18), label: const Text('Comment')),
+              TextButton.icon(onPressed: () async {
+                await Navigator.of(context).push(MaterialPageRoute<void>(builder: (_) =>
+                  PostCommentsScreen(postId: row['id'].toString())));
+                if (mounted) await load();
+              }, icon: const Icon(Icons.mode_comment_outlined, size: 18),
+                label: const Text('Comment')),
               TextButton.icon(onPressed: () => reportPost(row['id'].toString()),
                 icon: const Icon(Icons.flag_outlined, size: 18), label: const Text('Report')),
             ]),
