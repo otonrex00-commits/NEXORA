@@ -13,6 +13,7 @@ import 'group_conversation_screen.dart';
 import 'public_profile_screen.dart';
 import 'video_engagement_widget.dart';
 import 'video_channel_subscription_widget.dart';
+import 'video_watch_screen.dart';
 import 'message_requests_screen.dart';
 
 final db = Supabase.instance.client;
@@ -813,6 +814,9 @@ class _DestinationScreenState extends State<DestinationScreen> {
             leading: const CircleAvatar(child: Icon(Icons.play_arrow_rounded)),
             title: Text((row['title'] ?? 'Video').toString()),
             subtitle: Text('${channel['name'] ?? 'NEXORA creator'} · ${row['description'] ?? ''}'),
+            onTap: () => Navigator.of(context).push(MaterialPageRoute<void>(
+              builder: (_) => VideoWatchScreen(videoId: row['id'].toString()),
+            )),
             trailing: IconButton(
               tooltip: 'Report video',
               icon: const Icon(Icons.flag_outlined),
@@ -822,6 +826,10 @@ class _DestinationScreenState extends State<DestinationScreen> {
                 targetId: row['id'].toString(),
               ),
             ),
+          ),
+          TextButton.icon(
+            onPressed: () => Navigator.of(context).push(MaterialPageRoute<void>(builder: (_) => VideoWatchScreen(videoId: row['id'].toString()))),
+            icon: const Icon(Icons.play_circle_outline), label: const Text('Watch video'),
           ),
           if (row['channel_id'] != null)
             Padding(
