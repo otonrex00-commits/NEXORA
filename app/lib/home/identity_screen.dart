@@ -72,7 +72,7 @@ class _IdentityScreenState extends State<IdentityScreen> {
         leading: CircleAvatar(child: Icon(item['identity_type'] == 'business' ? Icons.business_outlined : Icons.person_outline)),
         title: Text(item['display_name'].toString()),
         subtitle: Text(item['identity_type'].toString().toUpperCase()),
-        trailing: item['is_active'] == true ? const Icon(Icons.check_circle, color: Color(0xFF9BAAFF))
+        trailing: item['is_active'] == true ? Icon(Icons.check_circle, color: Theme.of(context).colorScheme.primary)
           : TextButton(onPressed: () => switchIdentity(item['id'].toString()), child: const Text('Switch')),
       ))),
       const SizedBox(height: 18),
