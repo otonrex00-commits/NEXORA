@@ -33,7 +33,7 @@ class _ShortsScreenState extends State<ShortsScreen> {
     setState(() { loading = true; error = null; });
     try {
       final rows = await db.from('short_video_items')
-        .select('id,owner_user_id,caption,created_at,media_assets!short_video_items_media_asset_id_fkey(storage_path),profiles!short_video_items_owner_user_id_fkey(username,display_name,avatar_path)')
+        .select('id,owner_user_id,caption,created_at,media_assets!short_video_items_media_asset_id_fkey(storage_path)')
         .eq('status', 'ready').eq('visibility', 'public')
         .order('created_at', ascending: false).limit(60);
       if (mounted) shorts = List<Map<String, dynamic>>.from(rows);
