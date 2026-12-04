@@ -147,25 +147,29 @@ class NexoraThemeController extends ChangeNotifier {
           .apply(bodyColor: scheme.onSurface, displayColor: scheme.onSurface)
           .copyWith(
             bodyLarge: (lightAppearance ? ThemeData.light().textTheme.bodyLarge : ThemeData.dark().textTheme.bodyLarge)
-                ?.copyWith(fontWeight: FontWeight.w600),
+                ?.copyWith(fontSize: 15, height: 1.45, fontWeight: FontWeight.w600),
             bodyMedium: (lightAppearance ? ThemeData.light().textTheme.bodyMedium : ThemeData.dark().textTheme.bodyMedium)
-                ?.copyWith(fontWeight: FontWeight.w600),
+                ?.copyWith(fontSize: 15, height: 1.45, fontWeight: FontWeight.w600),
             labelLarge: (lightAppearance ? ThemeData.light().textTheme.labelLarge : ThemeData.dark().textTheme.labelLarge)
-                ?.copyWith(fontWeight: FontWeight.w700),
+                ?.copyWith(fontSize: 13, fontWeight: FontWeight.w700),
             labelMedium: (lightAppearance ? ThemeData.light().textTheme.labelMedium : ThemeData.dark().textTheme.labelMedium)
-                ?.copyWith(fontWeight: FontWeight.w700),
+                ?.copyWith(fontSize: 12, fontWeight: FontWeight.w700),
             bodySmall: (lightAppearance ? ThemeData.light().textTheme.bodySmall : ThemeData.dark().textTheme.bodySmall)
-                ?.copyWith(color: scheme.onSurfaceVariant, fontWeight: FontWeight.w600),
+                ?.copyWith(fontSize: 13, height: 1.4, color: scheme.onSurfaceVariant, fontWeight: FontWeight.w600),
             labelSmall: (lightAppearance ? ThemeData.light().textTheme.labelSmall : ThemeData.dark().textTheme.labelSmall)
-                ?.copyWith(color: scheme.onSurfaceVariant, fontWeight: FontWeight.w700),
+                ?.copyWith(fontSize: 12, color: scheme.onSurfaceVariant, fontWeight: FontWeight.w700),
             titleSmall: (lightAppearance ? ThemeData.light().textTheme.titleSmall : ThemeData.dark().textTheme.titleSmall)
-                ?.copyWith(fontWeight: FontWeight.w700),
+                ?.copyWith(fontSize: 15, fontWeight: FontWeight.w700),
             titleMedium: (lightAppearance ? ThemeData.light().textTheme.titleMedium : ThemeData.dark().textTheme.titleMedium)
-                ?.copyWith(fontWeight: FontWeight.w700),
+                ?.copyWith(fontSize: 17, fontWeight: FontWeight.w700),
             titleLarge: (lightAppearance ? ThemeData.light().textTheme.titleLarge : ThemeData.dark().textTheme.titleLarge)
-                ?.copyWith(fontWeight: FontWeight.w800),
+                ?.copyWith(fontSize: 21, fontWeight: FontWeight.w800),
             headlineSmall: (lightAppearance ? ThemeData.light().textTheme.headlineSmall : ThemeData.dark().textTheme.headlineSmall)
-                ?.copyWith(fontWeight: FontWeight.w800),
+                ?.copyWith(fontSize: 24, fontWeight: FontWeight.w800),
+            headlineMedium: (lightAppearance ? ThemeData.light().textTheme.headlineMedium : ThemeData.dark().textTheme.headlineMedium)
+                ?.copyWith(fontSize: 26, fontWeight: FontWeight.w800),
+            headlineLarge: (lightAppearance ? ThemeData.light().textTheme.headlineLarge : ThemeData.dark().textTheme.headlineLarge)
+                ?.copyWith(fontSize: 30, fontWeight: FontWeight.w800),
           ),
       scaffoldBackgroundColor: premiumSurfaces[_selected] ?? (lightAppearance
         ? NexoraDesignTokens.lightBackground
