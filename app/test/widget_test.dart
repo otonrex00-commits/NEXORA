@@ -4,6 +4,7 @@ import 'package:flutter_test/flutter_test.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 import 'package:nexora/main.dart';
 import 'package:nexora/auth/phone_auth_screen.dart';
+import 'package:nexora/home/crypto_wallet_screen.dart';
 import 'package:nexora/theme/nexora_theme_controller.dart';
 
 void main() {
@@ -69,6 +70,23 @@ void main() {
     expect(find.text('Sign in as administrator'), findsOneWidget);
     final usernameField = tester.widget<TextField>(find.byType(TextField).first);
     expect(usernameField.controller?.text, 'Autonre');
+  });
+
+  testWidgets('crypto wallet clearly exposes testnets and keeps transfers inactive',
+      (tester) async {
+    await tester.pumpWidget(const MaterialApp(home: CryptoWalletScreen()));
+
+    expect(find.text('TESTNET ONLY'), findsOneWidget);
+    expect(find.text('Base Sepolia'), findsOneWidget);
+    expect(find.text('Ethereum Sepolia'), findsOneWidget);
+    expect(find.text('Polygon Amoy'), findsOneWidget);
+    expect(find.text('BNB Smart Chain Testnet'), findsOneWidget);
+    expect(find.text('Solana Devnet'), findsOneWidget);
+    expect(find.text('TRON Nile'), findsOneWidget);
+    expect(find.text('Bitcoin Signet'), findsOneWidget);
+    expect(find.textContaining('Do not send real cryptocurrency'), findsOneWidget);
+    expect(find.text('Send'), findsNothing);
+    expect(find.text('Receive'), findsNothing);
   });
 
 }
