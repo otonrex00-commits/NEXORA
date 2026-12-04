@@ -129,7 +129,11 @@ create policy video_subscriptions_delete on public.video_channel_subscriptions
 
 drop policy if exists video_engagement_read on public.video_engagement;
 create policy video_engagement_read on public.video_engagement
-  for select to authenticated using (true);
+  for select to authenticated using (
+    exists (select 1 from public.short_video_items s where s.id = video_id and video_kind = 'short' and s.status = 'ready' and s.visibility in ('public','unlisted'))
+    or exists (select 1 from public.video_library_items v where v.id = video_id and video_kind = 'full' and v.status = 'ready' and v.visibility in ('public','unlisted'))
+    or user_id = (select auth.uid())
+  );
 drop policy if exists video_engagement_owner_write on public.video_engagement;
 create policy video_engagement_owner_write on public.video_engagement
   for all to authenticated
@@ -138,7 +142,11 @@ create policy video_engagement_owner_write on public.video_engagement
 
 drop policy if exists video_comments_read on public.video_comments;
 create policy video_comments_read on public.video_comments
-  for select to authenticated using (true);
+  for select to authenticated using (
+    exists (select 1 from public.short_video_items s where s.id = video_id and video_kind = 'short' and s.status = 'ready' and s.visibility in ('public','unlisted'))
+    or exists (select 1 from public.video_library_items v where v.id = video_id and video_kind = 'full' and v.status = 'ready' and v.visibility in ('public','unlisted'))
+    or author_user_id = (select auth.uid())
+  );
 drop policy if exists video_comments_owner_write on public.video_comments;
 create policy video_comments_owner_write on public.video_comments
   for all to authenticated
@@ -167,7 +175,7 @@ create policy video_playlist_items_public_read on public.video_playlist_items
 drop policy if exists creator_verification_read on public.creator_verification_requests;
 create policy creator_verification_read on public.creator_verification_requests
   for select to authenticated
-  using (user_id = (select auth.uid()) or status = 'verified');
+  using (user_id = (select auth.uid()));
 drop policy if exists creator_verification_submit on public.creator_verification_requests;
 create policy creator_verification_submit on public.creator_verification_requests
   for insert to authenticated
