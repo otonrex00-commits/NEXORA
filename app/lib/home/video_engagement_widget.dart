@@ -12,7 +12,6 @@ class _VideoEngagementWidgetState extends State<VideoEngagementWidget> {
   final db = Supabase.instance.client;
   bool loading = true, liked = false, busy = false;
   int likes = 0, comments = 0;
-  String? loadError;
 
   @override
   void initState() { super.initState(); load(); }
@@ -44,10 +43,9 @@ class _VideoEngagementWidgetState extends State<VideoEngagementWidget> {
         comments = List<Map<String, dynamic>>.from(commentRows).length;
         liked = ownReaction?['reaction'] == 'like';
         loading = false;
-        loadError = null;
       });
     } catch (e) {
-      if (mounted) setState(() { loading = false; loadError = e.toString(); });
+      if (mounted) setState(() => loading = false);
     }
   }
 
@@ -70,7 +68,6 @@ class _VideoEngagementWidgetState extends State<VideoEngagementWidget> {
       liked = nextLiked;
       likes = nextLiked ? likes + 1 : (likes > 0 ? likes - 1 : 0);
       busy = true;
-      loadError = null;
     });
 
     try {
