@@ -32,8 +32,9 @@ class _VideoChannelSubscriptionWidgetState extends State<VideoChannelSubscriptio
       final rows = await db.from('video_channel_subscriptions')
         .select('subscriber_user_id,notifications_enabled')
         .eq('channel_id', widget.channelId);
-      final own = List<Map<String, dynamic>>.from(rows)
-        .where((row) => row['subscriber_user_id'] == uid).firstOrNull;
+      final matching = List<Map<String, dynamic>>.from(rows)
+        .where((row) => row['subscriber_user_id'] == uid).toList();
+      final own = matching.isEmpty ? null : matching.first;
       if (mounted) setState(() {
         count = List<Map<String, dynamic>>.from(rows).length;
         subscribed = own != null;
