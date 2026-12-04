@@ -110,6 +110,7 @@ class _AccountProfileScreenState extends State<AccountProfileScreen> {
         return;
     }
     if (page != null) {
+      if (!mounted) return;
       await Navigator.of(context).push(MaterialPageRoute<void>(builder: (_) => page!));
       if (mounted) {
         await load();
@@ -297,8 +298,12 @@ class _AccountProfileScreenState extends State<AccountProfileScreen> {
   }
 
   Widget _postGrid(List<Map<String, dynamic>> items, {required String emptyMessage}) {
-    if (items.isEmpty) return Padding(
-      padding: const EdgeInsets.all(36), child: Center(child: Text(emptyMessage)));
+    if (items.isEmpty) {
+      return Padding(
+        padding: const EdgeInsets.all(36),
+        child: Center(child: Text(emptyMessage)),
+      );
+    }
     return GridView.builder(
       shrinkWrap: true, physics: const NeverScrollableScrollPhysics(),
       padding: const EdgeInsets.all(2),
@@ -307,7 +312,8 @@ class _AccountProfileScreenState extends State<AccountProfileScreen> {
       itemBuilder: (context, index) {
         final post = items[index];
         final media = List<dynamic>.from(post['media_paths'] ?? const []);
-        if (media.isEmpty) return InkWell(
+        if (media.isEmpty) {
+          return InkWell(
           onTap: () => _openPost(post),
           child: Container(
             color: Theme.of(context).colorScheme.surfaceContainerHighest,
@@ -316,7 +322,8 @@ class _AccountProfileScreenState extends State<AccountProfileScreen> {
               maxLines: 5, overflow: TextOverflow.ellipsis, textAlign: TextAlign.center,
               style: const TextStyle(fontSize: 11))),
           ),
-        );
+          );
+        }
         return InkWell(
           onTap: () => _openPost(post),
           child: FutureBuilder<String>(
