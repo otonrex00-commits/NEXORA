@@ -15,7 +15,7 @@ class _ProfilePrivacyScreenState extends State<ProfilePrivacyScreen> {
   bool privateAccount = false, messageRequests = true, onlineStatus = true, readReceipts = true;
   String feed = 'for_you', theme = 'classic';
   String? coverPath, coverUrl, error;
-  List<Map<String, dynamic>> blocked = [], ownPosts = [];
+  List<Map<String, dynamic>> blocked = [], ownPosts = [], incomingRequests = [];
   final Set<String> pinned = {};
 
   @override
@@ -45,6 +45,9 @@ class _ProfilePrivacyScreenState extends State<ProfilePrivacyScreen> {
       final rows = await db.from('blocked_users').select('blocked_user_id')
         .eq('blocker_user_id', uid).order('created_at', ascending: false);
       blocked = List<Map<String, dynamic>>.from(rows);
+      final requests = await db.from('follow_requests').select('id,requester_user_id,created_at')
+        .eq('target_user_id', uid).eq('status', 'pending').order('created_at', ascending: false);
+      incomingRequests = List<Map<String, dynamic>>.from(requests);
     } catch (e) { error = e.toString(); }
     finally { if (mounted) setState(() { loading = false; }); }
   }
@@ -91,6 +94,24 @@ class _ProfilePrivacyScreenState extends State<ProfilePrivacyScreen> {
       }
     } catch (e) { if (mounted) setState(() => error = e.toString()); }
     finally { if (mounted) setState(() => uploading = false); }
+  }
+
+  Future<void> handleRequest(Map<String, dynamic> request, bool accept) async {
+    try {
+      final id = request['id'].toString();
+      final requester = request['requester_user_id'].toString();
+      await db.from('follow_requests').update({
+        'status': accept ? 'accepted' : 'declined',
+        'updated_at': DateTime.now().toUtc().toIso8601String(),
+      }).eq('id', id).eq('target_user_id', db.auth.currentUser!.id);
+      if (accept) {
+        await db.from('follows').upsert({
+          'follower_user_id': db.auth.currentUser!.id,
+          'followed_user_id': requester,
+        }, onConflict: 'follower_user_id,followed_user_id');
+      }
+      await load();
+    } catch (e) { if (mounted) setState(() => error = e.toString()); }
   }
 
   Future<void> unblock(String id) async {
@@ -166,6 +187,19 @@ class _ProfilePrivacyScreenState extends State<ProfilePrivacyScreen> {
           value: readReceipts, onChanged: (v) => setState(() => readReceipts = v)),
         const SizedBox(height: 12),
         FilledButton(onPressed: saving ? null : save, child: Text(saving ? 'Saving...' : 'Save preferences')),
+        const SizedBox(height: 28),
+        const Text('Follow requests', style: TextStyle(fontSize: 19, fontWeight: FontWeight.w800)),
+        if (incomingRequests.isEmpty) const Padding(padding: EdgeInsets.symmetric(vertical: 10), child: Text('No pending requests.')),
+        ...incomingRequests.map((request) => Card(child: ListTile(
+          contentPadding: const EdgeInsets.symmetric(horizontal: 12, vertical: 4),
+          leading: const CircleAvatar(child: Icon(Icons.person_outline)),
+          title: Text(request['requester_user_id'].toString(), maxLines: 1, overflow: TextOverflow.ellipsis),
+          subtitle: const Text('Wants to follow your private account'),
+          trailing: Wrap(spacing: 2, children: [
+            IconButton(tooltip: 'Accept', onPressed: () => handleRequest(request, true), icon: const Icon(Icons.check_circle_outline)),
+            IconButton(tooltip: 'Decline', onPressed: () => handleRequest(request, false), icon: const Icon(Icons.close)),
+          ]),
+        ))),
         const SizedBox(height: 28),
         const Text('Blocked accounts', style: TextStyle(fontSize: 19, fontWeight: FontWeight.w800)),
         if (blocked.isEmpty) const Padding(padding: EdgeInsets.symmetric(vertical: 12), child: Text('You have not blocked anyone.')),
