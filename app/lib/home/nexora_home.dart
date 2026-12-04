@@ -34,8 +34,8 @@ class _NexoraHomeState extends State<NexoraHome> {
       );
       return Scaffold(
         appBar: AppBar(
-          title: const Text('NEXORA',
-              style: TextStyle(fontWeight: FontWeight.w800, letterSpacing: 2)),
+          title: const Text('Nexora Connect',
+              style: TextStyle(fontWeight: FontWeight.w800, letterSpacing: -0.35)),
           actions: [
             IconButton(
               tooltip: 'Search',
@@ -101,31 +101,44 @@ class _NexoraHomeState extends State<NexoraHome> {
             : content,
         bottomNavigationBar: desktop ? null : SafeArea(
           top: false,
-          child: Container(
-            height: 64,
-            decoration: BoxDecoration(
-              color: Theme.of(context).colorScheme.surface,
-              border: Border(top: BorderSide(color: Theme.of(context).colorScheme.outlineVariant.withValues(alpha: 0.45))),
+          child: Padding(
+            padding: const EdgeInsets.fromLTRB(14, 4, 14, 8),
+            child: Container(
+              height: 68,
+              decoration: BoxDecoration(
+                color: const Color(0xFF171717),
+                borderRadius: BorderRadius.circular(22),
+                border: Border.all(color: const Color(0xFF252525)),
+                boxShadow: const [
+                  BoxShadow(color: Color(0x55000000), blurRadius: 24, offset: Offset(0, 8)),
+                ],
+              ),
+              child: Row(children: [
+                _mobileItem(0, Icons.home_outlined, 'Home'),
+                _mobileItem(5, Icons.explore_outlined, 'Explore'),
+                Expanded(child: Center(child: SizedBox(
+                  width: 48, height: 44,
+                  child: FilledButton(
+                    style: FilledButton.styleFrom(
+                      padding: EdgeInsets.zero,
+                      backgroundColor: const Color(0xFFC9A96E),
+                      foregroundColor: const Color(0xFF080808),
+                      shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(15)),
+                    ),
+                    onPressed: _openCreateSheet,
+                    child: const Icon(Icons.add, size: 26),
+                  ),
+                ))),
+                _mobileItem(2, Icons.chat_bubble_outline, 'Connect'),
+                Expanded(child: InkWell(
+                  borderRadius: BorderRadius.circular(18),
+                  onTap: () => Navigator.of(context).push(MaterialPageRoute<void>(builder: (_) => const AccountProfileScreen())),
+                  child: Column(mainAxisAlignment: MainAxisAlignment.center, children: const [
+                    Icon(Icons.person_outline), SizedBox(height: 3), Text('Profile', style: TextStyle(fontSize: 10)),
+                  ]),
+                )),
+              ]),
             ),
-            child: Row(children: [
-              _mobileItem(0, Icons.home_outlined, 'Home'),
-              _mobileItem(5, Icons.explore_outlined, 'Discover'),
-              Expanded(child: Center(child: SizedBox(
-                width: 52, height: 44,
-                child: FilledButton(
-                  style: FilledButton.styleFrom(padding: EdgeInsets.zero, shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(14))),
-                  onPressed: _openCreateSheet,
-                  child: const Icon(Icons.add, size: 28),
-                ),
-              ))),
-              _mobileItem(2, Icons.chat_bubble_outline, 'Inbox'),
-              Expanded(child: InkWell(
-                onTap: () => Navigator.of(context).push(MaterialPageRoute<void>(builder: (_) => const AccountProfileScreen())),
-                child: Column(mainAxisAlignment: MainAxisAlignment.center, children: const [
-                  Icon(Icons.person_outline), SizedBox(height: 3), Text('Profile', style: TextStyle(fontSize: 10)),
-                ]),
-              )),
-            ]),
           ),
         ),
       );
@@ -137,10 +150,10 @@ class _NexoraHomeState extends State<NexoraHome> {
     return Expanded(child: InkWell(
       onTap: () => setState(() => selected = destination),
       child: Column(mainAxisAlignment: MainAxisAlignment.center, children: [
-        Icon(icon, color: active ? Theme.of(context).colorScheme.primary : Theme.of(context).colorScheme.onSurfaceVariant),
+        Icon(icon, color: active ? const Color(0xFFC9A96E) : const Color(0xFF71717A)),
         const SizedBox(height: 3),
         Text(label, style: TextStyle(fontSize: 10, fontWeight: active ? FontWeight.w700 : FontWeight.w500,
-          color: active ? Theme.of(context).colorScheme.primary : Theme.of(context).colorScheme.onSurfaceVariant)),
+          color: active ? const Color(0xFFC9A96E) : const Color(0xFFA1A1AA)),
       ]),
     ));
   }
