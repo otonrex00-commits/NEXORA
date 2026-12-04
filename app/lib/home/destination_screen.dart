@@ -12,6 +12,7 @@ import 'stream_screen.dart';
 import 'group_conversation_screen.dart';
 import 'public_profile_screen.dart';
 import 'video_engagement_widget.dart';
+import 'message_requests_screen.dart';
 
 final db = Supabase.instance.client;
 
@@ -287,7 +288,9 @@ class _DestinationScreenState extends State<DestinationScreen> {
       final recipient = await db.from('profiles').select('id,username').eq('username', username).maybeSingle();
       if (recipient == null) throw Exception('No NEXORA account found for @$username.');
       final me = db.auth.currentUser!.id;
-      if (recipient['id'] == me) throw Exception('You cannot start a chat with yourself.');
+      final recipientId = recipient['id'].toString();
+      if (recipientId == me) throw Exception('You cannot start a chat with yourself.');
+
       final existing = await db.from('conversation_members')
         .select('conversation_id,conversations!inner(conversation_type)')
         .eq('user_id', me)
@@ -297,14 +300,41 @@ class _DestinationScreenState extends State<DestinationScreen> {
         final match = await db.from('conversation_members')
           .select('conversation_id')
           .eq('conversation_id', membership['conversation_id'])
-          .eq('user_id', recipient['id'])
+          .eq('user_id', recipientId)
           .maybeSingle();
         if (match != null) {
           conversationId = membership['conversation_id'].toString();
           break;
         }
       }
+
       if (conversationId == null) {
+        final followsMe = await db.from('follows').select('follower_user_id')
+          .eq('follower_user_id', recipientId).eq('followed_user_id', me).maybeSingle();
+        if (followsMe == null) {
+          final pending = await db.from('message_requests').select('id')
+            .eq('requester_user_id', me).eq('recipient_user_id', recipientId)
+            .eq('status', 'pending').maybeSingle();
+          if (pending == null) {
+            await db.from('message_requests').insert({
+              'requester_user_id': me,
+              'recipient_user_id': recipientId,
+              'initial_message': 'I would like to connect with you on NEXORA.',
+            });
+          }
+          composer.clear();
+          if (mounted) {
+            setState(() { loading = false; });
+            ScaffoldMessenger.of(context).showSnackBar(
+              SnackBar(content: Text(pending == null
+                ? 'Message request sent to @$username.'
+                : 'Your request to @$username is still pending.')),
+            );
+          }
+          await load();
+          return;
+        }
+
         final conversation = await db.from('conversations').insert({
           'conversation_type': 'direct',
           'created_by': me,
@@ -312,19 +342,24 @@ class _DestinationScreenState extends State<DestinationScreen> {
         conversationId = conversation['id'].toString();
         await db.from('conversation_members').insert([
           {'conversation_id': conversationId, 'user_id': me, 'member_role': 'owner'},
-          {'conversation_id': conversationId, 'user_id': recipient['id'], 'member_role': 'member'},
+          {'conversation_id': conversationId, 'user_id': recipientId, 'member_role': 'member'},
         ]);
       }
+
       composer.clear();
       if (!mounted) return;
       await Navigator.of(context).push(MaterialPageRoute<void>(builder: (_) =>
         ConversationScreen(conversationId: conversationId!, title: '@$username')));
       await load();
     } catch (e) {
-      if (mounted) setState(() { error = e.toString(); loading = false; });
+      if (mounted) setState(() {
+        error = e.toString().contains('message_requests')
+          ? 'This member is not accepting message requests right now.'
+          : e.toString();
+        loading = false;
+      });
     }
   }
-
 
   Future<void> toggleFollow(String targetUserId) async {
     final me = db.auth.currentUser!.id;
@@ -514,6 +549,18 @@ class _DestinationScreenState extends State<DestinationScreen> {
           ],
           if (index == 2) ...[
             _composer('Enter a NEXORA username to start a direct chat', createDirectConversation, 'Start chat'),
+            Card(child: ListTile(
+              leading: const Icon(Icons.mark_chat_unread_outlined),
+              title: const Text('Message requests'),
+              subtitle: const Text('Review and accept messages from new people'),
+              trailing: const Icon(Icons.chevron_right),
+              onTap: () async {
+                await Navigator.of(context).push(MaterialPageRoute<void>(
+                  builder: (_) => const MessageRequestsScreen(),
+                ));
+                await load();
+              },
+            )),
             Card(child: ListTile(
               leading: const Icon(Icons.group_add_outlined),
               title: const Text('Create group conversation'),
