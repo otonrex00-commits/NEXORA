@@ -75,6 +75,20 @@ class _PublicProfileScreenState extends State<PublicProfileScreen> {
     finally { if (mounted) setState(() { loading = false; }); }
   }
 
+  Future<void> blockUser() async {
+    try {
+      await db.from('blocked_users').upsert({
+        'blocker_user_id': db.auth.currentUser!.id,
+        'blocked_user_id': widget.userId,
+      }, onConflict: 'blocker_user_id,blocked_user_id');
+      if (!mounted) return;
+      ScaffoldMessenger.of(context).showSnackBar(const SnackBar(content: Text('Account blocked. Messaging and interactions are restricted.')));
+      Navigator.of(context).pop();
+    } catch (e) {
+      if (mounted) ScaffoldMessenger.of(context).showSnackBar(SnackBar(content: Text('Could not block account: $e')));
+    }
+  }
+
   Future<void> viewHighlight(Map<String, dynamic> highlight) async {
     try {
       final items = await db.from('story_highlight_items')
@@ -147,8 +161,28 @@ class _PublicProfileScreenState extends State<PublicProfileScreen> {
     final isMe = db.auth.currentUser?.id == widget.userId;
     final name = (profile?['display_name'] ?? 'NEXORA member').toString();
     final handle = (profile?['username'] ?? '').toString();
+    final profileTheme = (profile?['profile_theme'] ?? 'classic').toString();
+    final Color themeSurface = switch (profileTheme) {
+      'silver' => const Color(0xFF252A32),
+      'midnight' => const Color(0xFF111827),
+      'violet' => const Color(0xFF241B35),
+      _ => const Color(0xFF17191F),
+    };
+    final Color themeAccent = switch (profileTheme) {
+      'silver' => const Color(0xFFD5D9E0),
+      'midnight' => const Color(0xFF8EA2FF),
+      'violet' => const Color(0xFFC3A4FF),
+      _ => const Color(0xFF9CA8C7),
+    };
     return Scaffold(
-      appBar: AppBar(title: const Text('Profile')),
+      appBar: AppBar(title: const Text('Profile'), actions: [
+        if (!isMe) PopupMenuButton<String>(
+          onSelected: (value) { if (value == 'block') blockUser(); },
+          itemBuilder: (_) => const [
+            PopupMenuItem(value: 'block', child: Text('Block account')),
+          ],
+        ),
+      ]),
       body: loading ? const Center(child: CircularProgressIndicator())
         : error != null && profile == null ? Center(child: Padding(
             padding: const EdgeInsets.all(24), child: Text(error!)))
@@ -160,11 +194,18 @@ class _PublicProfileScreenState extends State<PublicProfileScreen> {
                 child: Image.network(coverUrl!, height: 150, width: double.infinity, fit: BoxFit.cover),
               ),
               const SizedBox(height: 14),
-              Center(child: Column(children: [
+              Container(
+                padding: const EdgeInsets.all(18),
+                decoration: BoxDecoration(
+                  color: themeSurface,
+                  borderRadius: BorderRadius.circular(20),
+                  border: Border.all(color: themeAccent.withValues(alpha: 0.28)),
+                ),
+                child: Center(child: Column(children: [
                 CircleAvatar(radius: 46, backgroundImage: avatarUrl == null ? null : NetworkImage(avatarUrl!),
                   child: avatarUrl == null ? const Icon(Icons.person_outline, size: 42) : null),
                 const SizedBox(height: 14),
-                Text(name, style: const TextStyle(fontSize: 22, fontWeight: FontWeight.w800)),
+                Text(name, style: TextStyle(fontSize: 22, fontWeight: FontWeight.w800, color: themeAccent)),
                 if (handle.isNotEmpty) Text('@$handle', style: TextStyle(color: Theme.of(context).colorScheme.onSurfaceVariant)),
                 if ((profile?['bio'] ?? '').toString().isNotEmpty) ...[
                   const SizedBox(height: 10),
@@ -186,6 +227,7 @@ class _PublicProfileScreenState extends State<PublicProfileScreen> {
                   )),
                 ],
               ])),
+              ),
               if (highlights.isNotEmpty) ...[
                 const SizedBox(height: 24),
                 const Text('Story Highlights', style: TextStyle(fontSize: 18, fontWeight: FontWeight.w800)),
