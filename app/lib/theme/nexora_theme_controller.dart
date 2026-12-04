@@ -53,7 +53,7 @@ class NexoraThemeController extends ChangeNotifier {
 
   Future<void> refreshEntitlements() async {
     _unlockedThemeKeys.clear();
-    final user = Supabase.instance.instance.client.auth.currentUser;
+    final user = Supabase.instance.client.auth.currentUser;
     if (user == null) return;
     try {
       final rows = await Supabase.instance.client.from('store_entitlements')
