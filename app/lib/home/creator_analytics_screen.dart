@@ -11,7 +11,7 @@ class _CreatorAnalyticsScreenState extends State<CreatorAnalyticsScreen> {
   final db = Supabase.instance.client;
   bool loading = true;
   String? error;
-  int postCount = 0, followers = 0, following = 0, reactions = 0, comments = 0, videoCount = 0, videoViews = 0;
+  int postCount = 0, followers = 0, following = 0, reactions = 0, comments = 0, videoCount = 0;
 
   @override
   void initState() { super.initState(); load(); }
@@ -42,10 +42,6 @@ class _CreatorAnalyticsScreenState extends State<CreatorAnalyticsScreen> {
         reactions = List<Map<String, dynamic>>.from(stats[0]).length;
         comments = List<Map<String, dynamic>>.from(stats[1]).length;
       } else { reactions = 0; comments = 0; }
-      if (videoIds.isNotEmpty) {
-        final views = await db.from('video_views').select('video_id').inFilter('video_id', videoIds);
-        videoViews = List<Map<String, dynamic>>.from(views).length;
-      } else { videoViews = 0; }
     } catch (e) { error = e.toString(); }
     finally { if (mounted) setState(() { loading = false; }); }
   }
@@ -71,11 +67,10 @@ class _CreatorAnalyticsScreenState extends State<CreatorAnalyticsScreen> {
               _metric('Reactions', reactions, Icons.favorite_border),
               _metric('Comments', comments, Icons.mode_comment_outlined),
               _metric('Videos', videoCount, Icons.video_library_outlined),
-              _metric('Video views', videoViews, Icons.visibility_outlined),
             ],
           ),
           const SizedBox(height: 16),
-          Text('Counts reflect records currently available to your account. Reach, impressions, audience demographics and earnings are not yet tracked.',
+          Text('Counts reflect records currently available to your account. Video views, reach, impressions, audience demographics and earnings are not yet available in creator reporting.',
             style: TextStyle(fontSize: 12, color: Theme.of(context).colorScheme.onSurfaceVariant)),
         ])),
   );
