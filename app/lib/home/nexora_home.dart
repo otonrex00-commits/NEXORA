@@ -59,11 +59,26 @@ class _NexoraHomeState extends State<NexoraHome> {
                   builder: (_) => const WalletScreen())),
               icon: const Icon(Icons.account_balance_wallet_outlined),
             ),
-            IconButton(
-              tooltip: 'Notifications',
-              onPressed: () => Navigator.of(context).push(MaterialPageRoute<void>(
-                  builder: (_) => const NotificationScreen())),
-              icon: const Icon(Icons.notifications_none),
+            FutureBuilder<int>(
+              future: _unreadNotificationCount(),
+              builder: (context, snapshot) {
+                final count = snapshot.data ?? 0;
+                return IconButton(
+                  tooltip: count > 0 ? '$count unread notifications' : 'Notifications',
+                  onPressed: () => Navigator.of(context).push(MaterialPageRoute<void>(
+                      builder: (_) => const NotificationScreen())),
+                  icon: Stack(clipBehavior: Clip.none, children: [
+                    const Icon(Icons.notifications_none),
+                    if (count > 0) Positioned(right: -5, top: -5, child: Container(
+                      constraints: const BoxConstraints(minWidth: 16, minHeight: 16),
+                      padding: const EdgeInsets.symmetric(horizontal: 4, vertical: 1),
+                      decoration: BoxDecoration(color: const Color(0xFF8EA2FF), borderRadius: BorderRadius.circular(10)),
+                      child: Text(count > 9 ? '9+' : count.toString(),
+                        textAlign: TextAlign.center, style: const TextStyle(fontSize: 9, color: Colors.black, fontWeight: FontWeight.w800)),
+                    )),
+                  ]),
+                );
+              },
             ),
             PopupMenuButton<String>(
               tooltip: 'More',
@@ -180,6 +195,16 @@ class _NexoraHomeState extends State<NexoraHome> {
               ),
       );
     });
+  }
+
+  Future<int> _unreadNotificationCount() async {
+    try {
+      final uid = Supabase.instance.client.auth.currentUser?.id;
+      if (uid == null) return 0;
+      final rows = await Supabase.instance.client.from('notifications')
+        .select('id').eq('recipient_user_id', uid).filter('read_at', 'is', null).limit(50);
+      return List<Map<String, dynamic>>.from(rows).length;
+    } catch (_) { return 0; }
   }
 
   Future<void> _openCreateSheet() async {
