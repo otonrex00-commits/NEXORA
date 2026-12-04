@@ -100,7 +100,9 @@ class _WalletScreenState extends State<WalletScreen> {
         _biometricAvailable = biometricAvailable;
         _accessLoading = false;
       });
-      if (!configured) return;
+      if (!configured) {
+        return;
+      }
       if (biometricEnabled && biometricAvailable) {
         try {
           final ok = await _localAuth.authenticate(
