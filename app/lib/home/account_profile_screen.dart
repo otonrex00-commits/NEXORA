@@ -11,6 +11,7 @@ import 'creator_analytics_screen.dart';
 import 'profile_privacy_screen.dart';
 import 'story_highlights_screen.dart';
 import 'support_screen.dart';
+import 'stream_screen.dart';
 import '../../theme/theme_settings_screen.dart';
 
 class AccountProfileScreen extends StatefulWidget {
@@ -78,6 +79,7 @@ class _AccountProfileScreenState extends State<AccountProfileScreen> {
       case 'highlights': page = const StoryHighlightsScreen(); break;
       case 'themes': page = const ThemeSettingsScreen(); break;
       case 'support': page = const SupportScreen(); break;
+      case 'stream': page = const StreamScreen(); break;
       case 'signout':
         db.auth.signOut();
         return;
@@ -109,6 +111,7 @@ class _AccountProfileScreenState extends State<AccountProfileScreen> {
               PopupMenuItem(value: 'security', child: ListTile(dense: true, leading: Icon(Icons.shield_outlined), title: Text('Security center'))),
               PopupMenuItem(value: 'library', child: ListTile(dense: true, leading: Icon(Icons.bookmarks_outlined), title: Text('My library'))),
               PopupMenuItem(value: 'analytics', child: ListTile(dense: true, leading: Icon(Icons.insights_outlined), title: Text('Creator analytics'))),
+              PopupMenuItem(value: 'stream', child: ListTile(dense: true, leading: Icon(Icons.play_circle_outline), title: Text('Videos & Stream'))),
               PopupMenuItem(value: 'privacy', child: ListTile(dense: true, leading: Icon(Icons.lock_outline), title: Text('Profile & privacy'))),
               PopupMenuItem(value: 'highlights', child: ListTile(dense: true, leading: Icon(Icons.auto_awesome_outlined), title: Text('Story highlights'))),
               PopupMenuItem(value: 'themes', child: ListTile(dense: true, leading: Icon(Icons.palette_outlined), title: Text('Themes'))),
