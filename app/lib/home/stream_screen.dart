@@ -105,7 +105,7 @@ class _StreamScreenState extends State<StreamScreen> {
 
   @override
   Widget build(BuildContext context) => Scaffold(
-    appBar: AppBar(title: const Text('NEXORA STREAM')),
+    appBar: AppBar(title: const Text('NEXORA VIDEOS')),
     body: ListView(padding: const EdgeInsets.all(20), children: [
       const Text('Your videos and creator library', style: TextStyle(fontSize: 20, fontWeight: FontWeight.w800)),
       const SizedBox(height: 8),
