@@ -31,7 +31,7 @@ class _PublicProfileScreenState extends State<PublicProfileScreen> {
     setState(() { loading = true; error = null; });
     try {
       final data = await db.from('profiles')
-        .select('id,username,display_name,bio,avatar_path,cover_path,profile_theme,pinned_post_ids')
+        .select('id,username,display_name,bio,avatar_path,cover_path,profile_theme,pinned_post_ids,account_private')
         .eq('id', widget.userId).single();
       profile = Map<String, dynamic>.from(data);
       final results = await Future.wait([
@@ -60,9 +60,7 @@ class _PublicProfileScreenState extends State<PublicProfileScreen> {
       if (cover != null && cover.isNotEmpty) {
         coverUrl = await db.storage.from('nexora-media').createSignedUrl(cover, 1800);
       }
-      final privacy = await db.from('user_preferences').select('account_private')
-        .eq('user_id', widget.userId).maybeSingle();
-      privateAccount = privacy?['account_private'] == true;
+      privateAccount = profile?['account_private'] == true;
       final me = db.auth.currentUser?.id;
       if (me != null && me != widget.userId) {
         final relation = await db.from('follows').select('follower_user_id')
