@@ -108,10 +108,10 @@ class _DestinationScreenState extends State<DestinationScreen> {
   String feedPreference = 'for_you';
   late final Stream<List<Map<String, dynamic>>> pendingRequestsStream;
 
-  static const titles = ['PULSE', 'STREAM', 'CONNECT', 'LENS', 'ARCADE', 'DISCOVER'];
+  static const titles = ['PULSE', 'VIDEOS', 'CONNECT', 'LENS', 'ARCADE', 'DISCOVER'];
   static const descriptions = [
     'A thoughtful space for updates, people and communities.',
-    'A home for short-form and long-form video creators.',
+    'Watch full-length NEXORA videos and explore creator channels.',
     'Private conversations, groups, channels and calls.',
     'Capture, edit and share moments with your community.',
     'Games, challenges and friendly competition.',
