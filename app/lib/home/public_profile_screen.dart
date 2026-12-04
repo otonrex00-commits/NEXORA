@@ -253,7 +253,9 @@ class _PublicProfileScreenState extends State<PublicProfileScreen> {
               const SizedBox(height: 12),
               if (posts.isEmpty) const Padding(
                 padding: EdgeInsets.symmetric(vertical: 32),
-                child: Center(child: Text('No public posts yet')),
+                child: Center(child: Text(privateAccount && !isMe && !following
+                  ? 'This account is private. Request to follow to see posts.'
+                  : 'No public posts yet')),
               ),
               ...posts.map((post) => Card(
                 margin: const EdgeInsets.only(bottom: 12),
