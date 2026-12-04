@@ -2,8 +2,21 @@ import 'package:material_ui/material_ui.dart';
 import 'nexora_theme_controller.dart';
 import '../home/digital_store_screen.dart';
 
-class ThemeSettingsScreen extends StatelessWidget {
+class ThemeSettingsScreen extends StatefulWidget {
   const ThemeSettingsScreen({super.key});
+
+  @override
+  State<ThemeSettingsScreen> createState() => _ThemeSettingsScreenState();
+}
+
+class _ThemeSettingsScreenState extends State<ThemeSettingsScreen> {
+  @override
+  void initState() {
+    super.initState();
+    NexoraThemeController.instance.refreshEntitlements().then((_) {
+      if (mounted) setState(() {});
+    });
+  }
 
   static const _accents = <int>[
     0xFF6578F6,
@@ -111,14 +124,32 @@ class ThemeSettingsScreen extends StatelessWidget {
               ),
 
             ],
-            _themeTile(
-              context,
-              title: 'Premium Themes',
-              description: 'Exclusive designs from the NEXORA digital store.',
-              locked: true,
-              selected: false,
-              onTap: () => _showLocked(context, 'Premium Themes unlock after a verified store purchase.'),
-            ),
+            const SizedBox(height: 18),
+            Text('Premium home screen styles',
+              style: Theme.of(context).textTheme.titleLarge?.copyWith(fontWeight: FontWeight.w800)),
+            const SizedBox(height: 6),
+            Text('Luxury interface finishes for the NEXORA home screen and app surfaces. Preview each style before unlocking.',
+              style: Theme.of(context).textTheme.bodySmall),
+            const SizedBox(height: 12),
+            _premiumThemeTile(context, controller, NexoraThemeKind.diamond,
+              'Diamond', 'Ice glass, pale silver and cool blue highlights.',
+              const Color(0xFF8FBDE8), const Color(0xFFF1F6FC)),
+            _premiumThemeTile(context, controller, NexoraThemeKind.gold,
+              'Gold', 'Black stone surfaces with warm champagne-gold details.',
+              const Color(0xFFD6B15E), const Color(0xFF17130B)),
+            _premiumThemeTile(context, controller, NexoraThemeKind.obsidian,
+              'Obsidian', 'Deep black, graphite panels and polished silver.',
+              const Color(0xFFC5CCDA), const Color(0xFF080A0F)),
+            _premiumThemeTile(context, controller, NexoraThemeKind.aurora,
+              'Aurora', 'Midnight teal with subtle mint and violet accents.',
+              const Color(0xFF62D6C6), const Color(0xFF0B1720)),
+            const SizedBox(height: 12),
+            Card(child: ListTile(
+              leading: const Icon(Icons.phone_iphone_outlined),
+              title: const Text('Premium home screen display'),
+              subtitle: const Text('The selected premium style carries through the NEXORA main home screen, navigation, cards and controls. Phone launcher icons and wallpapers are separate OS features.'),
+              trailing: const Icon(Icons.workspace_premium_outlined),
+            )),
             const SizedBox(height: 20),
             const Divider(),
             const SizedBox(height: 10),
@@ -128,6 +159,114 @@ class ThemeSettingsScreen extends StatelessWidget {
             ),
           ],
         ),
+      ),
+    );
+  }
+
+  Widget _premiumThemeTile(
+    BuildContext context,
+    NexoraThemeController controller,
+    NexoraThemeKind kind,
+    String name,
+    String description,
+    Color accent,
+    Color surface,
+  ) {
+    final unlocked = controller.isUnlocked(kind);
+    final selected = controller.selected == kind;
+    return Card(
+      margin: const EdgeInsets.only(bottom: 10),
+      clipBehavior: Clip.antiAlias,
+      child: InkWell(
+        onTap: () => _previewPremium(context, controller, kind, name,
+          description, accent, surface, unlocked),
+        child: Padding(
+          padding: const EdgeInsets.all(12),
+          child: Row(children: [
+            Container(
+              width: 72, height: 64,
+              decoration: BoxDecoration(
+                color: surface,
+                borderRadius: BorderRadius.circular(12),
+                border: Border.all(color: accent.withValues(alpha: 0.75), width: 1.4),
+              ),
+              child: Padding(
+                padding: const EdgeInsets.all(8),
+                child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
+                  Container(height: 5, width: 28, decoration: BoxDecoration(color: accent, borderRadius: BorderRadius.circular(8))),
+                  const Spacer(),
+                  Row(children: [
+                    Expanded(child: Container(height: 18, decoration: BoxDecoration(color: accent.withValues(alpha: 0.22), borderRadius: BorderRadius.circular(5)))),
+                    const SizedBox(width: 4),
+                    Expanded(child: Container(height: 18, decoration: BoxDecoration(color: accent.withValues(alpha: 0.48), borderRadius: BorderRadius.circular(5)))),
+                  ]),
+                ]),
+              ),
+            ),
+            const SizedBox(width: 14),
+            Expanded(child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
+              Text('$name Theme', style: Theme.of(context).textTheme.titleMedium?.copyWith(fontWeight: FontWeight.w800)),
+              const SizedBox(height: 3),
+              Text(description, style: Theme.of(context).textTheme.bodySmall),
+              const SizedBox(height: 5),
+              Text(unlocked ? (selected ? 'ACTIVE' : 'UNLOCKED') : 'PREMIUM · PREVIEW',
+                style: Theme.of(context).textTheme.labelSmall?.copyWith(
+                  color: accent, fontWeight: FontWeight.w900, letterSpacing: 1.0)),
+            ])),
+            Icon(unlocked ? (selected ? Icons.check_circle : Icons.chevron_right) : Icons.lock_outline),
+          ]),
+        ),
+      ),
+    );
+  }
+
+  Future<void> _previewPremium(
+    BuildContext context,
+    NexoraThemeController controller,
+    NexoraThemeKind kind,
+    String name,
+    String description,
+    Color accent,
+    Color surface,
+    bool unlocked,
+  ) async {
+    await showDialog<void>(
+      context: context,
+      builder: (dialogContext) => AlertDialog(
+        title: Text('$name Theme preview'),
+        content: Container(
+          width: 320,
+          padding: const EdgeInsets.all(16),
+          decoration: BoxDecoration(
+            color: surface,
+            borderRadius: BorderRadius.circular(18),
+            border: Border.all(color: accent, width: 1.2),
+          ),
+          child: Column(mainAxisSize: MainAxisSize.min, crossAxisAlignment: CrossAxisAlignment.start, children: [
+            Text('NEXORA', style: TextStyle(color: accent, fontSize: 18, fontWeight: FontWeight.w900, letterSpacing: 2)),
+            const SizedBox(height: 12),
+            Container(height: 44, decoration: BoxDecoration(color: accent.withValues(alpha: 0.18), borderRadius: BorderRadius.circular(10))),
+            const SizedBox(height: 8),
+            Text('Home screen preview', style: TextStyle(color: name == 'Diamond' ? const Color(0xFF182235) : Colors.white, fontWeight: FontWeight.w700)),
+            const SizedBox(height: 4),
+            Text(description, style: TextStyle(color: name == 'Diamond' ? const Color(0xFF526078) : Colors.white70)),
+          ]),
+        ),
+        actions: [
+          TextButton(onPressed: () => Navigator.pop(dialogContext), child: const Text('Close')),
+          FilledButton(
+            onPressed: unlocked ? () async {
+              final applied = await controller.select(kind);
+              if (dialogContext.mounted) Navigator.pop(dialogContext);
+              if (mounted && applied) setState(() {});
+            } : () {
+              Navigator.pop(dialogContext);
+              Navigator.of(context).push(MaterialPageRoute<void>(
+                builder: (_) => const DigitalStoreScreen()));
+            },
+            child: Text(unlocked ? 'Apply theme' : 'View in Store'),
+          ),
+        ],
       ),
     );
   }
