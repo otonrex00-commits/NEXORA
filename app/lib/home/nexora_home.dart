@@ -90,7 +90,7 @@ class _NexoraHomeState extends State<NexoraHome> {
           tooltip: 'Create',
           onPressed: _openCreateSheet,
           child: const Icon(Icons.add),
-        ),
+        ) : null,
         body: desktop
             ? Row(children: [
                 NavigationRail(
