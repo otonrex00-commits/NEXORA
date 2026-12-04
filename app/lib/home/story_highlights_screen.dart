@@ -68,7 +68,13 @@ class _StoryHighlightsScreenState extends State<StoryHighlightsScreen> {
           return CheckboxListTile(value: selected.contains(id),
             title: Text((story['caption'] ?? 'Story').toString(), maxLines: 1, overflow: TextOverflow.ellipsis),
             subtitle: Text(expired ? 'Expired story' : 'Active story'),
-            onChanged: (v) => refresh(() { if (v == true) selected.add(id); else selected.remove(id); }));
+            onChanged: (v) => refresh(() {
+              if (v == true) {
+                selected.add(id);
+              } else {
+                selected.remove(id);
+              }
+            }));
         }).toList())),
         actions: [
           TextButton(onPressed: () => Navigator.pop(ctx), child: const Text('Cancel')),
