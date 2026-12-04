@@ -11,7 +11,9 @@ class PublicProfileScreen extends StatefulWidget {
 class _PublicProfileScreenState extends State<PublicProfileScreen> {
   final db = Supabase.instance.client;
   Map<String, dynamic>? profile;
-  List<Map<String, dynamic>> posts = [];
+  List<Map<String, dynamic>> posts = [], highlights = [];
+  Set<String> pinnedIds = {};
+  String? coverUrl;
   String? avatarUrl;
   bool loading = true;
   bool following = false;
@@ -36,10 +38,26 @@ class _PublicProfileScreenState extends State<PublicProfileScreen> {
         db.from('posts').select('id,body,media_paths,created_at')
           .eq('author_user_id', widget.userId).eq('visibility', 'public')
           .order('created_at', ascending: false).limit(30),
+        db.from('story_highlights').select('id,title,cover_path')
+          .eq('owner_user_id', widget.userId).order('created_at', ascending: false),
+        db.from('user_preferences').select('profile_cover_path,pinned_post_ids,profile_theme')
+          .eq('user_id', widget.userId).maybeSingle(),
       ]);
       followers = List<Map<String, dynamic>>.from(results[0]).length;
       followingCount = List<Map<String, dynamic>>.from(results[1]).length;
       posts = List<Map<String, dynamic>>.from(results[2]);
+      highlights = List<Map<String, dynamic>>.from(results[3]);
+      final prefs = results[4] as Map<String, dynamic>?;
+      pinnedIds = Set<String>.from(List<dynamic>.from(prefs?['pinned_post_ids'] ?? []).map((v) => v.toString()));
+      posts.sort((a, b) {
+        final ap = pinnedIds.contains(a['id'].toString()) ? 0 : 1;
+        final bp = pinnedIds.contains(b['id'].toString()) ? 0 : 1;
+        return ap.compareTo(bp);
+      });
+      final cover = prefs?['profile_cover_path']?.toString();
+      if (cover != null && cover.isNotEmpty) {
+        coverUrl = await db.storage.from('nexora-media').createSignedUrl(cover, 1800);
+      }
       final me = db.auth.currentUser?.id;
       if (me != null && me != widget.userId) {
         final relation = await db.from('follows').select('follower_user_id')
@@ -88,6 +106,11 @@ class _PublicProfileScreenState extends State<PublicProfileScreen> {
         : RefreshIndicator(onRefresh: load, child: ListView(
             padding: const EdgeInsets.fromLTRB(20, 24, 20, 32),
             children: [
+              if (coverUrl != null) ClipRRect(
+                borderRadius: BorderRadius.circular(18),
+                child: Image.network(coverUrl!, height: 150, width: double.infinity, fit: BoxFit.cover),
+              ),
+              const SizedBox(height: 14),
               Center(child: Column(children: [
                 CircleAvatar(radius: 46, backgroundImage: avatarUrl == null ? null : NetworkImage(avatarUrl!),
                   child: avatarUrl == null ? const Icon(Icons.person_outline, size: 42) : null),
@@ -114,6 +137,22 @@ class _PublicProfileScreenState extends State<PublicProfileScreen> {
                   )),
                 ],
               ])),
+              if (highlights.isNotEmpty) ...[
+                const SizedBox(height: 24),
+                const Text('Story Highlights', style: TextStyle(fontSize: 18, fontWeight: FontWeight.w800)),
+                const SizedBox(height: 10),
+                SizedBox(height: 90, child: ListView(scrollDirection: Axis.horizontal,
+                  children: highlights.map((item) => Padding(
+                    padding: const EdgeInsets.only(right: 12),
+                    child: Column(children: [
+                      CircleAvatar(radius: 28, child: const Icon(Icons.auto_awesome_outlined)),
+                      const SizedBox(height: 6),
+                      SizedBox(width: 76, child: Text(item['title'].toString(), textAlign: TextAlign.center,
+                        maxLines: 1, overflow: TextOverflow.ellipsis, style: const TextStyle(fontSize: 11))),
+                    ]),
+                  )).toList(),
+                )),
+              ],
               const SizedBox(height: 28),
               const Text('Posts', style: TextStyle(fontSize: 18, fontWeight: FontWeight.w800)),
               const SizedBox(height: 12),
@@ -126,6 +165,10 @@ class _PublicProfileScreenState extends State<PublicProfileScreen> {
                 child: Padding(padding: const EdgeInsets.all(16), child: Column(
                   crossAxisAlignment: CrossAxisAlignment.start,
                   children: [
+                    if (pinnedIds.contains(post['id'].toString()))
+                      const Padding(padding: EdgeInsets.only(bottom: 8),
+                        child: Row(children: [Icon(Icons.push_pin, size: 14), SizedBox(width: 5), Text('Pinned', style: TextStyle(fontSize: 12))])),
+
                     if ((post['body'] ?? '').toString().isNotEmpty) Text(post['body'].toString()),
                     ...((post['media_paths'] as List<dynamic>? ?? const []).map((path) =>
                       Padding(padding: const EdgeInsets.only(top: 10), child: FutureBuilder<String>(
