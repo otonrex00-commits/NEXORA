@@ -16,15 +16,15 @@ class NexoraHome extends StatefulWidget {
 }
 
 class _NexoraHomeState extends State<NexoraHome> {
-  int selected = 1;
+  int selected = 0;
   static const sections = [
+    ('Home', Icons.home_outlined),
     ('Shorts', Icons.smart_display_outlined),
-    ('Home', Icons.dynamic_feed_outlined),
+    ('Explore', Icons.explore_outlined),
     ('Videos', Icons.play_circle_outline),
     ('Connect', Icons.forum_outlined),
     ('Lens', Icons.camera_alt_outlined),
     ('Arcade', Icons.sports_esports_outlined),
-    ('Explore', Icons.explore_outlined),
   ];
 
   @override
@@ -32,9 +32,12 @@ class _NexoraHomeState extends State<NexoraHome> {
     return LayoutBuilder(builder: (context, constraints) {
       final desktop = constraints.maxWidth >= 900;
       final content = SafeArea(
-        child: selected == 0
+        child: selected == 1
             ? const ShortsScreen(key: ValueKey('shorts'))
-            : DestinationScreen(key: ValueKey(selected), index: selected == 1 ? 0 : selected == 2 ? 1 : selected == 3 ? 2 : selected == 4 ? 3 : selected == 5 ? 4 : 5),
+            : DestinationScreen(
+                key: ValueKey(selected),
+                index: selected == 0 ? 0 : selected == 2 ? 5 : selected == 3 ? 1 : selected == 4 ? 2 : selected == 5 ? 3 : 4,
+              ),
       );
       return Scaffold(
         appBar: AppBar(
@@ -118,9 +121,9 @@ class _NexoraHomeState extends State<NexoraHome> {
                 ],
               ),
               child: Row(children: [
-                _mobileItem(0, Icons.smart_display_outlined, 'Shorts'),
-                _mobileItem(1, Icons.home_outlined, 'Home'),
-                _mobileItem(6, Icons.explore_outlined, 'Explore'),
+                _mobileItem(0, Icons.home_outlined, 'Home'),
+                _mobileItem(1, Icons.smart_display_outlined, 'Shorts'),
+                _mobileItem(2, Icons.explore_outlined, 'Explore'),
                 Expanded(child: Center(child: SizedBox(
                   width: 48, height: 44,
                   child: FilledButton(
@@ -134,8 +137,8 @@ class _NexoraHomeState extends State<NexoraHome> {
                     child: const Icon(Icons.add, size: 26),
                   ),
                 ))),
-                _mobileItem(3, Icons.chat_bubble_outline, 'Connect'),
-                _mobileItem(2, Icons.play_circle_outline, 'Videos'),
+                _mobileItem(4, Icons.chat_bubble_outline, 'Connect'),
+                _mobileItem(3, Icons.play_circle_outline, 'Videos'),
                 Expanded(child: InkWell(
                   borderRadius: BorderRadius.circular(18),
                   onTap: () => Navigator.of(context).push(MaterialPageRoute<void>(builder: (_) => const AccountProfileScreen())),
@@ -202,13 +205,13 @@ class _NexoraHomeState extends State<NexoraHome> {
         await Navigator.of(context).push(MaterialPageRoute<void>(builder: (_) => const StreamScreen()));
         break;
       case 'lens':
-        setState(() => selected = 3);
+        setState(() => selected = 5);
         break;
       case 'arcade':
-        setState(() => selected = 4);
+        setState(() => selected = 6);
         break;
       case 'discover':
-        setState(() => selected = 5);
+        setState(() => selected = 2);
         break;
       case 'events':
         await Navigator.of(context).push(MaterialPageRoute<void>(builder: (_) => const EventsScreen()));
