@@ -103,14 +103,14 @@ class NexoraThemeController extends ChangeNotifier {
   ThemeData get themeData {
     final premiumAccents = <NexoraThemeKind, Color>{
       NexoraThemeKind.diamond: const Color(0xFF8FBDE8),
-      NexoraThemeKind.gold: const Color(0xFFD6B15E),
-      NexoraThemeKind.obsidian: const Color(0xFFC5CCDA),
+      NexoraThemeKind.gold: NexoraDesignTokens.accent,
+      NexoraThemeKind.obsidian: NexoraDesignTokens.accentHighlight,
       NexoraThemeKind.aurora: const Color(0xFF62D6C6),
     };
     final premiumSurfaces = <NexoraThemeKind, Color>{
       NexoraThemeKind.diamond: const Color(0xFFF1F6FC),
-      NexoraThemeKind.gold: const Color(0xFF17130B),
-      NexoraThemeKind.obsidian: const Color(0xFF080A0F),
+      NexoraThemeKind.gold: NexoraDesignTokens.secondaryBackground,
+      NexoraThemeKind.obsidian: NexoraDesignTokens.secondaryBackground,
       NexoraThemeKind.aurora: const Color(0xFF0B1720),
     };
     final isPremiumLight = _selected == NexoraThemeKind.diamond;
@@ -118,20 +118,29 @@ class NexoraThemeController extends ChangeNotifier {
       ? isPremiumLight : _isLight;
     final accent = premiumAccents[_selected] ?? (_selected == NexoraThemeKind.myTheme
       ? Color(_myAccent)
-      : (lightAppearance ? const Color(0xFF3159C8) : NexoraDesignTokens.electricBlue));
+      : (lightAppearance ? const Color(0xFF8A6735) : NexoraDesignTokens.accent));
     final scheme = ColorScheme.fromSeed(
       seedColor: accent,
       brightness: lightAppearance ? Brightness.light : Brightness.dark,
     ).copyWith(
       primary: accent,
-      secondary: lightAppearance ? const Color(0xFF6655A8) : NexoraDesignTokens.violet,
-      surface: premiumSurfaces[_selected] ?? (lightAppearance ? NexoraDesignTokens.lightSurface : NexoraDesignTokens.darkSurface),
+      secondary: lightAppearance ? const Color(0xFF8A6735) : NexoraDesignTokens.accentHighlight,
+      tertiary: lightAppearance ? const Color(0xFF72572F) : NexoraDesignTokens.accent,
+      surface: premiumSurfaces[_selected] ?? (lightAppearance ? NexoraDesignTokens.lightSurface : NexoraDesignTokens.card),
+      surfaceContainerLowest: lightAppearance ? Colors.white : NexoraDesignTokens.background,
+      surfaceContainerLow: lightAppearance ? NexoraDesignTokens.lightBackground : NexoraDesignTokens.secondaryBackground,
+      surfaceContainer: lightAppearance ? NexoraDesignTokens.lightRaised : NexoraDesignTokens.card,
+      surfaceContainerHigh: lightAppearance ? NexoraDesignTokens.lightRaised : NexoraDesignTokens.elevated,
+      surfaceContainerHighest: lightAppearance ? const Color(0xFFE8E5DF) : NexoraDesignTokens.elevated,
+      outline: lightAppearance ? const Color(0xFFD4D0C8) : NexoraDesignTokens.border,
+      outlineVariant: lightAppearance ? const Color(0xFFE6E2DA) : NexoraDesignTokens.border,
       onSurface: lightAppearance ? NexoraDesignTokens.lightText : NexoraDesignTokens.softWhite,
       onSurfaceVariant: lightAppearance ? NexoraDesignTokens.mutedText : NexoraDesignTokens.darkMutedText,
     );
 
     return ThemeData(
       useMaterial3: true,
+      fontFamily: 'Inter',
       brightness: lightAppearance ? Brightness.light : Brightness.dark,
       colorScheme: scheme,
       textTheme: (lightAppearance ? ThemeData.light().textTheme : ThemeData.dark().textTheme)
@@ -139,29 +148,42 @@ class NexoraThemeController extends ChangeNotifier {
           .copyWith(
             bodyLarge: (lightAppearance ? ThemeData.light().textTheme.bodyLarge : ThemeData.dark().textTheme.bodyLarge)
                 ?.copyWith(fontWeight: FontWeight.w600),
-            bodyMedium: (_isLight ? ThemeData.light().textTheme.bodyMedium : ThemeData.dark().textTheme.bodyMedium)
+            bodyMedium: (lightAppearance ? ThemeData.light().textTheme.bodyMedium : ThemeData.dark().textTheme.bodyMedium)
                 ?.copyWith(fontWeight: FontWeight.w600),
-            labelLarge: (_isLight ? ThemeData.light().textTheme.labelLarge : ThemeData.dark().textTheme.labelLarge)
+            labelLarge: (lightAppearance ? ThemeData.light().textTheme.labelLarge : ThemeData.dark().textTheme.labelLarge)
                 ?.copyWith(fontWeight: FontWeight.w700),
-            labelMedium: (_isLight ? ThemeData.light().textTheme.labelMedium : ThemeData.dark().textTheme.labelMedium)
+            labelMedium: (lightAppearance ? ThemeData.light().textTheme.labelMedium : ThemeData.dark().textTheme.labelMedium)
                 ?.copyWith(fontWeight: FontWeight.w700),
-            bodySmall: (_isLight ? ThemeData.light().textTheme.bodySmall : ThemeData.dark().textTheme.bodySmall)
+            bodySmall: (lightAppearance ? ThemeData.light().textTheme.bodySmall : ThemeData.dark().textTheme.bodySmall)
                 ?.copyWith(color: scheme.onSurfaceVariant, fontWeight: FontWeight.w600),
-            labelSmall: (_isLight ? ThemeData.light().textTheme.labelSmall : ThemeData.dark().textTheme.labelSmall)
+            labelSmall: (lightAppearance ? ThemeData.light().textTheme.labelSmall : ThemeData.dark().textTheme.labelSmall)
                 ?.copyWith(color: scheme.onSurfaceVariant, fontWeight: FontWeight.w700),
-            titleSmall: (_isLight ? ThemeData.light().textTheme.titleSmall : ThemeData.dark().textTheme.titleSmall)
+            titleSmall: (lightAppearance ? ThemeData.light().textTheme.titleSmall : ThemeData.dark().textTheme.titleSmall)
                 ?.copyWith(fontWeight: FontWeight.w700),
-            titleMedium: (_isLight ? ThemeData.light().textTheme.titleMedium : ThemeData.dark().textTheme.titleMedium)
+            titleMedium: (lightAppearance ? ThemeData.light().textTheme.titleMedium : ThemeData.dark().textTheme.titleMedium)
                 ?.copyWith(fontWeight: FontWeight.w700),
-            titleLarge: (_isLight ? ThemeData.light().textTheme.titleLarge : ThemeData.dark().textTheme.titleLarge)
+            titleLarge: (lightAppearance ? ThemeData.light().textTheme.titleLarge : ThemeData.dark().textTheme.titleLarge)
                 ?.copyWith(fontWeight: FontWeight.w800),
-            headlineSmall: (_isLight ? ThemeData.light().textTheme.headlineSmall : ThemeData.dark().textTheme.headlineSmall)
+            headlineSmall: (lightAppearance ? ThemeData.light().textTheme.headlineSmall : ThemeData.dark().textTheme.headlineSmall)
                 ?.copyWith(fontWeight: FontWeight.w800),
           ),
       scaffoldBackgroundColor: premiumSurfaces[_selected] ?? (lightAppearance
         ? NexoraDesignTokens.lightBackground
         : NexoraDesignTokens.black),
-      dividerColor: lightAppearance ? const Color(0xFFDCE2EC) : const Color(0xFF2A3448),
+      dividerColor: lightAppearance ? const Color(0xFFE6E2DA) : NexoraDesignTokens.border,
+      iconTheme: IconThemeData(color: lightAppearance ? const Color(0xFF595959) : NexoraDesignTokens.textSecondary),
+      filledButtonTheme: FilledButtonThemeData(style: FilledButton.styleFrom(
+        backgroundColor: lightAppearance ? const Color(0xFF8A6735) : NexoraDesignTokens.accent,
+        foregroundColor: const Color(0xFF080808),
+        minimumSize: const Size(44, 48),
+        shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(14)),
+        textStyle: const TextStyle(fontWeight: FontWeight.w700),
+      )),
+      outlinedButtonTheme: OutlinedButtonThemeData(style: OutlinedButton.styleFrom(
+        minimumSize: const Size(44, 48),
+        side: BorderSide(color: lightAppearance ? const Color(0xFFD4D0C8) : NexoraDesignTokens.border),
+        shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(14)),
+      )),
       appBarTheme: AppBarTheme(
         backgroundColor: premiumSurfaces[_selected] ?? (lightAppearance
           ? NexoraDesignTokens.lightBackground
@@ -183,15 +205,24 @@ class NexoraThemeController extends ChangeNotifier {
         shape: RoundedRectangleBorder(
           borderRadius: BorderRadius.circular(NexoraDesignTokens.radiusMedium),
           side: BorderSide(
-            color: lightAppearance ? const Color(0xFFE2E7EF) : const Color(0xFF273247),
+            color: lightAppearance ? const Color(0xFFE6E2DA) : NexoraDesignTokens.border,
           ),
         ),
       ),
       inputDecorationTheme: InputDecorationTheme(
         filled: true,
-        fillColor: lightAppearance ? const Color(0xFFFFFFFF) : NexoraDesignTokens.charcoal,
+        fillColor: lightAppearance ? const Color(0xFFFFFFFF) : NexoraDesignTokens.card,
         border: OutlineInputBorder(
           borderRadius: BorderRadius.circular(NexoraDesignTokens.radiusSmall),
+          borderSide: BorderSide(color: lightAppearance ? const Color(0xFFD4D0C8) : NexoraDesignTokens.border),
+        ),
+        enabledBorder: OutlineInputBorder(
+          borderRadius: BorderRadius.circular(NexoraDesignTokens.radiusSmall),
+          borderSide: BorderSide(color: lightAppearance ? const Color(0xFFD4D0C8) : NexoraDesignTokens.border),
+        ),
+        focusedBorder: OutlineInputBorder(
+          borderRadius: BorderRadius.circular(NexoraDesignTokens.radiusSmall),
+          borderSide: BorderSide(color: accent, width: 1.6),
         ),
       ),
     );
