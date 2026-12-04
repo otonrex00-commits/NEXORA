@@ -2,6 +2,7 @@ import 'package:material_ui/material_ui.dart';
 import 'package:supabase_flutter/supabase_flutter.dart';
 import 'public_profile_screen.dart';
 import 'profile_privacy_screen.dart';
+import 'message_requests_screen.dart';
 
 class NotificationScreen extends StatefulWidget {
   const NotificationScreen({super.key});
@@ -13,6 +14,7 @@ class _NotificationScreenState extends State<NotificationScreen> {
   bool loading = true;
   String? error;
   List<Map<String, dynamic>> items = [];
+  int pendingMessageRequests = 0;
   @override
   void initState() { super.initState(); load(); }
 
@@ -24,6 +26,10 @@ class _NotificationScreenState extends State<NotificationScreen> {
         .eq('recipient_user_id', Supabase.instance.client.auth.currentUser!.id)
         .order('created_at', ascending: false).limit(100);
       items = List<Map<String, dynamic>>.from(data);
+      final requests = await Supabase.instance.client.from('message_requests')
+        .select('id').eq('recipient_user_id', Supabase.instance.client.auth.currentUser!.id)
+        .eq('status', 'pending');
+      pendingMessageRequests = List<Map<String, dynamic>>.from(requests).length;
     } catch (e) { error = e.toString(); }
     finally { if (mounted) setState(() { loading = false; }); }
   }
@@ -59,19 +65,39 @@ class _NotificationScreenState extends State<NotificationScreen> {
     body: RefreshIndicator(onRefresh: load, child: loading
       ? const Center(child: CircularProgressIndicator())
       : error != null ? Center(child: Text(error!))
-      : items.isEmpty ? const Center(child: Text('You are all caught up.'))
-      : ListView.builder(padding: const EdgeInsets.all(12), itemCount: items.length,
-        itemBuilder: (context, index) {
-          final item = items[index];
-          final unread = item['read_at'] == null;
-          return Card(child: ListTile(
-            onTap: () => openNotification(item),
-            leading: Icon(unread ? Icons.notifications_active_outlined : Icons.notifications_none,
-              color: unread ? const Color(0xFF9BAAFF) : Theme.of(context).colorScheme.onSurfaceVariant),
-            title: Text((item['title'] ?? item['notification_type'] ?? 'Update').toString()),
-            subtitle: Text((item['body'] ?? '').toString()),
-            trailing: unread ? const Icon(Icons.circle, size: 8, color: Color(0xFF9BAAFF)) : null,
-          ));
-        })),
+      : ListView(padding: const EdgeInsets.all(12), children: [
+          if (pendingMessageRequests > 0)
+            Card(child: ListTile(
+              onTap: () async {
+                await Navigator.of(context).push(MaterialPageRoute<void>(
+                  builder: (_) => const MessageRequestsScreen()));
+                await load();
+              },
+              leading: const Icon(Icons.mark_chat_unread_outlined, color: Color(0xFF9BAAFF)),
+              title: const Text('New message requests'),
+              subtitle: Text('$pendingMessageRequests pending request${pendingMessageRequests == 1 ? '' : 's'} need your review'),
+              trailing: Container(
+                constraints: const BoxConstraints(minWidth: 24, minHeight: 24),
+                padding: const EdgeInsets.symmetric(horizontal: 7, vertical: 3),
+                decoration: BoxDecoration(color: const Color(0xFF9BAAFF), borderRadius: BorderRadius.circular(20)),
+                alignment: Alignment.center,
+                child: Text('$pendingMessageRequests', style: const TextStyle(
+                  color: Color(0xFF10131B), fontSize: 12, fontWeight: FontWeight.w800)),
+              ),
+            )),
+          if (items.isEmpty && pendingMessageRequests == 0)
+            const Padding(padding: EdgeInsets.only(top: 100), child: Center(child: Text('You are all caught up.'))),
+          ...items.map((item) {
+            final unread = item['read_at'] == null;
+            return Card(child: ListTile(
+              onTap: () => openNotification(item),
+              leading: Icon(unread ? Icons.notifications_active_outlined : Icons.notifications_none,
+                color: unread ? const Color(0xFF9BAAFF) : Theme.of(context).colorScheme.onSurfaceVariant),
+              title: Text((item['title'] ?? item['notification_type'] ?? 'Update').toString()),
+              subtitle: Text((item['body'] ?? '').toString()),
+              trailing: unread ? const Icon(Icons.circle, size: 8, color: Color(0xFF9BAAFF)) : null,
+            ));
+          }),
+        ])),
   );
 }
