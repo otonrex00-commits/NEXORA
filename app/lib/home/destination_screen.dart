@@ -225,7 +225,9 @@ class _DestinationScreenState extends State<DestinationScreen> {
         'visibility': 'public',
       }).select('id').single();
       composer.clear();
-      if (mounted) setState(() => _postImage = null);
+      if (mounted) {
+        setState(() => _postImage = null);
+      }
       await load();
       if (mounted) {
         ScaffoldMessenger.of(context).showSnackBar(
