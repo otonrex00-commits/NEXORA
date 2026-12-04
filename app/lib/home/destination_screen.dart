@@ -10,6 +10,7 @@ import 'lens_screen.dart';
 import 'arcade_screen.dart';
 import 'stream_screen.dart';
 import 'group_conversation_screen.dart';
+import 'public_profile_screen.dart';
 
 final db = Supabase.instance.client;
 
@@ -331,6 +332,43 @@ class _DestinationScreenState extends State<DestinationScreen> {
     }
   }
 
+  Future<void> openMemberProfile(String userId) async {
+    await Navigator.of(context).push(MaterialPageRoute<void>(
+      builder: (_) => PublicProfileScreen(userId: userId),
+    ));
+  }
+
+  Future<void> choosePostReaction(String postId) async {
+    const reactions = <String, String>{
+      'like': 'Like', 'love': 'Love', 'laugh': 'Laugh',
+      'wow': 'Wow', 'support': 'Support',
+    };
+    final selected = await showModalBottomSheet<String>(
+      context: context,
+      showDragHandle: true,
+      builder: (ctx) => SafeArea(child: Padding(
+        padding: const EdgeInsets.fromLTRB(16, 8, 16, 24),
+        child: Column(mainAxisSize: MainAxisSize.min, children: [
+          const Text('React to this post', style: TextStyle(fontSize: 18, fontWeight: FontWeight.w800)),
+          const SizedBox(height: 12),
+          Wrap(spacing: 8, runSpacing: 8, children: reactions.entries.map((entry) =>
+            ActionChip(label: Text(entry.value), onPressed: () => Navigator.pop(ctx, entry.key)),
+          ).toList()),
+        ]),
+      )),
+    );
+    if (selected == null) return;
+    try {
+      await db.from('post_reactions').upsert({
+        'post_id': postId, 'user_id': db.auth.currentUser!.id,
+        'reaction': selected,
+      }, onConflict: 'post_id,user_id');
+      if (mounted) setState(() {});
+    } catch (e) {
+      if (mounted) setState(() => error = e.toString());
+    }
+  }
+
   Future<void> reportPost(String postId) async {
     await reportNexoraContent(
       context,
@@ -552,10 +590,10 @@ class _DestinationScreenState extends State<DestinationScreen> {
         child: Padding(padding: const EdgeInsets.all(16), child: Column(
           crossAxisAlignment: CrossAxisAlignment.start, children: [
             Row(children: [
-              _profileAvatar(profile['avatar_path']?.toString()),
+              InkWell(onTap: () => openMemberProfile(row['author_user_id'].toString()), child: _profileAvatar(profile['avatar_path']?.toString())),
               const SizedBox(width: 12),
               Expanded(child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
-                Text(name, style: const TextStyle(fontWeight: FontWeight.w700)),
+                InkWell(onTap: () => openMemberProfile(row['author_user_id'].toString()), child: Text(name, style: const TextStyle(fontWeight: FontWeight.w700))),
                 if ((profile['username'] ?? '').toString().isNotEmpty)
                   Text('@${profile['username']}', style: TextStyle(color: Theme.of(context).colorScheme.onSurfaceVariant, fontSize: 12, fontWeight: FontWeight.w600)),
               ])),
@@ -591,8 +629,11 @@ class _DestinationScreenState extends State<DestinationScreen> {
             Text(_date(row['created_at']), style: TextStyle(color: Theme.of(context).colorScheme.onSurfaceVariant, fontSize: 12, fontWeight: FontWeight.w600)),
             const Divider(height: 20),
             Row(children: [
-              TextButton.icon(onPressed: () => toggleLike(row['id'].toString()),
-                icon: const Icon(Icons.thumb_up_alt_outlined, size: 18), label: const Text('Like')),
+              GestureDetector(
+                onLongPress: () => choosePostReaction(row['id'].toString()),
+                child: TextButton.icon(onPressed: () => toggleLike(row['id'].toString()),
+                  icon: const Icon(Icons.thumb_up_alt_outlined, size: 18), label: const Text('Like')),
+              ),
               TextButton.icon(onPressed: () => Navigator.of(context).push(MaterialPageRoute<void>(builder: (_) =>
                 PostCommentsScreen(postId: row['id'].toString()))),
                 icon: const Icon(Icons.mode_comment_outlined, size: 18), label: const Text('Comment')),
