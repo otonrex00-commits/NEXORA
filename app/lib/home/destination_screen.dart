@@ -778,10 +778,10 @@ class _DestinationScreenState extends State<DestinationScreen> {
                 return Padding(
                   padding: const EdgeInsets.only(bottom: 8),
                   child: Row(children: [
-                    Text('${stats['likes'] ?? 0} likes',
+                    Text('${stats['likes'] ?? 0} ${(stats['likes'] ?? 0) == 1 ? 'like' : 'likes'}',
                       style: Theme.of(context).textTheme.bodySmall),
                     const SizedBox(width: 14),
-                    Text('${stats['comments'] ?? 0} comments',
+                    Text('${stats['comments'] ?? 0} ${(stats['comments'] ?? 0) == 1 ? 'comment' : 'comments'}',
                       style: Theme.of(context).textTheme.bodySmall),
                   ]),
                 );
