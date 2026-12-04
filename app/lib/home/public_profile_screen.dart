@@ -17,6 +17,8 @@ class _PublicProfileScreenState extends State<PublicProfileScreen> {
   String? avatarUrl;
   bool loading = true;
   bool following = false;
+  bool privateAccount = false;
+  bool requestSent = false;
   bool updatingFollow = false;
   int followers = 0;
   int followingCount = 0;
@@ -58,6 +60,9 @@ class _PublicProfileScreenState extends State<PublicProfileScreen> {
       if (cover != null && cover.isNotEmpty) {
         coverUrl = await db.storage.from('nexora-media').createSignedUrl(cover, 1800);
       }
+      final privacy = await db.from('user_preferences').select('account_private')
+        .eq('user_id', widget.userId).maybeSingle();
+      privateAccount = privacy?['account_private'] == true;
       final me = db.auth.currentUser?.id;
       if (me != null && me != widget.userId) {
         final relation = await db.from('follows').select('follower_user_id')
@@ -77,7 +82,14 @@ class _PublicProfileScreenState extends State<PublicProfileScreen> {
     if (me == null || me == widget.userId || updatingFollow) return;
     setState(() => updatingFollow = true);
     try {
-      if (following) {
+      if (privateAccount && !following) {
+        if (!requestSent) {
+          await db.from('follow_requests').insert({
+            'requester_user_id': me, 'target_user_id': widget.userId,
+          });
+          requestSent = true;
+        }
+      } else if (following) {
         await db.from('follows').delete()
           .eq('follower_user_id', me).eq('followed_user_id', widget.userId);
         following = false;
@@ -133,7 +145,7 @@ class _PublicProfileScreenState extends State<PublicProfileScreen> {
                   const SizedBox(height: 18),
                   SizedBox(width: 180, child: FilledButton(
                     onPressed: updatingFollow ? null : toggleFollow,
-                    child: Text(updatingFollow ? 'Please wait...' : following ? 'Following' : 'Follow'),
+                    child: Text(updatingFollow ? 'Please wait...' : following ? 'Following' : requestSent ? 'Requested' : privateAccount ? 'Request to follow' : 'Follow'),
                   )),
                 ],
               ])),
