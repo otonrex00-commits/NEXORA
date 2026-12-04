@@ -213,7 +213,8 @@ class _MessageRequestsScreenState extends State<MessageRequestsScreen> {
                         },
                       ),
       )),
-    ]);
+      ]),
+    );
   }
 
   String _date(dynamic value) {
