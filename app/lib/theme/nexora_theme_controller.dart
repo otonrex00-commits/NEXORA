@@ -14,7 +14,7 @@ class NexoraThemeController extends ChangeNotifier {
   static const _lightKey = 'nexora.color_mode_light';
 
   NexoraThemeKind _selected = NexoraThemeKind.defaultTheme;
-  int _myAccent = 0xFF8293FF;
+  int _myAccent = 0xFFC9A96E;
   bool _isLight = false;
   final Set<String> _unlockedThemeKeys = <String>{};
 
@@ -39,7 +39,7 @@ class NexoraThemeController extends ChangeNotifier {
     final saved = prefs.getString(_themeKey);
     final parsed = NexoraThemeKind.values.where((v) => v.name == saved);
     _selected = parsed.isEmpty ? NexoraThemeKind.defaultTheme : parsed.first;
-    _myAccent = prefs.getInt(_accentKey) ?? 0xFF8293FF;
+    _myAccent = prefs.getInt(_accentKey) ?? 0xFFC9A96E;
     _isLight = prefs.getBool(_lightKey) ?? false;
     await refreshEntitlements();
 
