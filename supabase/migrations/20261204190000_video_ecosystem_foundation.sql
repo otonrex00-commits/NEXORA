@@ -49,6 +49,11 @@ create table if not exists public.video_comments (
   created_at timestamptz not null default now(),
   updated_at timestamptz not null default now()
 );
+alter table public.video_comments
+  add column if not exists video_kind text not null default 'full'
+    check (video_kind in ('short','full')),
+  add column if not exists parent_comment_id uuid references public.video_comments(id) on delete cascade,
+  add column if not exists updated_at timestamptz not null default now();
 create index if not exists video_comments_target_idx
   on public.video_comments(video_kind, video_id, created_at);
 
