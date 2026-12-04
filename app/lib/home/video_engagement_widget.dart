@@ -68,7 +68,7 @@ class _VideoEngagementWidgetState extends State<VideoEngagementWidget> {
     // Optimistic, local-only update: the video list is not reloaded or rebuilt.
     setState(() {
       liked = nextLiked;
-      likes = (likes + (nextLiked ? 1 : -1)).clamp(0, 1 << 31);
+      likes = nextLiked ? likes + 1 : (likes > 0 ? likes - 1 : 0);
       busy = true;
       loadError = null;
     });
