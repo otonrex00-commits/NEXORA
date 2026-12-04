@@ -56,7 +56,7 @@ class _VideoChannelSubscriptionWidgetState extends State<VideoChannelSubscriptio
     final uid = db.auth.currentUser?.id;
     if (uid == null) return;
     final before = subscribed;
-    setState(() { subscribed = !before; count = (count + (before ? -1 : 1)).clamp(0, 1 << 30); busy = true; });
+    setState(() { subscribed = !before; count = (count + (before ? -1 : 1)).clamp(0, 1 << 30).toInt(); busy = true; });
     try {
       if (before) {
         await db.from('video_channel_subscriptions').delete()
