@@ -53,9 +53,9 @@ class NexoraThemeController extends ChangeNotifier {
 
   Future<void> refreshEntitlements() async {
     _unlockedThemeKeys.clear();
-    final user = Supabase.instance.client.auth.currentUser;
-    if (user == null) return;
     try {
+      final user = Supabase.instance.client.auth.currentUser;
+      if (user == null) return;
       final rows = await Supabase.instance.client.from('store_entitlements')
         .select('entitlement_key,starts_at,ends_at')
         .eq('user_id', user.id).isFilter('revoked_at', null);
@@ -124,7 +124,7 @@ class NexoraThemeController extends ChangeNotifier {
       brightness: lightAppearance ? Brightness.light : Brightness.dark,
     ).copyWith(
       primary: accent,
-      secondary: _isLight ? const Color(0xFF6655A8) : NexoraDesignTokens.violet,
+      secondary: lightAppearance ? const Color(0xFF6655A8) : NexoraDesignTokens.violet,
       surface: premiumSurfaces[_selected] ?? (lightAppearance ? NexoraDesignTokens.lightSurface : NexoraDesignTokens.darkSurface),
       onSurface: lightAppearance ? NexoraDesignTokens.lightText : NexoraDesignTokens.softWhite,
       onSurfaceVariant: lightAppearance ? NexoraDesignTokens.mutedText : NexoraDesignTokens.darkMutedText,
@@ -134,10 +134,10 @@ class NexoraThemeController extends ChangeNotifier {
       useMaterial3: true,
       brightness: lightAppearance ? Brightness.light : Brightness.dark,
       colorScheme: scheme,
-      textTheme: (_isLight ? ThemeData.light().textTheme : ThemeData.dark().textTheme)
+      textTheme: (lightAppearance ? ThemeData.light().textTheme : ThemeData.dark().textTheme)
           .apply(bodyColor: scheme.onSurface, displayColor: scheme.onSurface)
           .copyWith(
-            bodyLarge: (_isLight ? ThemeData.light().textTheme.bodyLarge : ThemeData.dark().textTheme.bodyLarge)
+            bodyLarge: (lightAppearance ? ThemeData.light().textTheme.bodyLarge : ThemeData.dark().textTheme.bodyLarge)
                 ?.copyWith(fontWeight: FontWeight.w600),
             bodyMedium: (_isLight ? ThemeData.light().textTheme.bodyMedium : ThemeData.dark().textTheme.bodyMedium)
                 ?.copyWith(fontWeight: FontWeight.w600),
