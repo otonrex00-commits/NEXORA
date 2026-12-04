@@ -73,16 +73,16 @@ class _NotificationScreenState extends State<NotificationScreen> {
                   builder: (_) => const MessageRequestsScreen()));
                 await load();
               },
-              leading: const Icon(Icons.mark_chat_unread_outlined, color: Color(0xFF9BAAFF)),
+              leading: Icon(Icons.mark_chat_unread_outlined, color: Theme.of(context).colorScheme.primary),
               title: const Text('New message requests'),
               subtitle: Text('$pendingMessageRequests pending request${pendingMessageRequests == 1 ? '' : 's'} need your review'),
               trailing: Container(
                 constraints: const BoxConstraints(minWidth: 24, minHeight: 24),
                 padding: const EdgeInsets.symmetric(horizontal: 7, vertical: 3),
-                decoration: BoxDecoration(color: const Color(0xFF9BAAFF), borderRadius: BorderRadius.circular(20)),
+                decoration: BoxDecoration(color: Theme.of(context).colorScheme.primary, borderRadius: BorderRadius.circular(20)),
                 alignment: Alignment.center,
                 child: Text('$pendingMessageRequests', style: const TextStyle(
-                  color: Color(0xFF10131B), fontSize: 12, fontWeight: FontWeight.w800)),
+                  color: Theme.of(context).colorScheme.onPrimary, fontSize: 12, fontWeight: FontWeight.w800)),
               ),
             )),
           if (items.isEmpty && pendingMessageRequests == 0)
@@ -92,10 +92,10 @@ class _NotificationScreenState extends State<NotificationScreen> {
             return Card(child: ListTile(
               onTap: () => openNotification(item),
               leading: Icon(unread ? Icons.notifications_active_outlined : Icons.notifications_none,
-                color: unread ? const Color(0xFF9BAAFF) : Theme.of(context).colorScheme.onSurfaceVariant),
+                color: unread ? Theme.of(context).colorScheme.primary : Theme.of(context).colorScheme.onSurfaceVariant),
               title: Text((item['title'] ?? item['notification_type'] ?? 'Update').toString()),
               subtitle: Text((item['body'] ?? '').toString()),
-              trailing: unread ? const Icon(Icons.circle, size: 8, color: Color(0xFF9BAAFF)) : null,
+              trailing: unread ? Icon(Icons.circle, size: 8, color: Theme.of(context).colorScheme.primary) : null,
             ));
           }),
         ])),
