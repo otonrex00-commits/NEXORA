@@ -28,7 +28,7 @@ for insert to authenticated
 with check (
   requester_user_id = (select auth.uid())
   and recipient_user_id <> (select auth.uid())
-  and coalesce((select p.allow_message_requests from public.user_preferences p where p.user_id = recipient_user_id), true)
+  and private.nexora_accepts_message_requests(recipient_user_id)
   and not private.nexora_pair_is_blocked((select auth.uid()), recipient_user_id)
   and not exists (select 1 from public.follows f where f.follower_user_id = recipient_user_id and f.followed_user_id = (select auth.uid()))
 );
