@@ -16,6 +16,7 @@ class _StreamScreenState extends State<StreamScreen> {
   final description = TextEditingController();
   final channelName = TextEditingController();
   bool busy = false;
+  String videoVisibility = 'private';
   String? error;
   String? selectedChannelId;
   List<Map<String, dynamic>> channels = [];
@@ -54,7 +55,7 @@ class _StreamScreenState extends State<StreamScreen> {
         'owner_user_id': db.auth.currentUser!.id,
         'name': name,
         'description': 'NEXORA creator channel',
-        'visibility': 'private',
+        'visibility': 'public',
       }).select('id').single();
       channelName.clear();
       selectedChannelId = row['id'].toString();
@@ -91,7 +92,7 @@ class _StreamScreenState extends State<StreamScreen> {
         'owner_user_id': userId, 'media_asset_id': media['id'],
         'channel_id': selectedChannelId,
         'title': name, 'description': description.text.trim(),
-        'status': 'processing', 'visibility': 'private',
+        'status': 'processing', 'visibility': videoVisibility,
       });
       title.clear(); description.clear();
       await load();
@@ -121,7 +122,7 @@ class _StreamScreenState extends State<StreamScreen> {
     body: ListView(padding: const EdgeInsets.all(20), children: [
       const Text('Your videos and creator library', style: TextStyle(fontSize: 20, fontWeight: FontWeight.w800)),
       const SizedBox(height: 8),
-      const Text('Create a channel, organise your videos and prepare releases. Uploads remain private until secure transcoding, moderation and playback are connected.'),
+      const Text('Create a public creator channel, organise your videos and prepare releases. Uploaded files remain unavailable to viewers until secure transcoding, moderation and playback are connected.'),
       const SizedBox(height: 12),
       OutlinedButton.icon(
         onPressed: () => Navigator.of(context).push(MaterialPageRoute<void>(
@@ -150,6 +151,17 @@ class _StreamScreenState extends State<StreamScreen> {
       const SizedBox(height: 10),
       TextField(controller: description, minLines: 2, maxLines: 3,
         decoration: const InputDecoration(labelText: 'Description', border: OutlineInputBorder())),
+      const SizedBox(height: 10),
+      DropdownButtonFormField<String>(
+        initialValue: videoVisibility,
+        decoration: const InputDecoration(labelText: 'Video visibility', border: OutlineInputBorder()),
+        items: const [
+          DropdownMenuItem(value: 'public', child: Text('Public — anyone can discover it')),
+          DropdownMenuItem(value: 'unlisted', child: Text('Unlisted — link access')),
+          DropdownMenuItem(value: 'private', child: Text('Private — only you')),
+        ],
+        onChanged: (value) => setState(() => videoVisibility = value ?? 'private'),
+      ),
       const SizedBox(height: 10),
       FilledButton.icon(onPressed: busy ? null : upload,
         icon: const Icon(Icons.video_library_outlined),
