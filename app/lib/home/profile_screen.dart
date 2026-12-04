@@ -131,9 +131,9 @@ class _ProfileScreenState extends State<ProfileScreen> {
           shape: BoxShape.circle,
           border: Border.all(color: Theme.of(context).colorScheme.outlineVariant, width: 2),
         ), child: ClipOval(child: avatarUrl == null
-          ? const ColoredBox(color: Color(0xFFE9EDF4), child: Center(child: Icon(Icons.person_outline, size: 42, color: Color(0xFF526078))))
+          ? ColoredBox(color: Theme.of(context).colorScheme.surfaceContainerHighest, child: Center(child: Icon(Icons.person_outline, size: 42, color: Theme.of(context).colorScheme.onSurfaceVariant)))
           : Image.network(avatarUrl!, width: 96, height: 96, fit: BoxFit.cover,
-              errorBuilder: (_, __, ___) => const ColoredBox(color: Color(0xFFE9EDF4), child: Center(child: Icon(Icons.person_outline, size: 42, color: Color(0xFF526078))))),
+              errorBuilder: (_, __, ___) => ColoredBox(color: Theme.of(context).colorScheme.surfaceContainerHighest, child: Center(child: Icon(Icons.person_outline, size: 42, color: Theme.of(context).colorScheme.onSurfaceVariant)))),
         )),
         const SizedBox(height: 10),
         OutlinedButton.icon(
