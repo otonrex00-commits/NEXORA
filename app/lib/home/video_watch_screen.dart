@@ -34,12 +34,14 @@ class _VideoWatchScreenState extends State<VideoWatchScreen> {
   Future<void> load() async {
     try {
       final row = await db.from('video_library_items')
-        .select('id,title,description,created_at,channel_id,media_assets!video_library_items_media_asset_id_fkey(storage_path),video_channels(id,name,owner_user_id)')
+        .select('id,title,description,created_at,channel_id,video_channels(id,name,owner_user_id)')
         .eq('id', widget.videoId).eq('status', 'ready').eq('visibility', 'public').single();
       final data = Map<String, dynamic>.from(row);
-      final asset = data['media_assets'] as Map<String, dynamic>?;
-      if (asset == null || asset['storage_path'] == null) throw Exception('Video file is unavailable.');
-      final url = await db.storage.from('nexora-media').createSignedUrl(asset['storage_path'].toString(), 3600);
+      final playback = await db.functions.invoke('nexora-video-playback', body: {'videoId': widget.videoId});
+      if (playback.status != 200 || playback.data is! Map || playback.data['hlsUrl'] == null) {
+        throw Exception(playback.data is Map ? playback.data['error'] : 'Secure playback is unavailable.');
+      }
+      final url = playback.data['hlsUrl'].toString();
       final player = VideoPlayerController.networkUrl(Uri.parse(url));
       await player.initialize();
       await player.setLooping(false);
