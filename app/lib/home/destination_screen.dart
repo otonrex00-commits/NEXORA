@@ -367,12 +367,14 @@ class _DestinationScreenState extends State<DestinationScreen> {
         ConversationScreen(conversationId: conversationId!, title: '@$username')));
       await load();
     } catch (e) {
-      if (mounted) setState(() {
-        error = e.toString().contains('message_requests')
-          ? 'This member is not accepting message requests right now.'
-          : e.toString();
-        loading = false;
-      });
+      if (mounted) {
+        setState(() {
+          error = e.toString().contains('message_requests')
+            ? 'This member is not accepting message requests right now.'
+            : e.toString();
+          loading = false;
+        });
+      }
     }
   }
 
