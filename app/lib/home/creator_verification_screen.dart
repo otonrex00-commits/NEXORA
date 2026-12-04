@@ -71,10 +71,10 @@ class _CreatorVerificationScreenState extends State<CreatorVerificationScreen> {
         Text(scope == 'shorts'
           ? 'Verification for your NEXORA Shorts creator identity.'
           : 'Verification for your NEXORA Videos channel identity.'),
-        if (status == 'not_requested' || status == 'rejected')
+        if (status == 'not_requested')
           Align(alignment: Alignment.centerRight, child: TextButton(
             onPressed: busy ? null : () => submit(scope),
-            child: Text(status == 'rejected' ? 'Request review again' : 'Request verification'),
+            child: const Text('Request verification'),
           )),
         if (item?['review_note'] != null && item!['review_note'].toString().isNotEmpty)
           Padding(padding: const EdgeInsets.only(top: 8), child: Text(item['review_note'].toString())),
