@@ -63,6 +63,11 @@ class _PublicProfileScreenState extends State<PublicProfileScreen> {
         final relation = await db.from('follows').select('follower_user_id')
           .eq('follower_user_id', me).eq('followed_user_id', widget.userId).maybeSingle();
         following = relation != null;
+        if (privateAccount && !following) {
+          final request = await db.from('follow_requests').select('status')
+            .eq('requester_user_id', me).eq('target_user_id', widget.userId).maybeSingle();
+          requestSent = request?['status'] == 'pending';
+        }
       }
       final path = profile?['avatar_path']?.toString();
       if (path != null && path.isNotEmpty) {
