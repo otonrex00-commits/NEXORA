@@ -10,7 +10,7 @@ class AdminLoginScreen extends StatefulWidget {
 }
 
 class _AdminLoginScreenState extends State<AdminLoginScreen> {
-  final username = TextEditingController(text: 'otonrex');
+  final username = TextEditingController(text: 'Autonre');
   final password = TextEditingController();
   bool busy = false;
   String? error;
@@ -24,7 +24,7 @@ class _AdminLoginScreenState extends State<AdminLoginScreen> {
 
   Future<void> signIn() async {
     final handle = username.text.trim().toLowerCase();
-    if (handle != 'otonrex' || password.text.isEmpty) {
+    if (handle != 'autonre' || password.text.isEmpty) {
       setState(() => error = 'Administrator credentials are not valid.');
       return;
     }
