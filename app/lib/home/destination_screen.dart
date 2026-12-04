@@ -274,7 +274,7 @@ class _DestinationScreenState extends State<DestinationScreen> {
       }
     } catch (e) {
       if (uploadedPath != null) {
-        try { await db.storage.from('nexora-media').remove([uploadedPath!]); } catch (_) {}
+        try { await db.storage.from('nexora-media').remove([uploadedPath]); } catch (_) {}
       }
       if (mounted) setState(() { error = 'Unable to publish story: $e'; loading = false; });
     }
