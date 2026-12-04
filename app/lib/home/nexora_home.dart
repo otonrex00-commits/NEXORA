@@ -8,6 +8,7 @@ import 'account_profile_screen.dart';
 import 'search_screen.dart';
 import 'stream_screen.dart';
 import 'shorts_screen.dart';
+import 'downloads_screen.dart';
 
 class NexoraHome extends StatefulWidget {
   const NexoraHome({super.key});
@@ -49,6 +50,12 @@ class _NexoraHomeState extends State<NexoraHome> {
               onPressed: () => Navigator.of(context).push(MaterialPageRoute<void>(
                   builder: (_) => const NexoraSearchScreen())),
               icon: const Icon(Icons.search),
+            ),
+            IconButton(
+              tooltip: 'Downloads',
+              onPressed: () => Navigator.of(context).push(MaterialPageRoute<void>(
+                  builder: (_) => const DownloadsScreen())),
+              icon: const Icon(Icons.download_for_offline_outlined),
             ),
             IconButton(
               tooltip: 'Wallet',
