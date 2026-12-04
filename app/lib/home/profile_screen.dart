@@ -116,8 +116,11 @@ class _ProfileScreenState extends State<ProfileScreen> {
         tooltip: 'View public profile',
         onPressed: () {
           final id = Supabase.instance.client.auth.currentUser?.id;
-          if (id != null) Navigator.of(context).push(MaterialPageRoute<void>(
-            builder: (_) => PublicProfileScreen(userId: id)));
+          if (id != null) {
+            Navigator.of(context).push(MaterialPageRoute<void>(
+              builder: (_) => PublicProfileScreen(userId: id),
+            ));
+          }
         },
         icon: const Icon(Icons.open_in_new),
       ),
