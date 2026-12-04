@@ -22,6 +22,7 @@ class _VideoWatchScreenState extends State<VideoWatchScreen> {
   VideoPlayerController? controller;
   bool loading = true;
   bool downloading = false;
+  double playbackSpeed = 1.0;
   String? error;
 
   @override
@@ -129,6 +130,26 @@ class _VideoWatchScreenState extends State<VideoWatchScreen> {
               IconButton(onPressed: saveToWatchLater, tooltip: 'Watch later', icon: const Icon(Icons.watch_later_outlined)),
               IconButton(onPressed: downloading ? null : download, tooltip: 'Download', icon: downloading ? const SizedBox(width: 18,height:18,child:CircularProgressIndicator(strokeWidth:2)) : const Icon(Icons.download_outlined)),
               IconButton(onPressed: shareVideo, tooltip: 'Share', icon: const Icon(Icons.share_outlined)),
+              PopupMenuButton<double>(
+                tooltip: 'Playback speed',
+                initialValue: playbackSpeed,
+                onSelected: (value) async {
+                  setState(() => playbackSpeed = value);
+                  await player?.setPlaybackSpeed(value);
+                },
+                itemBuilder: (_) => const [
+                  PopupMenuItem(value: 0.5, child: Text('0.5×')),
+                  PopupMenuItem(value: 0.75, child: Text('0.75×')),
+                  PopupMenuItem(value: 1.0, child: Text('Normal speed')),
+                  PopupMenuItem(value: 1.25, child: Text('1.25×')),
+                  PopupMenuItem(value: 1.5, child: Text('1.5×')),
+                  PopupMenuItem(value: 2.0, child: Text('2×')),
+                ],
+                child: Padding(
+                  padding: const EdgeInsets.all(12),
+                  child: Text('${playbackSpeed}×', style: const TextStyle(fontWeight: FontWeight.w700)),
+                ),
+              ),
             ])),
           VideoEngagementWidget(videoId: widget.videoId),
           Padding(padding: const EdgeInsets.symmetric(horizontal: 18),
