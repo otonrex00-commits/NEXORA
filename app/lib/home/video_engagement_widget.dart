@@ -88,7 +88,6 @@ class _VideoEngagementWidgetState extends State<VideoEngagementWidget> {
         setState(() {
           liked = previousLiked;
           likes = previousLikes;
-          loadError = 'Could not update your like. Please try again.';
         });
         ScaffoldMessenger.of(context).showSnackBar(
           SnackBar(content: Text('Like was not saved: $e')),
