@@ -28,7 +28,8 @@ class _AccountProfileScreenState extends State<AccountProfileScreen> {
   List<Map<String, dynamic>> privatePosts = [];
   List<Map<String, dynamic>> savedPosts = [];
   String? avatarUrl;
-  int followers = 0, following = 0, likes = 0, postCount = 0;
+  final Set<String> verifiedScopes = {};
+  int followers = 0, following = 0, likes = 0, postCount = 0, videoSubscribers = 0;
   bool loading = true;
   String? error;
   int tab = 0;
@@ -43,6 +44,19 @@ class _AccountProfileScreenState extends State<AccountProfileScreen> {
       profile = Map<String, dynamic>.from(await db.from('profiles')
         .select('id,username,display_name,bio,avatar_path')
         .eq('id', uid).single());
+      final badgeRows = await db.from('creator_verification_badges')
+        .select('scope').eq('user_id', uid);
+      verifiedScopes
+        ..clear()
+        ..addAll(List<Map<String, dynamic>>.from(badgeRows).map((row) => row['scope'].toString()));
+      final channelRows = await db.from('video_channels').select('id').eq('owner_user_id', uid);
+      final channelIds = List<Map<String, dynamic>>.from(channelRows).map((row) => row['id'].toString()).toList();
+      if (channelIds.isNotEmpty) {
+        final countRows = await db.from('video_channel_subscriber_counts')
+          .select('subscriber_count').inFilter('channel_id', channelIds);
+        videoSubscribers = List<Map<String, dynamic>>.from(countRows)
+          .fold<int>(0, (sum, row) => sum + ((row['subscriber_count'] as num?)?.toInt() ?? 0));
+      }
       final results = await Future.wait([
         db.from('follows').select('follower_user_id').eq('followed_user_id', uid),
         db.from('follows').select('followed_user_id').eq('follower_user_id', uid),
@@ -156,13 +170,23 @@ class _AccountProfileScreenState extends State<AccountProfileScreen> {
                   ])),
                 ]),
                 const SizedBox(height: 14),
-                Text(name, style: const TextStyle(fontSize: 20, fontWeight: FontWeight.w800)),
+                Row(children: [
+                  Flexible(child: Text(name, style: const TextStyle(fontSize: 20, fontWeight: FontWeight.w800))),
+                  if (verifiedScopes.contains('shorts')) const Padding(
+                    padding: EdgeInsets.only(left: 5),
+                    child: Tooltip(message: 'NEXORA Shorts verified', child: Icon(Icons.verified, size: 17, color: Color(0xFF4DA3FF))),
+                  ),
+                  if (verifiedScopes.contains('videos')) const Padding(
+                    padding: EdgeInsets.only(left: 5),
+                    child: Tooltip(message: 'NEXORA Videos verified', child: Icon(Icons.verified, size: 17, color: Color(0xFFC9A96E))),
+                  ),
+                ]),
                 if (handle.isNotEmpty) Text('@$handle', style: TextStyle(color: Theme.of(context).colorScheme.onSurfaceVariant)),
                 if ((profile?['bio'] ?? '').toString().trim().isNotEmpty) ...[
                   const SizedBox(height: 8), Text(profile!['bio'].toString()),
                 ],
                 const SizedBox(height: 8),
-                Text('$postCount posts', style: TextStyle(color: Theme.of(context).colorScheme.onSurfaceVariant, fontSize: 13)),
+                Text('$postCount posts · $videoSubscribers video subscribers', style: TextStyle(color: Theme.of(context).colorScheme.onSurfaceVariant, fontSize: 13)),
                 const SizedBox(height: 14),
                 Row(children: [
                   Expanded(child: OutlinedButton.icon(
