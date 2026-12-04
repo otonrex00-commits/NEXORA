@@ -19,7 +19,6 @@ class _VideoEngagementWidgetState extends State<VideoEngagementWidget> {
   Future<void> load() async {
     try {
       final uid = db.auth.currentUser!.id;
-      final uid = db.auth.currentUser!.id;
       final reactionRows = await db.from('video_reactions').select('user_id')
         .eq('video_id', widget.videoId);
       final commentRows = await db.from('video_comments').select('id')
