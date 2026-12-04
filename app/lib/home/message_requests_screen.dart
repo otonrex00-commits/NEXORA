@@ -86,7 +86,7 @@ class _MessageRequestsScreenState extends State<MessageRequestsScreen> {
       body: RefreshIndicator(
         onRefresh: load,
         child: loading
-            ? const ListView(children: [SizedBox(height: 260, child: Center(child: CircularProgressIndicator()))])
+            ? ListView(children: const [SizedBox(height: 260, child: Center(child: CircularProgressIndicator()))])
             : error != null
                 ? ListView(children: [
                     const SizedBox(height: 80),
