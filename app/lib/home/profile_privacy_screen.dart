@@ -14,7 +14,7 @@ class _ProfilePrivacyScreenState extends State<ProfilePrivacyScreen> {
   bool loading = true, saving = false, uploading = false;
   bool privateAccount = false, messageRequests = true, onlineStatus = true, readReceipts = true;
   String feed = 'for_you', theme = 'classic';
-  String? coverPath, coverUrl, error;
+  String? coverPath, coverUrl, error, oldCoverPath;
   List<Map<String, dynamic>> blocked = [], ownPosts = [], incomingRequests = [];
   final Set<String> pinned = {};
 
@@ -69,6 +69,10 @@ class _ProfilePrivacyScreenState extends State<ProfilePrivacyScreen> {
         'pinned_post_ids': pinned.toList(),
         'updated_at': DateTime.now().toUtc().toIso8601String(),
       }).eq('id', uid);
+      if (oldCoverPath != null && oldCoverPath != coverPath) {
+        try { await db.storage.from('nexora-media').remove([oldCoverPath!]); } catch (_) {}
+        oldCoverPath = null;
+      }
       if (mounted) ScaffoldMessenger.of(context).showSnackBar(
         const SnackBar(content: Text('Privacy and profile preferences saved.')));
     } catch (e) { if (mounted) setState(() => error = e.toString()); }
@@ -88,10 +92,11 @@ class _ProfilePrivacyScreenState extends State<ProfilePrivacyScreen> {
         fileOptions: const FileOptions(contentType: 'image/jpeg', upsert: false));
       final previous = coverPath;
       final signed = await db.storage.from('nexora-media').createSignedUrl(path, 1800);
-      if (mounted) setState(() { coverPath = path; coverUrl = signed; });
-      if (previous != null && previous.isNotEmpty) {
-        try { await db.storage.from('nexora-media').remove([previous]); } catch (_) {}
-      }
+      if (mounted) setState(() {
+        oldCoverPath ??= previous;
+        coverPath = path;
+        coverUrl = signed;
+      });
     } catch (e) { if (mounted) setState(() => error = e.toString()); }
     finally { if (mounted) setState(() => uploading = false); }
   }
