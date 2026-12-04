@@ -15,7 +15,8 @@ class _ProfilePrivacyScreenState extends State<ProfilePrivacyScreen> {
   bool privateAccount = false, messageRequests = true, onlineStatus = true, readReceipts = true;
   String feed = 'for_you', theme = 'classic';
   String? coverPath, coverUrl, error;
-  List<Map<String, dynamic>> blocked = [];
+  List<Map<String, dynamic>> blocked = [], ownPosts = [];
+  final Set<String> pinned = {};
 
   @override
   void initState() { super.initState(); load(); }
@@ -37,6 +38,10 @@ class _ProfilePrivacyScreenState extends State<ProfilePrivacyScreen> {
       if (coverPath != null && coverPath!.isNotEmpty) {
         coverUrl = await db.storage.from('nexora-media').createSignedUrl(coverPath!, 1800);
       }
+      final postRows = await db.from('posts').select('id,body,created_at')
+        .eq('author_user_id', uid).order('created_at', ascending: false).limit(30);
+      ownPosts = List<Map<String, dynamic>>.from(postRows);
+      if (row != null) pinned.addAll(List<dynamic>.from(row['pinned_post_ids'] ?? []).map((v) => v.toString()));
       final rows = await db.from('blocked_users').select('blocked_user_id')
         .eq('blocker_user_id', uid).order('created_at', ascending: false);
       blocked = List<Map<String, dynamic>>.from(rows);
@@ -53,6 +58,7 @@ class _ProfilePrivacyScreenState extends State<ProfilePrivacyScreen> {
         'allow_message_requests': messageRequests, 'show_online_status': onlineStatus,
         'read_receipts_enabled': readReceipts, 'feed_preference': feed,
         'profile_theme': theme, 'profile_cover_path': coverPath,
+        'pinned_post_ids': pinned.toList(),
         'updated_at': DateTime.now().toUtc().toIso8601String(),
       }, onConflict: 'user_id');
       if (mounted) ScaffoldMessenger.of(context).showSnackBar(
@@ -125,6 +131,23 @@ class _ProfilePrivacyScreenState extends State<ProfilePrivacyScreen> {
         const SizedBox(height: 6),
         Text('For You currently uses the public feed until personalized ranking is enabled.',
           style: TextStyle(fontSize: 12, color: Theme.of(context).colorScheme.onSurfaceVariant)),
+        const SizedBox(height: 24),
+        const Text('Pinned posts', style: TextStyle(fontSize: 19, fontWeight: FontWeight.w800)),
+        const SizedBox(height: 6),
+        Text('Choose up to three posts to feature near the top of your profile.',
+          style: TextStyle(fontSize: 12, color: Theme.of(context).colorScheme.onSurfaceVariant)),
+        if (ownPosts.isEmpty) const Padding(padding: EdgeInsets.symmetric(vertical: 10), child: Text('Your posts will appear here.')),
+        ...ownPosts.map((post) => CheckboxListTile(
+          contentPadding: EdgeInsets.zero, value: pinned.contains(post['id'].toString()),
+          title: Text((post['body'] ?? 'Media post').toString(), maxLines: 2, overflow: TextOverflow.ellipsis),
+          onChanged: (value) => setState(() {
+            final id = post['id'].toString();
+            if (value == true) {
+              if (pinned.length < 3) pinned.add(id);
+              else error = 'You can pin up to three posts.';
+            } else { pinned.remove(id); }
+          }),
+        )),
         const SizedBox(height: 24),
         const Text('Privacy controls', style: TextStyle(fontSize: 19, fontWeight: FontWeight.w800)),
         SwitchListTile(contentPadding: EdgeInsets.zero, title: const Text('Private account'),
