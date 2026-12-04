@@ -549,18 +549,43 @@ class _DestinationScreenState extends State<DestinationScreen> {
           ],
           if (index == 2) ...[
             _composer('Enter a NEXORA username to start a direct chat', createDirectConversation, 'Start chat'),
-            Card(child: ListTile(
-              leading: const Icon(Icons.mark_chat_unread_outlined),
-              title: const Text('Message requests'),
-              subtitle: const Text('Review and accept messages from new people'),
-              trailing: const Icon(Icons.chevron_right),
-              onTap: () async {
-                await Navigator.of(context).push(MaterialPageRoute<void>(
-                  builder: (_) => const MessageRequestsScreen(),
+            FutureBuilder<List<Map<String, dynamic>>>(
+              future: db.from('message_requests').select('id')
+                .eq('recipient_user_id', db.auth.currentUser!.id)
+                .eq('status', 'pending'),
+              builder: (context, snapshot) {
+                final count = snapshot.data?.length ?? 0;
+                return Card(child: ListTile(
+                  leading: const Icon(Icons.mark_chat_unread_outlined),
+                  title: const Text('Message requests'),
+                  subtitle: Text(count == 0
+                    ? 'Review messages from new people'
+                    : '$count pending request${count == 1 ? '' : 's'} waiting for you'),
+                  trailing: Row(mainAxisSize: MainAxisSize.min, children: [
+                    if (count > 0) Container(
+                      constraints: const BoxConstraints(minWidth: 24, minHeight: 24),
+                      padding: const EdgeInsets.symmetric(horizontal: 7, vertical: 3),
+                      decoration: BoxDecoration(
+                        color: const Color(0xFF9BAAFF),
+                        borderRadius: BorderRadius.circular(20),
+                      ),
+                      alignment: Alignment.center,
+                      child: Text('$count', style: const TextStyle(
+                        color: Color(0xFF10131B), fontSize: 12, fontWeight: FontWeight.w800)),
+                    ),
+                    const SizedBox(width: 8),
+                    const Icon(Icons.chevron_right),
+                  ]),
+                  onTap: () async {
+                    await Navigator.of(context).push(MaterialPageRoute<void>(
+                      builder: (_) => const MessageRequestsScreen(),
+                    ));
+                    if (mounted) setState(() {});
+                    await load();
+                  },
                 ));
-                await load();
               },
-            )),
+            ),
             Card(child: ListTile(
               leading: const Icon(Icons.group_add_outlined),
               title: const Text('Create group conversation'),
