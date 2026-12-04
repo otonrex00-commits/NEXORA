@@ -23,6 +23,7 @@ class _PublicProfileScreenState extends State<PublicProfileScreen> {
   final Set<String> verifiedScopes = {};
   int followers = 0;
   int followingCount = 0;
+  int videoSubscribers = 0;
   String? error;
 
   @override
@@ -35,6 +36,16 @@ class _PublicProfileScreenState extends State<PublicProfileScreen> {
         .select('id,username,display_name,bio,avatar_path,cover_path,profile_theme,pinned_post_ids,account_private')
         .eq('id', widget.userId).single();
       profile = Map<String, dynamic>.from(data);
+      final channelRows = await db.from('video_channels').select('id')
+        .eq('owner_user_id', widget.userId).eq('visibility', 'public');
+      final channelIds = List<Map<String, dynamic>>.from(channelRows)
+        .map((row) => row['id'].toString()).toList();
+      if (channelIds.isNotEmpty) {
+        final countRows = await db.from('video_channel_subscriber_counts')
+          .select('subscriber_count').inFilter('channel_id', channelIds);
+        videoSubscribers = List<Map<String, dynamic>>.from(countRows)
+          .fold<int>(0, (sum, row) => sum + ((row['subscriber_count'] as num?)?.toInt() ?? 0));
+      }
       final badgeRows = await db.from('creator_verification_badges')
         .select('scope').eq('user_id', widget.userId);
       verifiedScopes
@@ -224,6 +235,7 @@ class _PublicProfileScreenState extends State<PublicProfileScreen> {
                   ],
                 ]),
                 if (handle.isNotEmpty) Text('@$handle', style: TextStyle(color: Theme.of(context).colorScheme.onSurfaceVariant)),
+                Text('$videoSubscribers video subscribers', style: TextStyle(color: Theme.of(context).colorScheme.onSurfaceVariant, fontSize: 12)),
                 if ((profile?['bio'] ?? '').toString().isNotEmpty) ...[
                   const SizedBox(height: 10),
                   Text(profile!['bio'].toString(), textAlign: TextAlign.center),
