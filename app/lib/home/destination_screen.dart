@@ -213,9 +213,9 @@ class _DestinationScreenState extends State<DestinationScreen> {
         }
         final ext = image.name.toLowerCase().endsWith('.png') ? 'png' : 'jpg';
         uploadedPath = '$userId/posts/${DateTime.now().microsecondsSinceEpoch}.$ext';
-        await db.storage.from('nexora-media').uploadBinary(uploadedPath!, bytes,
+        await db.storage.from('nexora-media').uploadBinary(uploadedPath, bytes,
           fileOptions: FileOptions(contentType: ext == 'png' ? 'image/png' : 'image/jpeg', upsert: false));
-        mediaPaths.add(uploadedPath!);
+        mediaPaths.add(uploadedPath);
       }
       await db.from('posts').insert({
         'author_user_id': userId,
@@ -227,11 +227,16 @@ class _DestinationScreenState extends State<DestinationScreen> {
       composer.clear();
       if (mounted) setState(() => _postImage = null);
       await load();
-      if (mounted) ScaffoldMessenger.of(context).showSnackBar(
-        const SnackBar(content: Text('Your post is now live.')));
+      if (mounted) {
+        ScaffoldMessenger.of(context).showSnackBar(
+          const SnackBar(content: Text('Your post is now live.')),
+        );
+      }
     } catch (e) {
       if (uploadedPath != null) {
-        try { await db.storage.from('nexora-media').remove([uploadedPath!]); } catch (_) {}
+        try {
+          await db.storage.from('nexora-media').remove([uploadedPath]);
+        } catch (_) {}
       }
       if (mounted) setState(() { error = 'Unable to publish post: $e'; loading = false; });
     }
@@ -252,7 +257,7 @@ class _DestinationScreenState extends State<DestinationScreen> {
       }
       final ext = file.name.toLowerCase().endsWith('.png') ? 'png' : 'jpg';
       uploadedPath = '$userId/stories/${DateTime.now().microsecondsSinceEpoch}.$ext';
-      await db.storage.from('nexora-media').uploadBinary(uploadedPath!, bytes,
+      await db.storage.from('nexora-media').uploadBinary(uploadedPath, bytes,
         fileOptions: FileOptions(contentType: ext == 'png' ? 'image/png' : 'image/jpeg', upsert: false));
       await db.from('stories').insert({
         'author_user_id': userId,
@@ -260,8 +265,11 @@ class _DestinationScreenState extends State<DestinationScreen> {
         'caption': '',
       }).select('id').single();
       await load();
-      if (mounted) ScaffoldMessenger.of(context).showSnackBar(
-        const SnackBar(content: Text('Your story is live for 24 hours.')));
+      if (mounted) {
+        ScaffoldMessenger.of(context).showSnackBar(
+          const SnackBar(content: Text('Your story is live for 24 hours.')),
+        );
+      }
     } catch (e) {
       if (uploadedPath != null) {
         try { await db.storage.from('nexora-media').remove([uploadedPath!]); } catch (_) {}
