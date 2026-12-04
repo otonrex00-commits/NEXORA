@@ -29,7 +29,7 @@ class _PublicProfileScreenState extends State<PublicProfileScreen> {
     setState(() { loading = true; error = null; });
     try {
       final data = await db.from('profiles')
-        .select('id,username,display_name,bio,avatar_path')
+        .select('id,username,display_name,bio,avatar_path,cover_path,profile_theme,pinned_post_ids')
         .eq('id', widget.userId).single();
       profile = Map<String, dynamic>.from(data);
       final results = await Future.wait([
@@ -40,8 +40,8 @@ class _PublicProfileScreenState extends State<PublicProfileScreen> {
           .order('created_at', ascending: false).limit(30),
         db.from('story_highlights').select('id,title,cover_path')
           .eq('owner_user_id', widget.userId).order('created_at', ascending: false),
-        db.from('user_preferences').select('profile_cover_path,pinned_post_ids,profile_theme')
-          .eq('user_id', widget.userId).maybeSingle(),
+        db.from('profiles').select('cover_path,pinned_post_ids,profile_theme')
+          .eq('id', widget.userId).maybeSingle(),
       ]);
       followers = List<Map<String, dynamic>>.from(results[0]).length;
       followingCount = List<Map<String, dynamic>>.from(results[1]).length;
@@ -54,7 +54,7 @@ class _PublicProfileScreenState extends State<PublicProfileScreen> {
         final bp = pinnedIds.contains(b['id'].toString()) ? 0 : 1;
         return ap.compareTo(bp);
       });
-      final cover = prefs?['profile_cover_path']?.toString();
+      final cover = profile?['cover_path']?.toString();
       if (cover != null && cover.isNotEmpty) {
         coverUrl = await db.storage.from('nexora-media').createSignedUrl(cover, 1800);
       }
