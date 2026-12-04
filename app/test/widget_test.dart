@@ -79,11 +79,19 @@ void main() {
     expect(find.text('TESTNET ONLY'), findsOneWidget);
     expect(find.text('Base Sepolia'), findsOneWidget);
     expect(find.text('Ethereum Sepolia'), findsOneWidget);
-    expect(find.text('Polygon Amoy'), findsOneWidget);
-    expect(find.text('BNB Smart Chain Testnet'), findsOneWidget);
-    expect(find.text('Solana Devnet'), findsOneWidget);
-    expect(find.text('TRON Nile'), findsOneWidget);
-    expect(find.text('Bitcoin Signet'), findsOneWidget);
+    for (final network in [
+      'Polygon Amoy',
+      'BNB Smart Chain Testnet',
+      'Solana Devnet',
+      'TRON Nile',
+      'Bitcoin Signet',
+    ]) {
+      await tester.ensureVisible(find.text(network));
+      await tester.pumpAndSettle();
+      expect(find.text(network), findsOneWidget);
+    }
+    await tester.ensureVisible(find.textContaining('Do not send real cryptocurrency'));
+    await tester.pumpAndSettle();
     expect(find.textContaining('Do not send real cryptocurrency'), findsOneWidget);
     expect(find.text('Send'), findsNothing);
     expect(find.text('Receive'), findsNothing);
