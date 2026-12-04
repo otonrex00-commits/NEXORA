@@ -14,6 +14,8 @@ import 'stream_screen.dart';
 import 'my_library_screen.dart';
 import 'security_center_screen.dart';
 import 'creator_analytics_screen.dart';
+import 'profile_privacy_screen.dart';
+import 'story_highlights_screen.dart';
 import '../theme/theme_settings_screen.dart';
 
 class NexoraHome extends StatefulWidget {
@@ -95,6 +97,14 @@ class _NexoraHomeState extends State<NexoraHome> {
                     Navigator.of(context).push(MaterialPageRoute<void>(
                         builder: (_) => const CreatorAnalyticsScreen()));
                     break;
+                  case 'privacy':
+                    Navigator.of(context).push(MaterialPageRoute<void>(
+                        builder: (_) => const ProfilePrivacyScreen()));
+                    break;
+                  case 'highlights':
+                    Navigator.of(context).push(MaterialPageRoute<void>(
+                        builder: (_) => const StoryHighlightsScreen()));
+                    break;
                   case 'themes':
                     Navigator.of(context).push(MaterialPageRoute<void>(
                         builder: (_) => const ThemeSettingsScreen()));
@@ -120,6 +130,8 @@ class _NexoraHomeState extends State<NexoraHome> {
                 PopupMenuItem(value: 'control', child: Text('Security Center')),
                 PopupMenuItem(value: 'library', child: Text('My Library')),
                 PopupMenuItem(value: 'analytics', child: Text('Creator Analytics')),
+                PopupMenuItem(value: 'privacy', child: Text('Profile & Privacy')),
+                PopupMenuItem(value: 'highlights', child: Text('Story Highlights')),
                 PopupMenuItem(value: 'themes', child: Text('Themes')),
                 PopupMenuItem(value: 'store', child: Text('Digital Store')),
                 PopupMenuItem(value: 'support', child: Text('Help & Support')),
