@@ -177,6 +177,8 @@ class _NexoraHomeState extends State<NexoraHome> {
             'Create something', style: TextStyle(fontSize: 20, fontWeight: FontWeight.w800))),
           const SizedBox(height: 12),
           ListTile(leading: const Icon(Icons.article_outlined), title: const Text('Post or story'), onTap: () => Navigator.pop(ctx, 'pulse')),
+          ListTile(leading: const Icon(Icons.camera_alt_outlined), title: const Text('Open Lens'), onTap: () => Navigator.pop(ctx, 'lens')),
+          ListTile(leading: const Icon(Icons.sports_esports_outlined), title: const Text('Play Arcade'), onTap: () => Navigator.pop(ctx, 'arcade')),
           ListTile(leading: const Icon(Icons.videocam_outlined), title: const Text('Video'), onTap: () => Navigator.pop(ctx, 'stream')),
           ListTile(leading: const Icon(Icons.groups_outlined), title: const Text('Circle'), onTap: () => Navigator.pop(ctx, 'discover')),
           ListTile(leading: const Icon(Icons.event_outlined), title: const Text('Event'), onTap: () => Navigator.pop(ctx, 'events')),
@@ -190,6 +192,12 @@ class _NexoraHomeState extends State<NexoraHome> {
         break;
       case 'stream':
         await Navigator.of(context).push(MaterialPageRoute<void>(builder: (_) => const StreamScreen()));
+        break;
+      case 'lens':
+        setState(() => selected = 3);
+        break;
+      case 'arcade':
+        setState(() => selected = 4);
         break;
       case 'discover':
         setState(() => selected = 5);
