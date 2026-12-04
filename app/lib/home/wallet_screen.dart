@@ -121,10 +121,12 @@ class _WalletScreenState extends State<WalletScreen> {
         }
       }
     } catch (_) {
-      if (mounted) setState(() {
-        _accessLoading = false;
-        _accessError = 'Wallet security could not be opened on this device. Try again.';
-      });
+      if (mounted) {
+        setState(() {
+          _accessLoading = false;
+          _accessError = 'Wallet security could not be opened on this device. Try again.';
+        });
+      }
     }
   }
 
