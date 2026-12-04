@@ -2,22 +2,11 @@ import 'package:material_ui/material_ui.dart';
 import 'package:supabase_flutter/supabase_flutter.dart';
 import 'destination_screen.dart';
 import 'wallet_screen.dart';
-import 'digital_store_screen.dart';
 import 'notification_screen.dart';
-import 'identity_screen.dart';
-import 'pages_screen.dart';
 import 'events_screen.dart';
-import 'profile_screen.dart';
 import 'account_profile_screen.dart';
-import 'support_screen.dart';
 import 'search_screen.dart';
 import 'stream_screen.dart';
-import 'my_library_screen.dart';
-import 'security_center_screen.dart';
-import 'creator_analytics_screen.dart';
-import 'profile_privacy_screen.dart';
-import 'story_highlights_screen.dart';
-import '../theme/theme_settings_screen.dart';
 
 class NexoraHome extends StatefulWidget {
   const NexoraHome({super.key});
@@ -208,14 +197,4 @@ class _NexoraHomeState extends State<NexoraHome> {
     }
   }
 
-  void _openUtility(String title, String description) {
-    Navigator.of(context).push(MaterialPageRoute<void>(
-        builder: (_) => Scaffold(
-              appBar: AppBar(title: Text(title)),
-              body: Padding(
-                  padding: const EdgeInsets.all(24),
-                  child: Text(description,
-                      style: Theme.of(context).textTheme.titleMedium)),
-            )));
-  }
 }
