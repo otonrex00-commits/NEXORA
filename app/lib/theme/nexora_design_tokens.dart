@@ -1,23 +1,35 @@
 import 'package:material_ui/material_ui.dart';
 
-/// Shared visual tokens for the mature-luxury NEXORA interface.
+/// Central visual tokens for the NEXORA premium interface.
 abstract final class NexoraDesignTokens {
   static const black = Color(0xFF000000);
-  static const navy = Color(0xFF0B1020);
-  static const charcoal = Color(0xFF121826);
-  static const darkSurface = Color(0xFF192235);
-  static const darkRaised = Color(0xFF202B40);
-  static const silver = Color(0xFFC5CCDA);
-  static const softWhite = Color(0xFFF5F7FC);
-  static const electricBlue = Color(0xFF8293FF);
-  static const violet = Color(0xFF8C82D9);
+  static const background = Color(0xFF000000);
+  static const secondaryBackground = Color(0xFF080808);
+  static const card = Color(0xFF101010);
+  static const elevated = Color(0xFF171717);
+  static const accent = Color(0xFFC9A96E);
+  static const accentHighlight = Color(0xFFE5D3AC);
+  static const textPrimary = Color(0xFFFFFFFF);
+  static const textSecondary = Color(0xFFA1A1AA);
+  static const textMuted = Color(0xFF71717A);
+  static const border = Color(0xFF252525);
 
-  static const lightBackground = Color(0xFFF3F5F9);
+  // Compatibility aliases used by existing feature screens.
+  static const navy = secondaryBackground;
+  static const charcoal = card;
+  static const darkSurface = card;
+  static const darkRaised = elevated;
+  static const silver = accentHighlight;
+  static const softWhite = textPrimary;
+  static const electricBlue = accent;
+  static const violet = accentHighlight;
+  static const darkMutedText = textSecondary;
+
+  static const lightBackground = Color(0xFFF7F6F3);
   static const lightSurface = Color(0xFFFFFFFF);
-  static const lightRaised = Color(0xFFE9EDF4);
-  static const lightText = Color(0xFF182235);
-  static const mutedText = Color(0xFF526078);
-  static const darkMutedText = Color(0xFFB8C2D6);
+  static const lightRaised = Color(0xFFF0EEE9);
+  static const lightText = Color(0xFF191919);
+  static const mutedText = Color(0xFF595959);
 
   static const spacing4 = 4.0;
   static const spacing8 = 8.0;
@@ -25,9 +37,9 @@ abstract final class NexoraDesignTokens {
   static const spacing16 = 16.0;
   static const spacing24 = 24.0;
   static const spacing32 = 32.0;
-  static const radiusSmall = 10.0;
-  static const radiusMedium = 16.0;
-  static const radiusLarge = 22.0;
+  static const radiusSmall = 12.0;
+  static const radiusMedium = 18.0;
+  static const radiusLarge = 24.0;
   static const motionFast = Duration(milliseconds: 160);
   static const motionStandard = Duration(milliseconds: 240);
 }
