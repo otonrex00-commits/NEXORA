@@ -14,6 +14,7 @@ import 'public_profile_screen.dart';
 import 'video_engagement_widget.dart';
 import 'video_channel_subscription_widget.dart';
 import 'video_watch_screen.dart';
+import 'video_playlists_screen.dart';
 import 'message_requests_screen.dart';
 
 final db = Supabase.instance.client;
@@ -526,6 +527,16 @@ class _DestinationScreenState extends State<DestinationScreen> {
           Text(titles[index], style: TextStyle(color: Theme.of(context).colorScheme.onSurfaceVariant, letterSpacing: 2, fontWeight: FontWeight.w800)),
           const SizedBox(height: 8),
           Text(descriptions[index], style: Theme.of(context).textTheme.titleMedium?.copyWith(color: Theme.of(context).colorScheme.onSurfaceVariant)),
+          if (index == 1) ...[
+            const SizedBox(height: 12),
+            Align(alignment: Alignment.centerLeft, child: OutlinedButton.icon(
+              onPressed: () => Navigator.of(context).push(MaterialPageRoute<void>(
+                builder: (_) => const VideoPlaylistsScreen(),
+              )),
+              icon: const Icon(Icons.playlist_play_outlined),
+              label: const Text('Your library · Watch later'),
+            )),
+          ],
           const SizedBox(height: 22),
           if (index == 0) ...[
             SegmentedButton<String>(
