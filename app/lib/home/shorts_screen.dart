@@ -145,7 +145,8 @@ class _ShortsScreenState extends State<ShortsScreen> {
           }).eq('id', shortId);
         } catch (_) {}
       }
-      if (mounted) setState(() => error = 'Short upload failed: $e');
+      if (mounted) setState(() { error = 'Short upload failed: $e'; uploadStage = 'Upload failed'; });
+      await load();
     } finally {
       if (mounted) setState(() => uploading = false);
     }
