@@ -66,10 +66,10 @@ class _RexAssistantScreenState extends State<RexAssistantScreen> {
       }
       if (!mounted) return;
       setState(() => _messages.add(_RexMessage(text: answer, fromRex: true)));
-    } catch (_) {
+    } catch (error) {
       if (!mounted) return;
-      setState(() => _messages.add(const _RexMessage(
-        text: 'Rex could not respond: ${_.toString()}',
+      setState(() => _messages.add(_RexMessage(
+        text: 'Rex could not respond: ${error.toString()}',
         fromRex: true,
         isNotice: true,
       )));
