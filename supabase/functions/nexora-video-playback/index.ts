@@ -17,7 +17,7 @@ async function signPlaybackToken(playbackId: string): Promise<string> {
   const keyId = Deno.env.get("MUX_SIGNING_KEY_ID");
   const encodedPrivateKey = Deno.env.get("MUX_SIGNING_KEY_PRIVATE");
   if (!keyId || !encodedPrivateKey) throw new Error("Mux signing key is not configured.");
-  const pem = atob(encodedPrivateKey.trim());
+  const pem = encodedPrivateKey.includes("-----BEGIN") ? encodedPrivateKey : atob(encodedPrivateKey.trim());
   const body = pem.replace(/-----BEGIN PRIVATE KEY-----|-----END PRIVATE KEY-----|\s/g, "");
   const binary = atob(body);
   const keyBytes = Uint8Array.from(binary, (char) => char.charCodeAt(0));
