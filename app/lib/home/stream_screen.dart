@@ -1,8 +1,10 @@
+import 'package:flutter/foundation.dart' show kIsWeb;
 import 'package:material_ui/material_ui.dart';
 import 'package:image_picker/image_picker.dart';
 import 'package:supabase_flutter/supabase_flutter.dart';
 import 'creator_verification_screen.dart';
 import '../services/mux_upload_service.dart';
+import '../services/video_edit_service.dart';
 
 class StreamScreen extends StatefulWidget {
   const StreamScreen({super.key});
@@ -74,8 +76,22 @@ class _StreamScreenState extends State<StreamScreen> {
     setState(() { busy = true; error = null; uploadProgress = 0; uploadStage = 'Choosing video'; });
     String? videoId;
     try {
-      final file = await picker.pickVideo(source: ImageSource.gallery);
-      if (file == null) return;
+      final selectedFile = await picker.pickVideo(source: ImageSource.gallery);
+      if (selectedFile == null) return;
+      var file = selectedFile;
+      if (!kIsWeb) {
+        final editedPath = await editVideoForPublish(context, selectedFile.path);
+        if (editedPath == null) return;
+        file = XFile(
+          editedPath,
+          name: 'nexora-video.mp4',
+          mimeType: 'video/mp4',
+        );
+      } else if (mounted) {
+        ScaffoldMessenger.of(context).showSnackBar(const SnackBar(
+          content: Text('Video editing is available in the NEXORA iPhone and Android apps. This browser upload will use the original video.'),
+        ));
+      }
       final userId = db.auth.currentUser!.id;
       if (db.auth.currentSession == null) throw Exception('Your session expired. Sign in again.');
       final fileSize = await file.length();
