@@ -72,9 +72,11 @@ class _ShortsScreenState extends State<ShortsScreen> {
         'caption': caption.text.trim(), 'status': 'processing', 'visibility': 'public',
       });
       caption.clear();
-      if (mounted) ScaffoldMessenger.of(context).showSnackBar(const SnackBar(
-        content: Text('Short uploaded and queued. It will enter the feed after video processing and moderation are enabled.'),
-      ));
+      if (mounted) {
+        ScaffoldMessenger.of(context).showSnackBar(const SnackBar(
+          content: Text('Short uploaded and queued. It will enter the feed after video processing and moderation are enabled.'),
+        ));
+      }
     } catch (e) {
       if (path != null) { try { await db.storage.from('nexora-media').remove([path]); } catch (_) {} }
       if (mounted) setState(() => error = 'Upload failed: $e');
