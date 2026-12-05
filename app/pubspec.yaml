@@ -3,7 +3,7 @@ description: NEXORA social, communication and creator platform
 publish_to: "none"
 version: 0.1.0+1
 environment:
-  sdk: ">=3.4.0 <4.0.0"
+  sdk: ">=3.13.0 <4.0.0"
 dependencies:
   flutter:
     sdk: flutter
@@ -23,6 +23,7 @@ dependencies:
   http: ^1.2.2
   dio: ^5.11.1
   video_player: ^2.9.2
+  filmkit: ^0.7.1
   share_plus: ^10.1.4
 dev_dependencies:
   flutter_test:
