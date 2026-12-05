@@ -177,7 +177,7 @@ class _LensScreenState extends State<LensScreen> {
               child: Row(
                 children: [
                   const Expanded(
-                    child: Text('LENS', style: TextStyle(
+                    child: Text('SNAPSHOT', style: TextStyle(
                       color: Colors.white, fontSize: 19,
                       fontWeight: FontWeight.w800, letterSpacing: 3,
                     )),
