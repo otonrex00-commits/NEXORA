@@ -1346,6 +1346,42 @@ class _ConversationScreenState extends State<ConversationScreen> {
     setState(() { _replyTo = item; _showNexoraKeyboard = true; });
   }
 
+  Future<void> _showAttachmentMenu() async {
+    await showModalBottomSheet<void>(
+      context: context,
+      showDragHandle: true,
+      builder: (sheetContext) => StatefulBuilder(
+        builder: (sheetContext, updateSheet) => SafeArea(
+          child: Column(
+            mainAxisSize: MainAxisSize.min,
+            children: [
+              ListTile(
+                leading: const Icon(Icons.photo_library_outlined),
+                title: const Text('Photos and videos'),
+                subtitle: const Text('Choose media from your library'),
+                onTap: () {
+                  Navigator.pop(sheetContext);
+                  sendAttachment();
+                },
+              ),
+              SwitchListTile(
+                secondary: const Icon(Icons.visibility_outlined),
+                title: const Text('View once'),
+                subtitle: const Text('The recipient can open this media once in NEXORA'),
+                value: _viewOnceAttachment,
+                onChanged: (value) {
+                  setState(() => _viewOnceAttachment = value);
+                  updateSheet(() {});
+                },
+              ),
+              const SizedBox(height: 8),
+            ],
+          ),
+        ),
+      ),
+    );
+  }
+
   Future<void> sendAttachment() async {
     if (sending) return;
     setState(() { sending = true; error = null; });
@@ -1541,23 +1577,12 @@ class _ConversationScreenState extends State<ConversationScreen> {
           ])),
         SafeArea(top: false, child: Padding(padding: const EdgeInsets.fromLTRB(12, 8, 12, 12),
           child: Row(children: [
-            IconButton(
-              tooltip: recording ? 'Stop and send voice note' : 'Record voice note',
-              onPressed: sending ? null : (recording ? stopVoiceNote : startVoiceNote),
-              icon: Icon(recording ? Icons.stop_circle_outlined : Icons.mic_none_outlined,
-                color: recording ? Colors.redAccent : null),
+            IconButton.filledTonal(
+              tooltip: 'Add photo or video',
+              onPressed: sending ? null : _showAttachmentMenu,
+              icon: const Icon(Icons.add),
             ),
-            IconButton(
-              tooltip: 'Attach photo or video',
-              onPressed: sending ? null : sendAttachment,
-              icon: const Icon(Icons.attach_file),
-            ),
-            IconButton(
-              tooltip: _viewOnceAttachment ? 'View once is on' : 'Send next media as view once',
-              onPressed: () => setState(() => _viewOnceAttachment = !_viewOnceAttachment),
-              icon: Icon(_viewOnceAttachment ? Icons.visibility_off : Icons.visibility_outlined,
-                color: _viewOnceAttachment ? const Color(0xFFC9A96E) : null),
-            ),
+            const SizedBox(width: 6),
             Expanded(child: TextField(
               controller: message,
               readOnly: _useNexoraKeyboard,
@@ -1566,7 +1591,14 @@ class _ConversationScreenState extends State<ConversationScreen> {
               maxLines: 4,
               decoration: const InputDecoration(hintText: 'Write a message', border: OutlineInputBorder()),
             )),
-            const SizedBox(width: 8),
+            const SizedBox(width: 6),
+            IconButton(
+              tooltip: recording ? 'Stop and send voice note' : 'Record voice note',
+              onPressed: sending ? null : (recording ? stopVoiceNote : startVoiceNote),
+              icon: Icon(recording ? Icons.stop_circle_outlined : Icons.mic_none_outlined,
+                color: recording ? Colors.redAccent : null),
+            ),
+            const SizedBox(width: 4),
             IconButton.filled(onPressed: sending ? null : send, icon: const Icon(Icons.send)),
           ]))),
         if (_useNexoraKeyboard && _showNexoraKeyboard)
