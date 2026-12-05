@@ -5,7 +5,7 @@ import 'package:supabase_flutter/supabase_flutter.dart';
 import 'package:video_player/video_player.dart';
 import 'package:share_plus/share_plus.dart';
 import 'package:shared_preferences/shared_preferences.dart';
-import '../services/video_download_service.dart';
+import '../services/video_download_service.dart';\nimport '../services/mux_upload_service.dart';
 import 'destination_screen.dart';
 import 'creator_verification_screen.dart';
 
@@ -35,7 +35,7 @@ class _ShortsScreenState extends State<ShortsScreen> {
     setState(() { loading = true; error = null; });
     try {
       final rows = await db.from('short_video_items')
-        .select('id,owner_user_id,caption,created_at,media_assets!short_video_items_media_asset_id_fkey(storage_path)')
+        .select('id,owner_user_id,caption,created_at,mux_playback_id,media_assets!short_video_items_media_asset_id_fkey(storage_path)')
         .eq('status', 'ready').eq('visibility', 'public')
         .order('created_at', ascending: false).limit(60);
       if (mounted) {
@@ -52,35 +52,80 @@ class _ShortsScreenState extends State<ShortsScreen> {
   Future<void> uploadShort() async {
     if (uploading) return;
     setState(() { uploading = true; error = null; });
-    String? path;
+    String? shortId;
     try {
-      final file = await picker.pickVideo(source: ImageSource.gallery, maxDuration: const Duration(seconds: 180));
+      final file = await picker.pickVideo(
+        source: ImageSource.gallery,
+        maxDuration: const Duration(seconds: 180),
+      );
       if (file == null) return;
-      final bytes = await file.readAsBytes();
-      if (bytes.isEmpty || bytes.length > 50 * 1024 * 1024) throw Exception('Choose a video under 50 MB and no longer than 3 minutes.');
-      final uid = db.auth.currentUser!.id;
+      final uid = db.auth.currentUser?.id;
+      if (uid == null || db.auth.currentSession == null) {
+        throw Exception('Sign in again before uploading a Short.');
+      }
+      final fileSize = await file.length();
+      final captionText = caption.text.trim();
+      final title = captionText.isEmpty
+          ? 'NEXORA Short'
+          : captionText.substring(0, captionText.length > 180 ? 180 : captionText.length);
+      final response = await db.functions.invoke('nexora-video-upload', body: {
+        'title': title,
+        'fileSize': fileSize,
+        'fileName': file.name,
+        'videoKind': 'short',
+      });
+      if (response.status != 200 || response.data is! Map ||
+          response.data['uploadURL'] == null || response.data['uid'] == null) {
+        final message = response.data is Map ? response.data['error'] : null;
+        throw Exception(message ?? 'Unable to prepare the Short upload.');
+      }
+      final uploadUrl = response.data['uploadURL'].toString();
+      final muxUploadId = response.data['uid'].toString();
       final ext = file.name.toLowerCase().endsWith('.mov') ? 'mov' : 'mp4';
       final mime = ext == 'mov' ? 'video/quicktime' : 'video/mp4';
-      path = '$uid/shorts/${DateTime.now().microsecondsSinceEpoch}.$ext';
-      await db.storage.from('nexora-media').uploadBinary(path, bytes, fileOptions: FileOptions(contentType: mime, upsert: false));
-      final asset = await db.from('media_assets').insert({
-        'owner_user_id': uid, 'storage_path': path, 'media_type': 'video',
-        'mime_type': mime, 'byte_size': bytes.length, 'visibility': 'private',
+      final media = await db.from('media_assets').insert({
+        'owner_user_id': uid,
+        'storage_path': 'mux-stream/$muxUploadId',
+        'media_type': 'video',
+        'mime_type': file.mimeType ?? mime,
+        'byte_size': fileSize,
+        'visibility': 'private',
       }).select('id').single();
-      await db.from('short_video_items').insert({
-        'owner_user_id': uid, 'media_asset_id': asset['id'],
-        'caption': caption.text.trim(), 'status': 'processing', 'visibility': 'public',
-      });
+      final short = await db.from('short_video_items').insert({
+        'owner_user_id': uid,
+        'media_asset_id': media['id'],
+        'caption': captionText,
+        'status': 'processing',
+        'visibility': 'public',
+        'mux_upload_id': muxUploadId,
+      }).select('id').single();
+      shortId = short['id'].toString();
+      await uploadToMux(
+        uploadUri: Uri.parse(uploadUrl),
+        file: file,
+        fileSize: fileSize,
+      );
       caption.clear();
+      await load();
       if (mounted) {
         ScaffoldMessenger.of(context).showSnackBar(const SnackBar(
-          content: Text('Short uploaded and queued. It will enter the feed after video processing and moderation are enabled.'),
+          content: Text('Short uploaded. It is processing and will appear after creator moderation.'),
         ));
       }
     } catch (e) {
-      if (path != null) { try { await db.storage.from('nexora-media').remove([path]); } catch (_) {} }
-      if (mounted) setState(() => error = 'Upload failed: $e');
-    } finally { if (mounted) setState(() => uploading = false); }
+      if (shortId != null) {
+        try {
+          final message = e.toString();
+          await db.from('short_video_items').update({
+            'status': 'draft',
+            'processing_error': message.substring(0, message.length > 500 ? 500 : message.length),
+          }).eq('id', shortId);
+        } catch (_) {}
+      }
+      if (mounted) setState(() => error = 'Short upload failed: $e');
+    } finally {
+      if (mounted) setState(() => uploading = false);
+    }
   }
 
   @override
@@ -178,8 +223,26 @@ class _ShortVideoPageState extends State<_ShortVideoPage> with WidgetsBindingObs
   Future<void> load() async {
     try {
       final asset = widget.item['media_assets'] as Map<String, dynamic>?;
-      if (asset == null || asset['storage_path'] == null) throw Exception('Video file is unavailable.');
-      final url = await db.storage.from('nexora-media').createSignedUrl(asset['storage_path'].toString(), 3600);
+      String url;
+      final muxPlaybackId = widget.item['mux_playback_id']?.toString();
+      if (muxPlaybackId != null && muxPlaybackId.isNotEmpty) {
+        final playback = await db.functions.invoke(
+          'nexora-video-playback',
+          body: {'shortVideoId': id},
+        );
+        if (playback.status != 200 || playback.data is! Map || playback.data['hlsUrl'] == null) {
+          throw Exception(playback.data is Map
+              ? playback.data['error'] ?? 'Secure Short playback is unavailable.'
+              : 'Secure Short playback is unavailable.');
+        }
+        url = playback.data['hlsUrl'].toString();
+      } else {
+        if (asset == null || asset['storage_path'] == null) {
+          throw Exception('Video processing is not finished yet.');
+        }
+        url = await db.storage.from('nexora-media')
+            .createSignedUrl(asset['storage_path'].toString(), 3600);
+      }
       final controller = VideoPlayerController.networkUrl(Uri.parse(url));
       await controller.initialize();
       await controller.setLooping(true);
