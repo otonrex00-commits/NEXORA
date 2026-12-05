@@ -16,8 +16,11 @@ class _ProfileScreenState extends State<ProfileScreen> {
   bool loading = true;
   bool saving = false;
   bool uploadingAvatar = false;
+  bool uploadingCover = false;
   String? avatarUrl;
   String? avatarPath;
+  String? coverUrl;
+  String? coverPath;
   String? error;
 
   @override
@@ -30,11 +33,15 @@ class _ProfileScreenState extends State<ProfileScreen> {
     try {
       final id = Supabase.instance.client.auth.currentUser!.id;
       final data = await Supabase.instance.client.from('profiles')
-        .select('username,display_name,bio,avatar_path').eq('id', id).single();
+        .select('username,display_name,bio,avatar_path,cover_path').eq('id', id).single();
       username.text = (data['username'] ?? '').toString();
       displayName.text = (data['display_name'] ?? '').toString();
       bio.text = (data['bio'] ?? '').toString();
       avatarPath = data['avatar_path']?.toString();
+      coverPath = data['cover_path']?.toString();
+      if (coverPath != null && coverPath!.isNotEmpty) {
+        coverUrl = await Supabase.instance.client.storage.from('nexora-media').createSignedUrl(coverPath!, 3600);
+      }
       if (avatarPath != null && avatarPath!.isNotEmpty) {
         avatarUrl = await Supabase.instance.client.storage
             .from('nexora-media').createSignedUrl(avatarPath!, 3600);
@@ -82,6 +89,45 @@ class _ProfileScreenState extends State<ProfileScreen> {
     }
   }
 
+
+  Future<void> chooseCoverImage() async {
+    if (uploadingCover) return;
+    setState(() { uploadingCover = true; error = null; });
+    try {
+      final picked = await ImagePicker().pickImage(
+        source: ImageSource.gallery, maxWidth: 2200, maxHeight: 1200, imageQuality: 88,
+      );
+      if (picked == null) return;
+      final bytes = await picked.readAsBytes();
+      if (bytes.isEmpty || bytes.length > 10 * 1024 * 1024) {
+        throw Exception('Choose a cover image smaller than 10 MB.');
+      }
+      final userId = Supabase.instance.client.auth.currentUser!.id;
+      final extension = picked.name.contains('.') ? picked.name.split('.').last.toLowerCase() : 'jpg';
+      final safeExtension = ['jpg', 'jpeg', 'png', 'webp'].contains(extension) ? extension : 'jpg';
+      final contentType = safeExtension == 'png' ? 'image/png' : safeExtension == 'webp' ? 'image/webp' : 'image/jpeg';
+      final newPath = '$userId/profile/cover-${DateTime.now().microsecondsSinceEpoch}.$safeExtension';
+      await Supabase.instance.client.storage.from('nexora-media').uploadBinary(
+        newPath, bytes,
+        fileOptions: FileOptions(contentType: contentType, upsert: false),
+      );
+      await Supabase.instance.client.from('profiles').update({
+        'cover_path': newPath,
+        'updated_at': DateTime.now().toUtc().toIso8601String(),
+      }).eq('id', userId);
+      final signed = await Supabase.instance.client.storage.from('nexora-media').createSignedUrl(newPath, 3600);
+      final previous = coverPath;
+      if (mounted) setState(() { coverPath = newPath; coverUrl = signed; });
+      if (previous != null && previous.isNotEmpty && previous != newPath) {
+        try { await Supabase.instance.client.storage.from('nexora-media').remove([previous]); } catch (_) {}
+      }
+    } catch (e) {
+      if (mounted) setState(() => error = 'Could not update cover photo: ${e.toString().replaceFirst('Exception: ', '')}');
+    } finally {
+      if (mounted) setState(() => uploadingCover = false);
+    }
+  }
+
   Future<void> save() async {
     final handle = username.text.trim().replaceFirst(RegExp(r'^@'), '').toLowerCase();
     final name = displayName.text.trim();
@@ -126,6 +172,19 @@ class _ProfileScreenState extends State<ProfileScreen> {
       ),
     ]),
     body: loading ? const Center(child: CircularProgressIndicator()) : ListView(padding: const EdgeInsets.all(20), children: [
+      Stack(alignment: Alignment.bottomRight, children: [
+        Container(height: 172, width: double.infinity, decoration: BoxDecoration(
+          color: Theme.of(context).colorScheme.surfaceContainerHighest,
+          borderRadius: BorderRadius.circular(18),
+          image: coverUrl == null ? null : DecorationImage(image: NetworkImage(coverUrl!), fit: BoxFit.cover),
+        ), child: coverUrl == null ? Center(child: Icon(Icons.panorama_outlined, size: 44, color: Theme.of(context).colorScheme.onSurfaceVariant)) : null),
+        Padding(padding: const EdgeInsets.all(10), child: FilledButton.tonalIcon(
+          onPressed: uploadingCover ? null : chooseCoverImage,
+          icon: uploadingCover ? const SizedBox(width: 16, height: 16, child: CircularProgressIndicator(strokeWidth: 2)) : const Icon(Icons.photo_camera_outlined),
+          label: Text(uploadingCover ? 'Uploading...' : 'Change cover'),
+        )),
+      ]),
+      const SizedBox(height: 18),
       Center(child: Column(children: [
         Container(width: 96, height: 96, decoration: BoxDecoration(
           shape: BoxShape.circle,
