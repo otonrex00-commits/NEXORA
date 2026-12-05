@@ -82,7 +82,6 @@ jobs:
         run: |
           python3 - <<'PY'
           from pathlib import Path
-          import re
           cache = Path.home() / '.pub-cache' / 'hosted' / 'pub.dev'
           candidates = list(cache.glob('camera_android_camerax-*/android/build.gradle'))
           candidates += list(cache.glob('camera_android_camerax-*/android/build.gradle.kts'))
@@ -93,15 +92,11 @@ jobs:
               if 'androidx.concurrent:concurrent-futures' in source:
                   continue
               dependency = (
-                  '    implementation("androidx.concurrent:concurrent-futures:1.2.0")\\n'
+                  'implementation("androidx.concurrent:concurrent-futures:1.2.0")'
                   if gradle.suffix == '.kts'
-                  else '    implementation "androidx.concurrent:concurrent-futures:1.2.0"\\n'
+                  else 'implementation "androidx.concurrent:concurrent-futures:1.2.0"'
               )
-              match = re.search(r'(?m)^dependencies\\s*\\{', source)
-              if match:
-                  source = source[:match.end()] + '\\n' + dependency + source[match.end():]
-              else:
-                  source += '\\ndependencies {\\n' + dependency + '}\\n'
+              source += "\\n\\ndependencies {\\n    " + dependency + "\\n}\\n"
               gradle.write_text(source)
           PY
       - run: flutter analyze
