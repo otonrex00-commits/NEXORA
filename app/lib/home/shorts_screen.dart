@@ -25,6 +25,10 @@ class _ShortsScreenState extends State<ShortsScreen> {
   bool uploading = false;
   String? error;
   List<Map<String, dynamic>> shorts = [];
+  List<Map<String, dynamic>> myShorts = [];
+  double uploadProgress = 0;
+  String? uploadFileName;
+  String uploadStage = '';
   PageController? pageController;
 
   @override
@@ -35,12 +39,21 @@ class _ShortsScreenState extends State<ShortsScreen> {
   Future<void> load() async {
     setState(() { loading = true; error = null; });
     try {
-      final rows = await db.from('short_video_items')
-        .select('id,owner_user_id,caption,created_at,mux_playback_id,media_assets!short_video_items_media_asset_id_fkey(storage_path)')
-        .eq('status', 'ready').eq('visibility', 'public')
-        .order('created_at', ascending: false).limit(60);
+      final uid = db.auth.currentUser?.id;
+      final results = await Future.wait([
+        db.from('short_video_items')
+          .select('id,owner_user_id,caption,created_at,status,mux_playback_id,media_assets!short_video_items_media_asset_id_fkey(storage_path)')
+          .eq('status', 'ready').eq('visibility', 'public')
+          .order('created_at', ascending: false).limit(60),
+        if (uid != null) db.from('short_video_items')
+          .select('id,owner_user_id,caption,created_at,status,mux_playback_id,processing_error')
+          .eq('owner_user_id', uid).order('created_at', ascending: false).limit(20)
+        else Future.value(<Map<String, dynamic>>[]),
+      ]);
+      final rows = results[0];
       if (mounted) {
         shorts = List<Map<String, dynamic>>.from(rows);
+        myShorts = List<Map<String, dynamic>>.from(results[1]);
         final initialIndex = widget.initialShortId == null ? 0
           : shorts.indexWhere((item) => item['id'].toString() == widget.initialShortId);
         pageController?.dispose();
@@ -101,16 +114,25 @@ class _ShortsScreenState extends State<ShortsScreen> {
         'mux_upload_id': muxUploadId,
       }).select('id').single();
       shortId = short['id'].toString();
+      if (mounted) setState(() { uploadFileName = file.name; uploadProgress = 0; uploadStage = 'Uploading video'; });
       await uploadToMux(
         uploadUri: Uri.parse(uploadUrl),
         file: file,
         fileSize: fileSize,
+        onProgress: (sent, total) {
+          if (!mounted) return;
+          setState(() {
+            uploadProgress = total > 0 ? (sent / total).clamp(0.0, 1.0) : 0;
+            uploadStage = uploadProgress >= 1 ? 'Upload complete · processing video' : 'Uploading video';
+          });
+        },
       );
+      if (mounted) setState(() { uploadProgress = 1; uploadStage = 'Upload complete · waiting for video processing'; });
       caption.clear();
       await load();
       if (mounted) {
         ScaffoldMessenger.of(context).showSnackBar(const SnackBar(
-          content: Text('Short uploaded. It is processing and will appear after creator moderation.'),
+          content: Text('Upload complete. You can track it under My uploads while processing and moderation finish.'),
         ));
       }
     } catch (e) {
@@ -129,6 +151,72 @@ class _ShortsScreenState extends State<ShortsScreen> {
     }
   }
 
+  void showMyUploads() {
+    showModalBottomSheet<void>(
+      context: context, isScrollControlled: true, showDragHandle: true,
+      builder: (sheetContext) => SafeArea(child: SizedBox(
+        height: MediaQuery.of(sheetContext).size.height * .68,
+        child: Column(children: [
+          const Padding(padding: EdgeInsets.fromLTRB(20, 8, 20, 12), child: Align(
+            alignment: Alignment.centerLeft,
+            child: Text('My uploads', style: TextStyle(fontSize: 20, fontWeight: FontWeight.w800)),
+          )),
+          Expanded(child: myShorts.isEmpty
+            ? const Center(child: Text('Your uploaded Shorts will appear here.'))
+            : ListView.separated(
+              itemCount: myShorts.length,
+              separatorBuilder: (_, __) => const Divider(height: 1),
+              itemBuilder: (_, index) {
+                final item = myShorts[index];
+                final readyForReview = (item['mux_playback_id'] ?? '').toString().isNotEmpty;
+                final failed = item['processing_error'] != null || item['status'] == 'draft';
+                final status = failed ? 'Upload needs attention'
+                  : readyForReview ? 'Uploaded · waiting for moderation'
+                  : 'Uploaded · processing video';
+                return ListTile(
+                  leading: const CircleAvatar(child: Icon(Icons.video_file_outlined)),
+                  title: Text((item['caption'] ?? 'NEXORA Short').toString(), maxLines: 1, overflow: TextOverflow.ellipsis),
+                  subtitle: Text(status),
+                  trailing: readyForReview ? const Icon(Icons.play_circle_outline) : const Icon(Icons.hourglass_top),
+                  onTap: readyForReview ? () {
+                    Navigator.of(sheetContext).pop();
+                    Navigator.of(context).push(MaterialPageRoute<void>(builder: (_) => Scaffold(
+                      backgroundColor: Colors.black,
+                      body: Stack(children: [
+                        Positioned.fill(child: _ShortVideoPage(item: item)),
+                        Positioned(left: 8, top: 8, child: SafeArea(child: IconButton(
+                          tooltip: 'Close preview', onPressed: () => Navigator.of(context).pop(),
+                          icon: const Icon(Icons.close, color: Colors.white),
+                        ))),
+                      ]),
+                    )));
+                  } : null,
+                );
+              },
+            )),
+        ]),
+      )),
+    );
+  }
+
+  Widget _uploadProgressCard() => Card(
+    margin: const EdgeInsets.fromLTRB(12, 10, 12, 8),
+    child: Padding(padding: const EdgeInsets.all(14), child: Column(
+      crossAxisAlignment: CrossAxisAlignment.start, children: [
+        Row(children: [
+          const Icon(Icons.cloud_upload_outlined), const SizedBox(width: 8),
+          Expanded(child: Text(uploadFileName ?? 'Video upload', maxLines: 1, overflow: TextOverflow.ellipsis,
+            style: const TextStyle(fontWeight: FontWeight.w700))),
+          Text('${(uploadProgress * 100).round()}%', style: const TextStyle(fontWeight: FontWeight.w800)),
+        ]),
+        const SizedBox(height: 9),
+        LinearProgressIndicator(value: uploadProgress),
+        const SizedBox(height: 7),
+        Text(uploadStage.isEmpty ? 'Preparing upload' : uploadStage, style: Theme.of(context).textTheme.bodySmall),
+      ],
+    )),
+  );
+
   @override
   Widget build(BuildContext context) => Scaffold(
     appBar: AppBar(
@@ -136,21 +224,25 @@ class _ShortsScreenState extends State<ShortsScreen> {
       actions: [
         IconButton(tooltip: 'Creator verification', icon: const Icon(Icons.verified_outlined),
           onPressed: () => Navigator.of(context).push(MaterialPageRoute<void>(builder: (_) => const CreatorVerificationScreen()))),
+        IconButton(tooltip: 'My uploads', icon: const Icon(Icons.video_library_outlined), onPressed: showMyUploads),
         IconButton(tooltip: 'Refresh Shorts', icon: const Icon(Icons.refresh), onPressed: load),
       ],
     ),
-    body: loading ? const Center(child: CircularProgressIndicator())
-      : error != null && shorts.isEmpty ? Center(child: Padding(padding: const EdgeInsets.all(24), child: Text(error!)))
-      : shorts.isEmpty ? _emptyState()
-      : PageView.builder(
-          controller: pageController,
-          scrollDirection: Axis.vertical,
-          itemCount: shorts.length,
-          itemBuilder: (context, index) => _ShortVideoPage(
-            key: ValueKey(shorts[index]['id']),
-            item: shorts[index],
-          ),
-        ),
+    body: Column(children: [
+      if (uploadFileName != null) _uploadProgressCard(),
+      Expanded(child: loading ? const Center(child: CircularProgressIndicator())
+        : error != null && shorts.isEmpty ? Center(child: Padding(padding: const EdgeInsets.all(24), child: Text(error!)))
+        : shorts.isEmpty ? _emptyState()
+        : PageView.builder(
+            controller: pageController,
+            scrollDirection: Axis.vertical,
+            itemCount: shorts.length,
+            itemBuilder: (context, index) => _ShortVideoPage(
+              key: ValueKey(shorts[index]['id']),
+              item: shorts[index],
+            ),
+          )),
+    ]),
     floatingActionButton: FloatingActionButton.extended(
       onPressed: uploading ? null : uploadShort,
       icon: uploading ? const SizedBox(width: 18,height:18,child:CircularProgressIndicator(strokeWidth:2)) : const Icon(Icons.add),
