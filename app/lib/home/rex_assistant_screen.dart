@@ -1,3 +1,5 @@
+import 'dart:convert';
+import 'package:http/http.dart' as http;
 import 'package:material_ui/material_ui.dart';
 import 'package:flutter/foundation.dart' show defaultTargetPlatform, TargetPlatform;
 import 'nexora_keyboard.dart';
@@ -40,21 +42,34 @@ class _RexAssistantScreenState extends State<RexAssistantScreen> {
     });
     _jumpToBottom();
     try {
-      final response = await Supabase.instance.client.functions.invoke(
-        'nexora-rex',
-        body: {'message': text},
+      final session = Supabase.instance.client.auth.currentSession;
+      if (session == null) throw Exception('Sign in again to use Rex.');
+      final response = await http.post(
+        Uri.parse('https://nexora-rex-ai.nexora-connect-world.workers.dev'),
+        headers: {
+          'Authorization': 'Bearer ${session.accessToken}',
+          'Content-Type': 'application/json',
+        },
+        body: jsonEncode({
+          'messages': _messages.map((item) => {
+            'role': item.fromRex ? 'assistant' : 'user',
+            'content': item.text,
+          }).toList(),
+        }),
       );
-      final data = response.data;
+      final data = jsonDecode(response.body);
       final answer = data is Map ? data['reply']?.toString() : null;
-      if (answer == null || answer.trim().isEmpty) {
-        throw Exception('Rex returned an empty response.');
+      if (response.statusCode < 200 || response.statusCode >= 300 ||
+          answer == null || answer.trim().isEmpty) {
+        final detail = data is Map ? data['error']?.toString() : null;
+        throw Exception(detail ?? 'Rex returned an empty response.');
       }
       if (!mounted) return;
       setState(() => _messages.add(_RexMessage(text: answer, fromRex: true)));
     } catch (_) {
       if (!mounted) return;
       setState(() => _messages.add(const _RexMessage(
-        text: 'Rex is not connected yet. The secure AI service is being set up. Please try again later.',
+        text: 'Rex could not respond: ${_.toString()}',
         fromRex: true,
         isNotice: true,
       )));
