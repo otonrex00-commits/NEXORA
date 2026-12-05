@@ -1,5 +1,5 @@
 {
-  "name": "NEXORA",
+  "name": "NEXORA Connect",
   "short_name": "NEXORA",
   "description": "NEXORA — social, communication, creator and business platform",
   "start_url": "/",
@@ -7,8 +7,8 @@
   "display": "standalone",
   "display_override": ["standalone", "window-controls-overlay"],
   "orientation": "any",
-  "background_color": "#0B1020",
-  "theme_color": "#0B1020",
+  "background_color": "#000000",
+  "theme_color": "#000000",
   "categories": ["social", "communication", "productivity"],
   "icons": [
     {"src":"icons/nexora-mark.svg","sizes":"any","type":"image/svg+xml","purpose":"any"}
