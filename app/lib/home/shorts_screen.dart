@@ -183,19 +183,21 @@ class _ShortVideoPageState extends State<_ShortVideoPage> with WidgetsBindingObs
       await controller.setLooping(true);
       final profile = await db.from('profiles').select('display_name,username').eq('id', ownerId).maybeSingle();
       final uid = db.auth.currentUser!.id;
-      final results = await Future.wait([
-        db.from('video_engagement').select('id').eq('video_kind','short').eq('video_id',id).eq('reaction','like'),
-        db.from('video_comments').select('id').eq('video_kind','short').eq('video_id',id),
-        db.from('video_engagement').select('reaction').eq('video_kind','short').eq('video_id',id).eq('user_id',uid).maybeSingle(),
-        db.from('follows').select('followed_user_id').eq('follower_user_id',uid).eq('followed_user_id',ownerId).maybeSingle(),
-      ]);
+      final likeRows = await db.from('video_engagement').select('id')
+        .eq('video_kind','short').eq('video_id',id).eq('reaction','like');
+      final commentRows = await db.from('video_comments').select('id')
+        .eq('video_kind','short').eq('video_id',id);
+      final ownReaction = await db.from('video_engagement').select('reaction')
+        .eq('video_kind','short').eq('video_id',id).eq('user_id',uid).maybeSingle();
+      final ownFollow = await db.from('follows').select('followed_user_id')
+        .eq('follower_user_id',uid).eq('followed_user_id',ownerId).maybeSingle();
       if (!mounted) { await controller.dispose(); return; }
       setState(() {
         player = controller;
-        likes = List<Map<String,dynamic>>.from(results[0]).length;
-        comments = List<Map<String,dynamic>>.from(results[1]).length;
-        liked = (results[2] as Map<String,dynamic>?)?['reaction'] == 'like';
-        following = results[3] != null;
+        likes = List<Map<String,dynamic>>.from(likeRows).length;
+        comments = List<Map<String,dynamic>>.from(commentRows).length;
+        liked = ownReaction?['reaction'] == 'like';
+        following = ownFollow != null;
         creatorName = (profile?['display_name'] ?? 'NEXORA creator').toString();
         creatorHandle = profile?['username']?.toString();
       });

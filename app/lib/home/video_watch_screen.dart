@@ -149,7 +149,7 @@ class _VideoWatchScreenState extends State<VideoWatchScreen> {
                 ],
                 child: Padding(
                   padding: const EdgeInsets.all(12),
-                  child: Text('${playbackSpeed}×', style: const TextStyle(fontWeight: FontWeight.w700)),
+                  child: Text('$playbackSpeed×', style: const TextStyle(fontWeight: FontWeight.w700)),
                 ),
               ),
             ])),
