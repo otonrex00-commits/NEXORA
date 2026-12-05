@@ -1,6 +1,6 @@
 import 'package:material_ui/material_ui.dart';
 import 'package:flutter/foundation.dart';
-import 'package:tus_client/tus_client.dart';
+import 'package:http/http.dart' as http;
 import 'package:image_picker/image_picker.dart';
 import 'package:supabase_flutter/supabase_flutter.dart';
 import 'creator_verification_screen.dart';
@@ -75,41 +75,49 @@ class _StreamScreenState extends State<StreamScreen> {
       if (file == null) return;
       final userId = db.auth.currentUser!.id;
       if (db.auth.currentSession == null) throw Exception('Your session expired. Sign in again.');
+      final fileSize = await file.length();
       final response = await db.functions.invoke('nexora-video-upload',
-        body: {'title': name, 'fileSize': await file.length(), 'fileName': file.name, 'maxDurationSeconds': 21600});
+        body: {'title': name, 'fileSize': fileSize, 'fileName': file.name});
       if (response.status != 200 || response.data is! Map || response.data['uploadURL'] == null) {
         final message = response.data is Map ? response.data['error'] : null;
         throw Exception(message ?? 'Unable to prepare the video upload.');
       }
       final uploadUrl = response.data['uploadURL'].toString();
-      final streamUid = response.data['uid'].toString();
+      final muxUploadId = response.data['uid'].toString();
       final media = await db.from('media_assets').insert({
-        'owner_user_id': userId, 'storage_path': 'cloudflare-stream/$streamUid',
+        'owner_user_id': userId, 'storage_path': 'mux-stream/$muxUploadId',
         'media_type': 'video', 'mime_type': 'video/mp4',
-        'byte_size': await file.length(), 'visibility': 'private',
+        'byte_size': fileSize, 'visibility': 'private',
       }).select('id').single();
       final video = await db.from('video_library_items').insert({
         'owner_user_id': userId, 'media_asset_id': media['id'],
         'channel_id': selectedChannelId, 'title': name,
         'description': description.text.trim(), 'status': 'processing',
-        'visibility': videoVisibility, 'cloudflare_stream_uid': streamUid,
+        'visibility': videoVisibility, 'mux_upload_id': muxUploadId,
       }).select('id').single();
       await db.from('video_stream_uploads').insert({
         'owner_user_id': userId, 'video_id': video['id'],
-        'provider': 'cloudflare_stream', 'provider_uid': streamUid,
+        'provider': 'mux', 'provider_uid': muxUploadId,
         'upload_status': 'uploading',
       });
-      final tus = TusClient(
-        Uri.parse(uploadUrl),
-        file,
-        maxChunkSize: 5 * 1024 * 1024,
-        store: TusMemoryStore(),
-      );
-      await tus.upload();
+      final request = http.StreamedRequest('PUT', Uri.parse(uploadUrl));
+      request.contentLength = fileSize;
+      request.headers['Content-Type'] = 'application/octet-stream';
+      await request.sink.addStream(file.openRead());
+      await request.sink.close();
+      final client = http.Client();
+      try {
+        final uploadResponse = await client.send(request);
+        if (uploadResponse.statusCode < 200 || uploadResponse.statusCode >= 300) {
+          throw Exception('Mux upload failed with status ${uploadResponse.statusCode}.');
+        }
+      } finally {
+        client.close();
+      }
       title.clear(); description.clear();
       await load();
       if (mounted) ScaffoldMessenger.of(context).showSnackBar(
-        const SnackBar(content: Text('Upload complete. NEXORA is processing your video for adaptive streaming. It will publish after processing and moderation.')),
+        const SnackBar(content: Text('Upload complete. Mux is processing your video. It will enter NEXORA moderation after processing.')),
       );
     } catch (e) {
       if (mounted) setState(() => error = e.toString());
@@ -135,7 +143,7 @@ class _StreamScreenState extends State<StreamScreen> {
     body: ListView(padding: const EdgeInsets.all(20), children: [
       const Text('Your videos and creator library', style: TextStyle(fontSize: 20, fontWeight: FontWeight.w800)),
       const SizedBox(height: 8),
-      const Text('Create a public creator channel, organise your videos and prepare releases. Videos are uploaded to secure Cloudflare Stream processing, converted for adaptive playback and held for NEXORA moderation before publication.'),
+      const Text('Create a public creator channel, organise your videos and prepare releases. Videos are uploaded to secure Mux processing, converted for adaptive playback and held for NEXORA moderation before publication.'),
       const SizedBox(height: 12),
       OutlinedButton.icon(
         onPressed: () => Navigator.of(context).push(MaterialPageRoute<void>(
