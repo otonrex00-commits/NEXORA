@@ -87,7 +87,7 @@ Deno.serve(async (req: Request) => {
 
     if (event.type === "video.upload.errored") {
       const uploadId = String(data.id ?? "");
-      const reason = String(data.error?.message ?? "Mux upload failed").slice(0, 500);
+      const reason = String(data.errors?.messages?.[0] ?? data.errors?.type ?? data.error?.message ?? "Mux upload failed").slice(0, 500);
       const { data: video, error } = await supabase.from("video_library_items")
         .update({ status: "failed", processing_error: reason })
         .eq("mux_upload_id", uploadId).select("id").maybeSingle();
