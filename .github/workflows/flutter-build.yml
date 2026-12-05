@@ -96,7 +96,8 @@ jobs:
                   if gradle.suffix == '.kts'
                   else 'implementation "androidx.concurrent:concurrent-futures:1.2.0"'
               )
-              source += "\\n\\ndependencies {\\n    " + dependency + "\\n}\\n"
+              newline = chr(10)
+              source += newline + newline + "dependencies {" + newline + "    " + dependency + newline + "}" + newline
               gradle.write_text(source)
           PY
       - run: flutter analyze
