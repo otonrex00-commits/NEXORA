@@ -2,7 +2,7 @@ import 'package:material_ui/material_ui.dart';
 import 'package:http/http.dart' as http;
 import 'package:image_picker/image_picker.dart';
 import 'package:supabase_flutter/supabase_flutter.dart';
-import 'creator_verification_screen.dart';
+import 'creator_verification_screen.dart';\nimport '../services/mux_upload_service.dart';
 
 class StreamScreen extends StatefulWidget {
   const StreamScreen({super.key});
@@ -99,23 +99,11 @@ class _StreamScreenState extends State<StreamScreen> {
         'provider': 'mux', 'provider_uid': muxUploadId,
         'upload_status': 'uploading',
       });
-      final request = http.StreamedRequest('PUT', Uri.parse(uploadUrl));
-      request.contentLength = fileSize;
-      request.headers['Content-Type'] = 'application/octet-stream';
-      final client = http.Client();
-      try {
-        // Start the HTTP request before feeding the file stream so large videos
-        // are streamed to Mux instead of being buffered in memory.
-        final uploadFuture = client.send(request);
-        await request.sink.addStream(file.openRead());
-        await request.sink.close();
-        final uploadResponse = await uploadFuture;
-        if (uploadResponse.statusCode < 200 || uploadResponse.statusCode >= 300) {
-          throw Exception('Mux upload failed with status ${uploadResponse.statusCode}.');
-        }
-      } finally {
-        client.close();
-      }
+      await uploadToMux(
+        uploadUri: Uri.parse(uploadUrl),
+        file: file,
+        fileSize: fileSize,
+      );
       title.clear(); description.clear();
       await load();
       if (mounted) {
