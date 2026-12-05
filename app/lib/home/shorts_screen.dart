@@ -5,7 +5,8 @@ import 'package:supabase_flutter/supabase_flutter.dart';
 import 'package:video_player/video_player.dart';
 import 'package:share_plus/share_plus.dart';
 import 'package:shared_preferences/shared_preferences.dart';
-import '../services/video_download_service.dart';\nimport '../services/mux_upload_service.dart';
+import '../services/video_download_service.dart';
+import '../services/mux_upload_service.dart';
 import 'destination_screen.dart';
 import 'creator_verification_screen.dart';
 
