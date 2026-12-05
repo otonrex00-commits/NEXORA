@@ -212,7 +212,7 @@ class _NexoraHomeState extends State<NexoraHome> {
         bottomNavigationBar: desktop ? null : SafeArea(
           top: false,
           child: Padding(
-            padding: const EdgeInsets.fromLTRB(8, 4, 8, 4),
+            padding: const EdgeInsets.fromLTRB(4, 4, 4, 4),
             child: Container(
               height: 66,
               decoration: BoxDecoration(
@@ -242,13 +242,7 @@ class _NexoraHomeState extends State<NexoraHome> {
                 ))),
                 _mobileItem(4, Icons.chat_bubble_outline, 'Connect'),
                 _mobileItem(3, Icons.play_circle_outline, 'Videos'),
-                Expanded(child: InkWell(
-                  borderRadius: BorderRadius.circular(18),
-                  onTap: () => Navigator.of(context).push(MaterialPageRoute<void>(builder: (_) => const AccountProfileScreen())),
-                  child: Column(mainAxisAlignment: MainAxisAlignment.center, children: const [
-                    Icon(Icons.person_outline), SizedBox(height: 3), Text('Profile', style: TextStyle(fontSize: 10)),
-                  ]),
-                )),
+                _mobileItem(5, Icons.camera_alt_outlined, 'Snapshot'),
               ]),
             ),
           ),
