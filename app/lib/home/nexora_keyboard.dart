@@ -76,7 +76,43 @@ class _NexoraKeyboardState extends State<NexoraKeyboard> {
     final rows = symbols
       ? <List<String>>[
           ['1','2','3','4','5','6','7','8','9','0'],
-          ['@','#','$','&','*','-','+','(',')','/'],
+          ['@','#',r',
+          ['=','_','!','"',"'",':',';','?'],
+        ]
+      : <List<String>>[
+          ['q','w','e','r','t','y','u','i','o','p'],
+          ['a','s','d','f','g','h','j','k','l'],
+          ['z','x','c','v','b','n','m'],
+        ];
+    return Material(
+      color: Theme.of(context).colorScheme.surfaceContainer,
+      child: Padding(
+        padding: const EdgeInsets.fromLTRB(4, 7, 4, 8),
+        child: Column(mainAxisSize: MainAxisSize.min, children: [
+          _row(rows[0]),
+          _row(rows[1]),
+          Row(children: [
+            _key(symbols ? 'ABC' : '⇧', flex: 1.35, accent: true,
+              onTap: () => setState(() { if (symbols) { symbols = false; } else { shifted = !shifted; } })),
+            ...rows[2].map((key) => _key(key)),
+            _key('⌫', flex: 1.35, accent: true, onTap: _backspace),
+          ]),
+          Row(children: [
+            _key('?123', flex: 1.45, accent: true, onTap: () => setState(() => symbols = !symbols)),
+            _key(',', flex: .8, onTap: () => _insert(',')),
+            _key('space', flex: 5, onTap: () => _insert(' ')),
+            _key('.', flex: .8, onTap: () => _insert('.')),
+            _key('↵', flex: 1.45, accent: true, onTap: () {
+              _insert('\n');
+              widget.onDone?.call();
+            }),
+          ]),
+        ]),
+      ),
+    );
+  }
+}
+,'&','*','-','+','(',')','/'],
           ['=','_','!','"',"'",':',';','?'],
         ]
       : <List<String>>[
