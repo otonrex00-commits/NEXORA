@@ -115,12 +115,12 @@ class _DestinationScreenState extends State<DestinationScreen> {
   String feedPreference = 'for_you';
   late final Stream<List<Map<String, dynamic>>> pendingRequestsStream;
 
-  static const titles = ['PULSE', 'VIDEOS', 'CONNECT', 'LENS', 'ARCADE', 'DISCOVER'];
+  static const titles = ['PULSE', 'VIDEOS', 'CONNECT', 'SNAPSHOT', 'ARCADE', 'DISCOVER'];
   static const descriptions = [
     'A thoughtful space for updates, people and communities.',
     'Watch full-length NEXORA videos and explore creator channels.',
     'Private conversations, groups, channels and calls.',
-    'Capture, edit and share moments with your community.',
+    'Camera, effects, filters, stories and creative moments.',
     'Games, challenges and friendly competition.',
     'Find communities, creators, services and new interests.',
   ];
@@ -589,7 +589,7 @@ class _DestinationScreenState extends State<DestinationScreen> {
           if (index == 3) ...[
             Card(child: ListTile(
               leading: const Icon(Icons.camera_alt_outlined),
-              title: const Text('Open NEXORA Lens'),
+              title: const Text('Open NEXORA Snapshot'),
               subtitle: const Text('Capture photos and videos or choose media from your library'),
               trailing: const Icon(Icons.chevron_right),
               onTap: () => Navigator.of(context).push(MaterialPageRoute<void>(builder: (_) => const LensScreen())),
@@ -665,8 +665,8 @@ class _DestinationScreenState extends State<DestinationScreen> {
             ('Chat games', 'Invite contacts to supported multiplayer games'),
           ]),
           if (index == 3) ..._featureCards([
-            ('Camera', 'Photo and video capture with permission-aware controls'),
-            ('Creative tools', 'Filters, effects, editing and enhancement'),
+            ('Camera', 'Capture photos and videos with front and rear camera controls'),
+            ('Filters and effects', 'Apply creative looks and effects before saving or sharing'),
             ('Stories', 'Share moments with a 24-hour expiry'),
             ('Private media', 'Save drafts and media to your NEXORA library'),
           ]),
