@@ -1,4 +1,6 @@
 import 'package:material_ui/material_ui.dart';
+import 'package:flutter/foundation.dart' show defaultTargetPlatform, TargetPlatform;
+import 'nexora_keyboard.dart';
 import 'package:supabase_flutter/supabase_flutter.dart';
 
 class RexAssistantScreen extends StatefulWidget {
@@ -18,6 +20,8 @@ class _RexAssistantScreenState extends State<RexAssistantScreen> {
     ),
   ];
   bool _sending = false;
+  bool _showNexoraKeyboard = false;
+  bool get _useNexoraKeyboard => defaultTargetPlatform == TargetPlatform.android || defaultTargetPlatform == TargetPlatform.iOS;
 
   @override
   void dispose() {
@@ -157,6 +161,8 @@ class _RexAssistantScreenState extends State<RexAssistantScreen> {
               Expanded(
                 child: TextField(
                   controller: _controller,
+                  readOnly: _useNexoraKeyboard,
+                  onTap: _useNexoraKeyboard ? () => setState(() => _showNexoraKeyboard = true) : null,
                   minLines: 1,
                   maxLines: 5,
                   textInputAction: TextInputAction.send,
@@ -181,6 +187,8 @@ class _RexAssistantScreenState extends State<RexAssistantScreen> {
             ]),
           ),
         ),
+        if (_useNexoraKeyboard && _showNexoraKeyboard)
+          NexoraKeyboard(controller: _controller, onDone: () => setState(() => _showNexoraKeyboard = false)),
       ]),
     );
   }
