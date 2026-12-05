@@ -24,6 +24,29 @@ jobs:
         with:
           channel: stable
       - run: flutter create --platforms=android,ios --project-name nexora .
+      - name: Configure native video editor minimum OS versions
+        run: |
+          python3 - <<'PY'
+          from pathlib import Path
+          import re
+          for gradle in Path('android/app').glob('build.gradle*'):
+              source = gradle.read_text()
+              source = re.sub(r'minSdk\\s*=\\s*flutter\\.minSdkVersion', 'minSdk = 24', source)
+              source = re.sub(r'minSdkVersion\\s+flutter\\.minSdkVersion', 'minSdkVersion 24', source)
+              gradle.write_text(source)
+          podfile = Path('ios/Podfile')
+          if podfile.exists():
+              source = podfile.read_text()
+              if re.search(r"platform :ios,", source):
+                  source = re.sub(r"platform :ios, ['\"][^'\"]+['\"]", "platform :ios, '15.0'", source, count=1)
+              else:
+                  source = "platform :ios, '15.0'\\n" + source
+              podfile.write_text(source)
+          project = Path('ios/Runner.xcodeproj/project.pbxproj')
+          if project.exists():
+              source = re.sub(r'IPHONEOS_DEPLOYMENT_TARGET = [0-9.]+;', 'IPHONEOS_DEPLOYMENT_TARGET = 15.0;', project.read_text())
+              project.write_text(source)
+          PY
       - name: Configure camera and media permissions
         run: |
           python3 - <<'PY'
@@ -130,6 +153,29 @@ jobs:
         with:
           channel: stable
       - run: flutter create --platforms=android,ios --project-name nexora .
+      - name: Configure native video editor minimum OS versions
+        run: |
+          python3 - <<'PY'
+          from pathlib import Path
+          import re
+          for gradle in Path('android/app').glob('build.gradle*'):
+              source = gradle.read_text()
+              source = re.sub(r'minSdk\\s*=\\s*flutter\\.minSdkVersion', 'minSdk = 24', source)
+              source = re.sub(r'minSdkVersion\\s+flutter\\.minSdkVersion', 'minSdkVersion 24', source)
+              gradle.write_text(source)
+          podfile = Path('ios/Podfile')
+          if podfile.exists():
+              source = podfile.read_text()
+              if re.search(r"platform :ios,", source):
+                  source = re.sub(r"platform :ios, ['\"][^'\"]+['\"]", "platform :ios, '15.0'", source, count=1)
+              else:
+                  source = "platform :ios, '15.0'\\n" + source
+              podfile.write_text(source)
+          project = Path('ios/Runner.xcodeproj/project.pbxproj')
+          if project.exists():
+              source = re.sub(r'IPHONEOS_DEPLOYMENT_TARGET = [0-9.]+;', 'IPHONEOS_DEPLOYMENT_TARGET = 15.0;', project.read_text())
+              project.write_text(source)
+          PY
       - name: Configure camera and media permissions
         run: |
           python3 - <<'PY'
