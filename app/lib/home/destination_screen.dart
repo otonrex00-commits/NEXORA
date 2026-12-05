@@ -942,6 +942,8 @@ class _ConversationScreenState extends State<ConversationScreen> {
   final message = TextEditingController();
   bool sending = false;
   bool recording = false;
+  bool _viewOnceAttachment = false;
+  Map<String, dynamic>? _replyTo;
   bool _showNexoraKeyboard = false;
   bool get _useNexoraKeyboard => defaultTargetPlatform == TargetPlatform.android || defaultTargetPlatform == TargetPlatform.iOS;
   String? error;
@@ -1266,12 +1268,67 @@ class _ConversationScreenState extends State<ConversationScreen> {
         'message_type': 'audio',
         'body': 'Voice note',
         'media_path': storagePath,
+        'view_once': _viewOnceAttachment,
       });
+      if (mounted) setState(() => _viewOnceAttachment = false);
     } catch (e) {
       if (mounted) setState(() => error = e.toString());
     } finally {
       if (mounted) setState(() { sending = false; recording = false; });
     }
+  }
+
+  Future<void> _openViewOnce(Map<String, dynamic> item) async {
+    final messageId = item['id'].toString();
+    final me = db.auth.currentUser!.id;
+    try {
+      final prior = await db.from('message_media_views')
+        .select('id').eq('message_id', messageId).eq('viewer_user_id', me).maybeSingle();
+      if (prior != null) {
+        if (mounted) ScaffoldMessenger.of(context).showSnackBar(
+          const SnackBar(content: Text('This view-once item has already been opened.')),
+        );
+        return;
+      }
+      final path = item['media_path']?.toString();
+      if (path == null || path.isEmpty) return;
+      final url = await db.storage.from('nexora-media').createSignedUrl(path, 60);
+      await db.from('message_media_views').insert({
+        'message_id': messageId, 'viewer_user_id': me,
+      });
+      if (!mounted) return;
+      final type = item['message_type']?.toString();
+      if (type == 'video' || type == 'audio') {
+        await launchUrl(Uri.parse(url), mode: LaunchMode.externalApplication);
+        return;
+      }
+      await showDialog<void>(context: context, builder: (ctx) => Dialog.fullscreen(
+        child: Stack(fit: StackFit.expand, children: [
+          Container(color: Colors.black, alignment: Alignment.center,
+            child: Image.network(url, fit: BoxFit.contain,
+              errorBuilder: (_, __, ___) => const Center(
+                child: Text('Media unavailable', style: TextStyle(color: Colors.white)),
+              ),
+            ),
+          ),
+          Positioned(top: 24, right: 12, child: IconButton(
+            onPressed: () => Navigator.pop(ctx),
+            icon: const Icon(Icons.close, color: Colors.white),
+          )),
+          const Positioned(left: 16, bottom: 24, right: 16,
+            child: Text('View once · This media will not be available again in NEXORA',
+              textAlign: TextAlign.center, style: TextStyle(color: Colors.white))),
+        ]),
+      ));
+    } catch (e) {
+      if (mounted) ScaffoldMessenger.of(context).showSnackBar(
+        SnackBar(content: Text('Unable to open view-once media: $e')),
+      );
+    }
+  }
+
+  void _setReply(Map<String, dynamic> item) {
+    setState(() { _replyTo = item; _showNexoraKeyboard = true; });
   }
 
   Future<void> sendAttachment() async {
@@ -1301,7 +1358,9 @@ class _ConversationScreenState extends State<ConversationScreen> {
         'message_type': isVideo ? 'video' : 'image',
         'body': isVideo ? 'Video attachment' : 'Photo attachment',
         'media_path': path,
+        'view_once': _viewOnceAttachment,
       });
+      if (mounted) setState(() => _viewOnceAttachment = false);
     } catch (e) {
       if (mounted) setState(() => error = e.toString());
     } finally {
@@ -1319,8 +1378,10 @@ class _ConversationScreenState extends State<ConversationScreen> {
         'sender_user_id': db.auth.currentUser!.id,
         'message_type': 'text',
         'body': text,
+        if (_replyTo != null) 'reply_to_message_id': _replyTo!['id'],
       });
       message.clear();
+      if (mounted) setState(() => _replyTo = null);
     } catch (e) {
       if (mounted) setState(() { error = e.toString(); });
     } finally {
@@ -1362,6 +1423,11 @@ class _ConversationScreenState extends State<ConversationScreen> {
                       context: context,
                       builder: (ctx) => SafeArea(child: Wrap(children: [
                         Padding(padding: const EdgeInsets.fromLTRB(16, 16, 16, 8), child: Wrap(spacing: 18, children: ['like','love','laugh','wow','sad','celebrate'].map((reaction) => InkWell(onTap: () { Navigator.pop(ctx); reactToMessage(item, reaction); }, child: Padding(padding: const EdgeInsets.all(6), child: Text(const {'like':'👍','love':'❤️','laugh':'😂','wow':'😮','sad':'😢','celebrate':'🎉'}[reaction]!, style: const TextStyle(fontSize: 26))))).toList())),
+                        ListTile(
+                          leading: const Icon(Icons.reply_outlined),
+                          title: const Text('Reply'),
+                          onTap: () { Navigator.pop(ctx); _setReply(item); },
+                        ),
                         if (mine && item['media_path'] == null)
                           ListTile(
                             leading: const Icon(Icons.edit_outlined),
@@ -1394,7 +1460,13 @@ class _ConversationScreenState extends State<ConversationScreen> {
                     decoration: BoxDecoration(color: mine ? const Color(0xFF332A1C) : const Color(0xFF171717),
                       borderRadius: BorderRadius.circular(16)),
                     child: Column(crossAxisAlignment: CrossAxisAlignment.end, mainAxisSize: MainAxisSize.min, children: [
-                      if (item['media_path'] != null)
+                      if (item['view_once'] == true)
+                        TextButton.icon(
+                          onPressed: mine ? null : () => _openViewOnce(item),
+                          icon: const Icon(Icons.visibility_off_outlined),
+                          label: Text(mine ? 'View-once media sent' : 'Open view-once media'),
+                        )
+                      else if (item['media_path'] != null)
                         FutureBuilder<String>(
                           future: db.storage.from('nexora-media').createSignedUrl(item['media_path'].toString(), 900),
                           builder: (context, mediaSnapshot) {
@@ -1446,6 +1518,12 @@ class _ConversationScreenState extends State<ConversationScreen> {
               });
           })),
         if (error != null) Padding(padding: const EdgeInsets.symmetric(horizontal: 12), child: Text(error!, style: const TextStyle(color: Colors.redAccent))),
+        if (_replyTo != null)
+          Padding(padding: const EdgeInsets.fromLTRB(12, 4, 12, 0), child: Row(children: [
+            const Icon(Icons.reply, size: 18), const SizedBox(width: 8),
+            Expanded(child: Text('Replying to: ${(_replyTo!['body'] ?? _replyTo!['message_type'] ?? 'message').toString()}', maxLines: 1, overflow: TextOverflow.ellipsis)),
+            IconButton(tooltip: 'Cancel reply', onPressed: () => setState(() => _replyTo = null), icon: const Icon(Icons.close, size: 18)),
+          ])),
         SafeArea(top: false, child: Padding(padding: const EdgeInsets.fromLTRB(12, 8, 12, 12),
           child: Row(children: [
             IconButton(
@@ -1458,6 +1536,12 @@ class _ConversationScreenState extends State<ConversationScreen> {
               tooltip: 'Attach photo or video',
               onPressed: sending ? null : sendAttachment,
               icon: const Icon(Icons.attach_file),
+            ),
+            IconButton(
+              tooltip: _viewOnceAttachment ? 'View once is on' : 'Send next media as view once',
+              onPressed: () => setState(() => _viewOnceAttachment = !_viewOnceAttachment),
+              icon: Icon(_viewOnceAttachment ? Icons.visibility_off : Icons.visibility_outlined,
+                color: _viewOnceAttachment ? const Color(0xFFC9A96E) : null),
             ),
             Expanded(child: TextField(
               controller: message,
