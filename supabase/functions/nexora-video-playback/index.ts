@@ -50,18 +50,32 @@ Deno.serve(async (req: Request) => {
     const { data: { user } } = await supabase.auth.getUser();
     if (!user) return json({ error: "Session expired." }, 401);
 
-    const { videoId } = await req.json();
-    if (typeof videoId !== "string") return json({ error: "Video ID is required." }, 400);
-    const { data: video, error } = await supabase.from("video_library_items")
-      .select("id,owner_user_id,visibility,status,mux_playback_id,duration_seconds")
-      .eq("id", videoId).eq("status", "ready").maybeSingle();
-    if (error || !video) return json({ error: "Video is unavailable." }, 404);
-    if (video.owner_user_id !== user.id && !["public", "unlisted"].includes(video.visibility)) {
+    const { videoId, shortVideoId } = await req.json();
+    let video: Record<string, unknown> | null = null;
+    let lookupError: unknown = null;
+    if (typeof videoId === "string") {
+      const result = await supabase.from("video_library_items")
+        .select("id,owner_user_id,visibility,status,mux_playback_id,duration_seconds")
+        .eq("id", videoId).eq("status", "ready").maybeSingle();
+      video = result.data;
+      lookupError = result.error;
+    } else if (typeof shortVideoId === "string") {
+      const result = await supabase.from("short_video_items")
+        .select("id,owner_user_id,visibility,status,mux_playback_id,duration_seconds")
+        .eq("id", shortVideoId).eq("status", "ready").maybeSingle();
+      video = result.data;
+      lookupError = result.error;
+    } else {
+      return json({ error: "A video ID is required." }, 400);
+    }
+    if (lookupError || !video) return json({ error: "Video is unavailable." }, 404);
+    if (video.owner_user_id !== user.id && !["public", "unlisted"].includes(String(video.visibility))) {
       return json({ error: "You do not have access to this video." }, 403);
     }
-    if (!video.mux_playback_id) return json({ error: "Mux playback is not ready." }, 503);
-    const token = await signPlaybackToken(video.mux_playback_id);
-    const hlsUrl = `https://stream.mux.com/${video.mux_playback_id}.m3u8?token=${token}`;
+    const playbackId = String(video.mux_playback_id ?? "");
+    if (!playbackId) return json({ error: "Mux playback is not ready." }, 503);
+    const token = await signPlaybackToken(playbackId);
+    const hlsUrl = `https://stream.mux.com/${playbackId}.m3u8?token=${token}`;
     return json({ hlsUrl, expiresIn: 8 * 60 * 60 });
   } catch (error) {
     console.error("nexora-video-playback", error);
