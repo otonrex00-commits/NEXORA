@@ -110,6 +110,8 @@ class _DestinationScreenState extends State<DestinationScreen> {
   XFile? _postImage;
   List<Map<String, dynamic>> stories = [];
   final Map<String, Future<String>> _avatarUrlCache = {};
+  double _rexRight = 18;
+  double _rexBottom = 112;
   String feedPreference = 'for_you';
   late final Stream<List<Map<String, dynamic>>> pendingRequestsStream;
 
@@ -521,7 +523,9 @@ class _DestinationScreenState extends State<DestinationScreen> {
   @override
   Widget build(BuildContext context) {
     final index = widget.index;
-    return RefreshIndicator(
+    return Stack(
+      children: [
+        RefreshIndicator(
       onRefresh: load,
       child: ListView(
         padding: const EdgeInsets.fromLTRB(20, 16, 20, 32),
@@ -596,25 +600,6 @@ class _DestinationScreenState extends State<DestinationScreen> {
             _composer('Share an update with your audience', publishPost, 'Post'),
           ],
           if (index == 2) ...[
-            Card(
-              child: ListTile(
-                contentPadding: const EdgeInsets.all(16),
-                leading: Container(
-                  width: 48, height: 48,
-                  decoration: BoxDecoration(
-                    color: const Color(0xFFC9A96E).withValues(alpha: 0.16),
-                    shape: BoxShape.circle,
-                  ),
-                  child: const Icon(Icons.auto_awesome, color: Color(0xFFC9A96E)),
-                ),
-                title: const Text('Rex AI', style: TextStyle(fontWeight: FontWeight.w800)),
-                subtitle: const Text('Your NEXORA assistant. Ask questions and get help.'),
-                trailing: const Icon(Icons.chevron_right),
-                onTap: () => Navigator.of(context).push(MaterialPageRoute<void>(
-                  builder: (_) => const RexAssistantScreen(),
-                )),
-              ),
-            ),
             _composer('Enter a NEXORA username to start a direct chat', createDirectConversation, 'Start chat'),
             StreamBuilder<List<Map<String, dynamic>>>(
               stream: pendingRequestsStream,
@@ -699,7 +684,32 @@ class _DestinationScreenState extends State<DestinationScreen> {
             ('CIRCLES', 'Public and private interest communities'),
           ]),
         ],
-      ),
+        ),
+        if (index == 2)
+          Positioned(
+            right: _rexRight,
+            bottom: _rexBottom,
+            child: GestureDetector(
+              onPanUpdate: (details) {
+                final size = MediaQuery.sizeOf(context);
+                setState(() {
+                  _rexRight = (_rexRight - details.delta.dx).clamp(8.0, size.width - 72);
+                  _rexBottom = (_rexBottom - details.delta.dy).clamp(88.0, size.height - 132);
+                });
+              },
+              child: FloatingActionButton.small(
+                heroTag: 'nexora-rex-assistant',
+                tooltip: 'Open Rex AI',
+                backgroundColor: const Color(0xFFC9A96E),
+                foregroundColor: const Color(0xFF101010),
+                onPressed: () => Navigator.of(context).push(MaterialPageRoute<void>(
+                  builder: (_) => const RexAssistantScreen(),
+                )),
+                child: const Icon(Icons.auto_awesome),
+              ),
+            ),
+          ),
+      ],
     );
   }
 
