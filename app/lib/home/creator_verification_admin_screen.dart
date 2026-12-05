@@ -46,8 +46,13 @@ class _CreatorVerificationAdminScreenState extends State<CreatorVerificationAdmi
         'status':status,'reviewed_at':DateTime.now().toUtc().toIso8601String(),
         'reviewer_user_id':db.auth.currentUser!.id,'review_note':note.text.trim(),
       }).eq('id',item['id']);
-      if(mounted)ScaffoldMessenger.of(context).showSnackBar(SnackBar(
-        content:Text(status=='verified'?'Verification approved. The profile badge is now active.':'Verification request rejected.')));
+      if (mounted) {
+        ScaffoldMessenger.of(context).showSnackBar(SnackBar(
+          content: Text(status == 'verified'
+              ? 'Verification approved. The profile badge is now active.'
+              : 'Verification request rejected.'),
+        ));
+      }
       await load();
     }catch(e){if(mounted)ScaffoldMessenger.of(context).showSnackBar(SnackBar(content:Text('Review failed: $e')));}
     finally{note.dispose();}
@@ -55,8 +60,12 @@ class _CreatorVerificationAdminScreenState extends State<CreatorVerificationAdmi
 
   @override
   Widget build(BuildContext context){
-    if(!isAdmin)return Scaffold(appBar:AppBar(title:const Text('Admin review')),
-      body:const Center(child:Text('Admin permission is required.')));
+    if (!isAdmin) {
+      return Scaffold(
+        appBar: AppBar(title: const Text('Admin review')),
+        body: const Center(child: Text('Admin permission is required.')),
+      );
+    }
     return Scaffold(
       appBar:AppBar(title:const Text('Creator verification review'),actions:[
         IconButton(onPressed:load,icon:const Icon(Icons.refresh),tooltip:'Refresh queue'),

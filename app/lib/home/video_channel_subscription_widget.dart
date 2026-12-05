@@ -42,12 +42,14 @@ class _VideoChannelSubscriptionWidgetState extends State<VideoChannelSubscriptio
       ]);
       final own = results[0];
       final countRow = results[1];
-      if (mounted) setState(() {
-        count = (countRow?['subscriber_count'] as num?)?.toInt() ?? 0;
-        subscribed = own != null;
-        notifications = own?['notifications_enabled'] as bool? ?? true;
-        loading = false;
-      });
+      if (mounted) {
+        setState(() {
+          count = (countRow?['subscriber_count'] as num?)?.toInt() ?? 0;
+          subscribed = own != null;
+          notifications = own?['notifications_enabled'] as bool? ?? true;
+          loading = false;
+        });
+      }
     } catch (_) { if (mounted) setState(() => loading = false); }
   }
 

@@ -118,9 +118,11 @@ class _StreamScreenState extends State<StreamScreen> {
       }
       title.clear(); description.clear();
       await load();
-      if (mounted) ScaffoldMessenger.of(context).showSnackBar(
-        const SnackBar(content: Text('Upload complete. Mux is processing your video. It will enter NEXORA moderation after processing.')),
-      );
+      if (mounted) {
+        ScaffoldMessenger.of(context).showSnackBar(
+          const SnackBar(content: Text('Upload complete. Mux is processing your video. It will enter NEXORA moderation after processing.')),
+        );
+      }
     } catch (e) {
       if (mounted) setState(() => error = e.toString());
     } finally {
