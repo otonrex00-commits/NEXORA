@@ -684,9 +684,10 @@ class _DestinationScreenState extends State<DestinationScreen> {
             ('CIRCLES', 'Public and private interest communities'),
           ]),
         ],
-        ),
-        if (index == 2)
-          Positioned(
+      ),
+    ),
+    if (index == 2)
+      Positioned(
             right: _rexRight,
             bottom: _rexBottom,
             child: GestureDetector(
