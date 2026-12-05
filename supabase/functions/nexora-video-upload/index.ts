@@ -28,7 +28,7 @@ Deno.serve(async (req: Request) => {
     if (!tokenId || !tokenSecret) return json({ error: "Mux is not configured. Add MUX_TOKEN_ID and MUX_TOKEN_SECRET to Supabase Edge Function secrets." }, 503);
 
     const body = await req.json();
-    const title = String(body.title ?? "").trim();
+    const title = String(body.title ?? "").trim();\n    const videoKind = body.videoKind === "short" ? "short" : "full";
     const fileSize = Number(body.fileSize);
     if (title.length < 1 || title.length > 180) return json({ error: "Enter a video title (1–180 characters)." }, 400);
     if (!Number.isSafeInteger(fileSize) || fileSize < 1 || fileSize > 50 * 1024 * 1024 * 1024) {
