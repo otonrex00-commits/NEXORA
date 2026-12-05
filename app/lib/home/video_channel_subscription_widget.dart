@@ -40,8 +40,8 @@ class _VideoChannelSubscriptionWidgetState extends State<VideoChannelSubscriptio
           .eq('channel_id', widget.channelId)
           .maybeSingle(),
       ]);
-      final own = results[0] as Map<String, dynamic>?;
-      final countRow = results[1] as Map<String, dynamic>?;
+      final own = results[0];
+      final countRow = results[1];
       if (mounted) setState(() {
         count = (countRow?['subscriber_count'] as num?)?.toInt() ?? 0;
         subscribed = own != null;
