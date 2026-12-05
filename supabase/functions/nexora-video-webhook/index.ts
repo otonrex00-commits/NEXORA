@@ -36,13 +36,21 @@ Deno.serve(async (req: Request) => {
       const uploadId = String(data.id ?? "");
       const assetId = String(data.asset_id ?? "");
       if (!uploadId || !assetId) return new Response("Missing upload or asset ID", { status: 400 });
-      const { error } = await supabase.from("video_library_items")
+      const { data: fullVideo, error: fullError } = await supabase.from("video_library_items")
         .update({ mux_asset_id: assetId })
-        .eq("mux_upload_id", uploadId);
-      if (error) throw error;
-      await supabase.from("video_stream_uploads")
-        .update({ upload_status: "processing", updated_at: now })
-        .eq("provider", "mux").eq("provider_uid", uploadId);
+        .eq("mux_upload_id", uploadId).select("id").maybeSingle();
+      if (fullError) throw fullError;
+      if (fullVideo) {
+        await supabase.from("video_stream_uploads")
+          .update({ upload_status: "processing", updated_at: now })
+          .eq("provider", "mux").eq("provider_uid", uploadId);
+      } else {
+        const { data: shortVideo, error: shortError } = await supabase.from("short_video_items")
+          .update({ mux_asset_id: assetId })
+          .eq("mux_upload_id", uploadId).select("id").maybeSingle();
+        if (shortError) throw shortError;
+        if (!shortVideo) return new Response("Video upload record not found", { status: 404 });
+      }
       return new Response("ok");
     }
 
@@ -53,48 +61,74 @@ Deno.serve(async (req: Request) => {
         : null;
       if (!assetId || !playback?.id) return new Response("Missing signed playback ID", { status: 400 });
       const duration = Number(data.duration ?? 0);
+      const playbackId = String(playback.id);
       const update = {
-        mux_playback_id: String(playback.id),
-        playback_hls_url: `https://stream.mux.com/${playback.id}.m3u8`,
-        thumbnail_url: `https://image.mux.com/${playback.id}/thumbnail.jpg`,
+        mux_playback_id: playbackId,
+        playback_hls_url: `https://stream.mux.com/${playbackId}.m3u8`,
+        thumbnail_url: `https://image.mux.com/${playbackId}/thumbnail.jpg`,
         duration_seconds: Number.isFinite(duration) ? Math.max(0, Math.round(duration)) : null,
         processed_at: now,
         processing_error: null,
         status: "processing",
       };
-      const { data: video, error } = await supabase.from("video_library_items")
+      const { data: fullVideo, error: fullError } = await supabase.from("video_library_items")
         .update(update).eq("mux_asset_id", assetId).select("id").maybeSingle();
-      if (error) throw error;
-      if (!video) return new Response("Video record not found", { status: 404 });
-      await supabase.from("video_stream_uploads")
-        .update({ upload_status: "ready", updated_at: now })
-        .eq("video_id", video.id).eq("provider", "mux");
+      if (fullError) throw fullError;
+      if (fullVideo) {
+        await supabase.from("video_stream_uploads")
+          .update({ upload_status: "ready", updated_at: now })
+          .eq("video_id", fullVideo.id).eq("provider", "mux");
+      } else {
+        const { data: shortVideo, error: shortError } = await supabase.from("short_video_items")
+          .update({
+            mux_playback_id: playbackId,
+            duration_seconds: Number.isFinite(duration) ? Math.max(0, Math.round(duration)) : null,
+            processing_error: null,
+          })
+          .eq("mux_asset_id", assetId).select("id").maybeSingle();
+        if (shortError) throw shortError;
+        if (!shortVideo) return new Response("Video asset record not found", { status: 404 });
+      }
       return new Response("ok");
     }
 
     if (event.type === "video.asset.errored") {
       const assetId = String(data.id ?? "");
       const reason = String(data.errors?.messages?.[0] ?? data.errors?.type ?? "Mux video processing failed").slice(0, 500);
-      const { data: video, error } = await supabase.from("video_library_items")
+      const { data: fullVideo, error: fullError } = await supabase.from("video_library_items")
         .update({ status: "failed", processing_error: reason })
         .eq("mux_asset_id", assetId).select("id").maybeSingle();
-      if (error) throw error;
-      if (video) await supabase.from("video_stream_uploads")
-        .update({ upload_status: "error", updated_at: now })
-        .eq("video_id", video.id).eq("provider", "mux");
+      if (fullError) throw fullError;
+      if (fullVideo) {
+        await supabase.from("video_stream_uploads")
+          .update({ upload_status: "error", updated_at: now })
+          .eq("video_id", fullVideo.id).eq("provider", "mux");
+      } else {
+        const { error: shortError } = await supabase.from("short_video_items")
+          .update({ status: "draft", processing_error: reason })
+          .eq("mux_asset_id", assetId);
+        if (shortError) throw shortError;
+      }
       return new Response("ok");
     }
 
     if (event.type === "video.upload.errored") {
       const uploadId = String(data.id ?? "");
       const reason = String(data.errors?.messages?.[0] ?? data.errors?.type ?? data.error?.message ?? "Mux upload failed").slice(0, 500);
-      const { data: video, error } = await supabase.from("video_library_items")
+      const { data: fullVideo, error: fullError } = await supabase.from("video_library_items")
         .update({ status: "failed", processing_error: reason })
         .eq("mux_upload_id", uploadId).select("id").maybeSingle();
-      if (error) throw error;
-      if (video) await supabase.from("video_stream_uploads")
-        .update({ upload_status: "error", updated_at: now })
-        .eq("video_id", video.id).eq("provider", "mux");
+      if (fullError) throw fullError;
+      if (fullVideo) {
+        await supabase.from("video_stream_uploads")
+          .update({ upload_status: "error", updated_at: now })
+          .eq("video_id", fullVideo.id).eq("provider", "mux");
+      } else {
+        const { error: shortError } = await supabase.from("short_video_items")
+          .update({ status: "draft", processing_error: reason })
+          .eq("mux_upload_id", uploadId);
+        if (shortError) throw shortError;
+      }
       return new Response("ok");
     }
 
