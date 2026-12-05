@@ -1,41 +1,106 @@
 import "jsr:@supabase/functions-js/edge-runtime.d.ts";
 import { createClient } from "https://esm.sh/@supabase/supabase-js@2";
-const hex=(bytes:Uint8Array)=>Array.from(bytes).map((b)=>b.toString(16).padStart(2,"0")).join("");
-async function validSignature(raw:string,header:string,secret:string):Promise<boolean>{
- const parts=Object.fromEntries(header.split(",").map((part)=>{const [key,value]=part.trim().split("=",2);return[key,value];}));
- const timestamp=parts.time,signature=parts.sig1;
- if(!timestamp||!signature||Math.abs(Date.now()/1000-Number(timestamp))>300)return false;
- const key=await crypto.subtle.importKey("raw",new TextEncoder().encode(secret),{name:"HMAC",hash:"SHA-256"},false,["sign"]);
- const signed=await crypto.subtle.sign("HMAC",key,new TextEncoder().encode(`${timestamp}.${raw}`));
- return hex(new Uint8Array(signed))===signature;
+
+const hex = (bytes: Uint8Array) => Array.from(bytes).map((b) => b.toString(16).padStart(2, "0")).join("");
+async function verifyMuxSignature(raw: string, header: string, secret: string): Promise<boolean> {
+  const parts = Object.fromEntries(header.split(",").map((part) => {
+    const [key, value] = part.trim().split("=", 2);
+    return [key, value];
+  }));
+  const timestamp = parts.t;
+  const signature = parts.v1;
+  if (!timestamp || !signature || !/^\d+$/.test(timestamp) || Math.abs(Date.now() / 1000 - Number(timestamp)) > 300) return false;
+  const key = await crypto.subtle.importKey("raw", new TextEncoder().encode(secret), { name: "HMAC", hash: "SHA-256" }, false, ["sign"]);
+  const signed = await crypto.subtle.sign("HMAC", key, new TextEncoder().encode(`${timestamp}.${raw}`));
+  const expected = hex(new Uint8Array(signed));
+  if (expected.length !== signature.length) return false;
+  let mismatch = 0;
+  for (let i = 0; i < expected.length; i++) mismatch |= expected.charCodeAt(i) ^ signature.charCodeAt(i);
+  return mismatch === 0;
 }
-Deno.serve(async(req:Request)=>{
- if(req.method!=="POST")return new Response("Method not allowed",{status:405});
- const secret=Deno.env.get("CLOUDFLARE_STREAM_WEBHOOK_SECRET");
- const signature=req.headers.get("Webhook-Signature")??"";
- const raw=await req.text();
- if(!secret||!await validSignature(raw,signature,secret))return new Response("Invalid webhook signature",{status:401});
- try{
-  const event=JSON.parse(raw),uid=String(event.uid??"");
-  if(!uid)return new Response("Missing video UID",{status:400});
-  const supabase=createClient(Deno.env.get("SUPABASE_URL")!,Deno.env.get("SUPABASE_SERVICE_ROLE_KEY")!);
-  const ready=event.readyToStream===true,failed=event.status?.state==="error";
-  const update:Record<string,unknown>={status:"processing",processing_error:failed?String(event.status?.errorReasonCode??"Video processing failed"):null};
-  if(ready){
-   update.playback_hls_url=`https://videodelivery.net/${uid}/manifest/video.m3u8`;
-   update.playback_dash_url=`https://videodelivery.net/${uid}/manifest/video.mpd`;
-   update.thumbnail_url=`https://videodelivery.net/${uid}/thumbnails/thumbnail.jpg`;
-   update.duration_seconds=Math.max(0,Math.round(Number(event.duration??0)));
-   update.processed_at=new Date().toISOString();
+
+Deno.serve(async (req: Request) => {
+  if (req.method !== "POST") return new Response("Method not allowed", { status: 405 });
+  const secret = Deno.env.get("MUX_WEBHOOK_SECRET");
+  const signature = req.headers.get("mux-signature") ?? "";
+  const raw = await req.text();
+  if (!secret || !await verifyMuxSignature(raw, signature, secret)) return new Response("Invalid webhook signature", { status: 401 });
+
+  try {
+    const event = JSON.parse(raw);
+    const data = event.data ?? {};
+    const supabase = createClient(Deno.env.get("SUPABASE_URL")!, Deno.env.get("SUPABASE_SERVICE_ROLE_KEY")!);
+    const now = new Date().toISOString();
+
+    if (event.type === "video.upload.asset_created") {
+      const uploadId = String(data.id ?? "");
+      const assetId = String(data.asset_id ?? "");
+      if (!uploadId || !assetId) return new Response("Missing upload or asset ID", { status: 400 });
+      const { error } = await supabase.from("video_library_items")
+        .update({ mux_asset_id: assetId })
+        .eq("mux_upload_id", uploadId);
+      if (error) throw error;
+      await supabase.from("video_stream_uploads")
+        .update({ upload_status: "processing", updated_at: now })
+        .eq("provider", "mux").eq("provider_uid", uploadId);
+      return new Response("ok");
+    }
+
+    if (event.type === "video.asset.ready") {
+      const assetId = String(data.id ?? "");
+      const playback = Array.isArray(data.playback_ids)
+        ? data.playback_ids.find((item: Record<string, unknown>) => item.policy === "signed")
+        : null;
+      if (!assetId || !playback?.id) return new Response("Missing signed playback ID", { status: 400 });
+      const duration = Number(data.duration ?? 0);
+      const update = {
+        mux_playback_id: String(playback.id),
+        playback_hls_url: `https://stream.mux.com/${playback.id}.m3u8`,
+        thumbnail_url: `https://image.mux.com/${playback.id}/thumbnail.jpg`,
+        duration_seconds: Number.isFinite(duration) ? Math.max(0, Math.round(duration)) : null,
+        processed_at: now,
+        processing_error: null,
+        status: "processing",
+      };
+      const { data: video, error } = await supabase.from("video_library_items")
+        .update(update).eq("mux_asset_id", assetId).select("id").maybeSingle();
+      if (error) throw error;
+      if (!video) return new Response("Video record not found", { status: 404 });
+      await supabase.from("video_stream_uploads")
+        .update({ upload_status: "ready", updated_at: now })
+        .eq("video_id", video.id).eq("provider", "mux");
+      return new Response("ok");
+    }
+
+    if (event.type === "video.asset.errored") {
+      const assetId = String(data.id ?? "");
+      const reason = String(data.errors?.messages?.[0] ?? data.errors?.type ?? "Mux video processing failed").slice(0, 500);
+      const { data: video, error } = await supabase.from("video_library_items")
+        .update({ status: "failed", processing_error: reason })
+        .eq("mux_asset_id", assetId).select("id").maybeSingle();
+      if (error) throw error;
+      if (video) await supabase.from("video_stream_uploads")
+        .update({ upload_status: "error", updated_at: now })
+        .eq("video_id", video.id).eq("provider", "mux");
+      return new Response("ok");
+    }
+
+    if (event.type === "video.upload.errored") {
+      const uploadId = String(data.id ?? "");
+      const reason = String(data.errors?.messages?.[0] ?? data.errors?.type ?? data.error?.message ?? "Mux upload failed").slice(0, 500);
+      const { data: video, error } = await supabase.from("video_library_items")
+        .update({ status: "failed", processing_error: reason })
+        .eq("mux_upload_id", uploadId).select("id").maybeSingle();
+      if (error) throw error;
+      if (video) await supabase.from("video_stream_uploads")
+        .update({ upload_status: "error", updated_at: now })
+        .eq("video_id", video.id).eq("provider", "mux");
+      return new Response("ok");
+    }
+
+    return new Response("ignored", { status: 200 });
+  } catch (error) {
+    console.error("nexora-video-webhook", error);
+    return new Response("Webhook processing failed", { status: 500 });
   }
-  if(failed)update.status="failed";
-  const {data:video,error}=await supabase.from("video_library_items").update(update)
-    .eq("cloudflare_stream_uid",uid).select("id").maybeSingle();
-  if(error)throw error;
-  if(!video)return new Response("Video record not found", {status:404});
-  await supabase.from("video_stream_uploads").update({
-   upload_status:ready?"ready":failed?"error":"processing",updated_at:new Date().toISOString()
-  }).eq("provider_uid",uid);
-  return new Response("ok",{status:200});
- }catch(error){console.error("nexora-video-webhook",error);return new Response("Webhook processing failed",{status:500});}
 });

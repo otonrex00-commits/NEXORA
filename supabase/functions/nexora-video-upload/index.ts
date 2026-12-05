@@ -1,40 +1,68 @@
 import "jsr:@supabase/functions-js/edge-runtime.d.ts";
 import { createClient } from "https://esm.sh/@supabase/supabase-js@2";
-const cors={"Access-Control-Allow-Origin":"*","Access-Control-Allow-Headers":"authorization, apikey, content-type, x-client-info","Access-Control-Allow-Methods":"POST, OPTIONS"};
-const json=(body:unknown,status=200)=>new Response(JSON.stringify(body),{status,headers:{...cors,"Content-Type":"application/json"}});
-const b64=(value:string)=>btoa(value);
-Deno.serve(async(req:Request)=>{
- if(req.method==="OPTIONS")return new Response("ok",{headers:cors});
- if(req.method!=="POST")return json({error:"Method not allowed"},405);
- try{
-  const auth=req.headers.get("Authorization");if(!auth)return json({error:"Sign in to upload a video."},401);
-  const supabase=createClient(Deno.env.get("SUPABASE_URL")!,Deno.env.get("SUPABASE_ANON_KEY")!,{global:{headers:{Authorization:auth}},auth:{persistSession:false,autoRefreshToken:false}});
-  const {data:{user},error}=await supabase.auth.getUser();if(error||!user)return json({error:"Your session is invalid. Sign in again."},401);
-  const accountId=Deno.env.get("CLOUDFLARE_ACCOUNT_ID"),apiToken=Deno.env.get("CLOUDFLARE_STREAM_API_TOKEN");
-  if(!accountId||!apiToken)return json({error:"Video processing is not activated. Add CLOUDFLARE_ACCOUNT_ID and CLOUDFLARE_STREAM_API_TOKEN to Supabase Edge Function secrets."},503);
-  const body=await req.json(),title=String(body.title??"").trim(),fileSize=Number(body.fileSize),fileName=String(body.fileName??"video.mp4").slice(0,180);
-  const maxDurationSeconds=Number(body.maxDurationSeconds??3600);
-  if(title.length<1||title.length>180)return json({error:"Enter a video title (1–180 characters)."},400);
-  if(!Number.isSafeInteger(fileSize)||fileSize<1||fileSize>50*1024*1024*1024)return json({error:"Video must be between 1 byte and 50 GB."},400);
-  if(!Number.isInteger(maxDurationSeconds)||maxDurationSeconds<1||maxDurationSeconds>21600)return json({error:"Video duration limit must be between 1 second and 6 hours."},400);
-  const metadata=[
-    `name ${b64(title)}`,
-    `requiresignedurls ${b64("true")}`,
-    `maxdurationseconds ${b64(String(maxDurationSeconds))}`,
-  ].join(",");
-  const cf=await fetch(`https://api.cloudflare.com/client/v4/accounts/${accountId}/stream?direct_user=true`,{
-    method:"POST",
-    headers:{
-      Authorization:`Bearer ${apiToken}`,
-      "Tus-Resumable":"1.0.0",
-      "Upload-Length":String(fileSize),
-      "Upload-Metadata":metadata,
-      "Upload-Creator":user.id,
-    },
-  });
-  if(!cf.ok){const detail=await cf.text();console.error("Cloudflare TUS provisioning failed",cf.status,detail);return json({error:"Could not create a resumable video upload. Check the Cloudflare Stream account and upload allowance."},502);}
-  const uploadURL=cf.headers.get("Location"),uid=cf.headers.get("stream-media-id");
-  if(!uploadURL||!uid)return json({error:"Cloudflare did not return a resumable upload session."},502);
-  return json({provider:"cloudflare_stream",uid,uploadURL,requiresSignedPlayback:true,maxDurationSeconds});
- }catch(error){console.error("nexora-video-upload",error);return json({error:"Unable to prepare this video upload."},500);}
+
+const cors = {
+  "Access-Control-Allow-Origin": "*",
+  "Access-Control-Allow-Headers": "authorization, apikey, content-type, x-client-info",
+  "Access-Control-Allow-Methods": "POST, OPTIONS",
+};
+const json = (body: unknown, status = 200) =>
+  new Response(JSON.stringify(body), { status, headers: { ...cors, "Content-Type": "application/json" } });
+
+Deno.serve(async (req: Request) => {
+  if (req.method === "OPTIONS") return new Response("ok", { headers: cors });
+  if (req.method !== "POST") return json({ error: "Method not allowed" }, 405);
+  try {
+    const authorization = req.headers.get("Authorization");
+    if (!authorization) return json({ error: "Sign in to upload a video." }, 401);
+    const supabase = createClient(
+      Deno.env.get("SUPABASE_URL")!,
+      Deno.env.get("SUPABASE_ANON_KEY")!,
+      { global: { headers: { Authorization: authorization } }, auth: { persistSession: false, autoRefreshToken: false } },
+    );
+    const { data: { user }, error } = await supabase.auth.getUser();
+    if (error || !user) return json({ error: "Your session is invalid. Sign in again." }, 401);
+
+    const tokenId = Deno.env.get("MUX_TOKEN_ID");
+    const tokenSecret = Deno.env.get("MUX_TOKEN_SECRET");
+    if (!tokenId || !tokenSecret) return json({ error: "Mux is not configured. Add MUX_TOKEN_ID and MUX_TOKEN_SECRET to Supabase Edge Function secrets." }, 503);
+
+    const body = await req.json();
+    const title = String(body.title ?? "").trim();
+    const fileSize = Number(body.fileSize);
+    if (title.length < 1 || title.length > 180) return json({ error: "Enter a video title (1–180 characters)." }, 400);
+    if (!Number.isSafeInteger(fileSize) || fileSize < 1 || fileSize > 50 * 1024 * 1024 * 1024) {
+      return json({ error: "Video must be between 1 byte and 50 GB." }, 400);
+    }
+
+    const credentials = btoa(`${tokenId}:${tokenSecret}`);
+    const response = await fetch("https://api.mux.com/video/v1/uploads", {
+      method: "POST",
+      headers: { Authorization: `Basic ${credentials}`, "Content-Type": "application/json" },
+      body: JSON.stringify({
+        cors_origin: "*",
+        timeout: 3600,
+        new_asset_settings: {
+          playback_policies: ["signed"],
+          video_quality: "basic",
+          passthrough: user.id,
+        },
+      }),
+    });
+    const payload = await response.json().catch(() => ({}));
+    if (!response.ok || !payload.data?.id || !payload.data?.url) {
+      console.error("Mux direct upload creation failed", response.status, payload?.error?.type ?? payload?.error?.messages ?? "unknown");
+      return json({ error: "Mux could not create the video upload. Check the Mux Video API token permissions and account status." }, 502);
+    }
+    return json({
+      provider: "mux",
+      uid: payload.data.id,
+      uploadURL: payload.data.url,
+      requiresSignedPlayback: true,
+      expiresIn: payload.data.timeout ?? 3600,
+    });
+  } catch (error) {
+    console.error("nexora-video-upload", error);
+    return json({ error: "Unable to prepare this video upload." }, 500);
+  }
 });
