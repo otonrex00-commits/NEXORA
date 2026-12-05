@@ -1285,9 +1285,11 @@ class _ConversationScreenState extends State<ConversationScreen> {
       final prior = await db.from('message_media_views')
         .select('id').eq('message_id', messageId).eq('viewer_user_id', me).maybeSingle();
       if (prior != null) {
-        if (mounted) ScaffoldMessenger.of(context).showSnackBar(
-          const SnackBar(content: Text('This view-once item has already been opened.')),
-        );
+        if (mounted) {
+          ScaffoldMessenger.of(context).showSnackBar(
+            const SnackBar(content: Text('This view-once item has already been opened.')),
+          );
+        }
         return;
       }
       final path = item['media_path']?.toString();
@@ -1321,9 +1323,11 @@ class _ConversationScreenState extends State<ConversationScreen> {
         ]),
       ));
     } catch (e) {
-      if (mounted) ScaffoldMessenger.of(context).showSnackBar(
-        SnackBar(content: Text('Unable to open view-once media: $e')),
-      );
+      if (mounted) {
+        ScaffoldMessenger.of(context).showSnackBar(
+          SnackBar(content: Text('Unable to open view-once media: $e')),
+        );
+      }
     }
   }
 
