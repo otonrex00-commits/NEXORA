@@ -31,8 +31,8 @@ jobs:
           import re
           for gradle in Path('android/app').glob('build.gradle*'):
               source = gradle.read_text()
-              source = re.sub(r'minSdk\\s*=\\s*flutter\\.minSdkVersion', 'minSdk = 24', source)
-              source = re.sub(r'minSdkVersion\\s+flutter\\.minSdkVersion', 'minSdkVersion 24', source)
+              source = re.sub(r'minSdk\s*=\s*flutter\.minSdkVersion', 'minSdk = 24', source)
+              source = re.sub(r'minSdkVersion\s+flutter\.minSdkVersion', 'minSdkVersion 24', source)
               gradle.write_text(source)
           podfile = Path('ios/Podfile')
           if podfile.exists():
@@ -40,7 +40,7 @@ jobs:
               if re.search(r"platform :ios,", source):
                   source = re.sub(r"platform :ios, ['\"][^'\"]+['\"]", "platform :ios, '15.0'", source, count=1)
               else:
-                  source = "platform :ios, '15.0'\\n" + source
+                  source = "platform :ios, '15.0'\n" + source
               podfile.write_text(source)
           project = Path('ios/Runner.xcodeproj/project.pbxproj')
           if project.exists():
@@ -160,8 +160,8 @@ jobs:
           import re
           for gradle in Path('android/app').glob('build.gradle*'):
               source = gradle.read_text()
-              source = re.sub(r'minSdk\\s*=\\s*flutter\\.minSdkVersion', 'minSdk = 24', source)
-              source = re.sub(r'minSdkVersion\\s+flutter\\.minSdkVersion', 'minSdkVersion 24', source)
+              source = re.sub(r'minSdk\s*=\s*flutter\.minSdkVersion', 'minSdk = 24', source)
+              source = re.sub(r'minSdkVersion\s+flutter\.minSdkVersion', 'minSdkVersion 24', source)
               gradle.write_text(source)
           podfile = Path('ios/Podfile')
           if podfile.exists():
@@ -169,7 +169,7 @@ jobs:
               if re.search(r"platform :ios,", source):
                   source = re.sub(r"platform :ios, ['\"][^'\"]+['\"]", "platform :ios, '15.0'", source, count=1)
               else:
-                  source = "platform :ios, '15.0'\\n" + source
+                  source = "platform :ios, '15.0'\n" + source
               podfile.write_text(source)
           project = Path('ios/Runner.xcodeproj/project.pbxproj')
           if project.exists():
