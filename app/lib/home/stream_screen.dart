@@ -86,7 +86,7 @@ class _StreamScreenState extends State<StreamScreen> {
       final muxUploadId = response.data['uid'].toString();
       final media = await db.from('media_assets').insert({
         'owner_user_id': userId, 'storage_path': 'mux-stream/$muxUploadId',
-        'media_type': 'video', 'mime_type': 'video/mp4',
+        'media_type': 'video', 'mime_type': file.mimeType ?? 'application/octet-stream',
         'byte_size': fileSize, 'visibility': 'private',
       }).select('id').single();
       final video = await db.from('video_library_items').insert({
@@ -103,11 +103,14 @@ class _StreamScreenState extends State<StreamScreen> {
       final request = http.StreamedRequest('PUT', Uri.parse(uploadUrl));
       request.contentLength = fileSize;
       request.headers['Content-Type'] = 'application/octet-stream';
-      await request.sink.addStream(file.openRead());
-      await request.sink.close();
       final client = http.Client();
       try {
-        final uploadResponse = await client.send(request);
+        // Start the HTTP request before feeding the file stream so large videos
+        // are streamed to Mux instead of being buffered in memory.
+        final uploadFuture = client.send(request);
+        await request.sink.addStream(file.openRead());
+        await request.sink.close();
+        final uploadResponse = await uploadFuture;
         if (uploadResponse.statusCode < 200 || uploadResponse.statusCode >= 300) {
           throw Exception('Mux upload failed with status ${uploadResponse.statusCode}.');
         }
