@@ -43,60 +43,75 @@ class _NexoraHomeState extends State<NexoraHome> {
       );
       return Scaffold(
         appBar: AppBar(
-          title: const Text('Nexora Connect',
-              style: TextStyle(fontWeight: FontWeight.w800, letterSpacing: -0.35)),
-          actions: [
-            IconButton(
-              tooltip: 'Search',
-              onPressed: () => Navigator.of(context).push(MaterialPageRoute<void>(
-                  builder: (_) => const NexoraSearchScreen())),
-              icon: const Icon(Icons.search),
-            ),
-            IconButton(
-              tooltip: 'Downloads',
-              onPressed: () => Navigator.of(context).push(MaterialPageRoute<void>(
-                  builder: (_) => const DownloadsScreen())),
-              icon: const Icon(Icons.download_for_offline_outlined),
-            ),
-            IconButton(
-              tooltip: 'Wallet',
-              onPressed: () => Navigator.of(context).push(MaterialPageRoute<void>(
-                  builder: (_) => const WalletScreen())),
-              icon: const Icon(Icons.account_balance_wallet_outlined),
-            ),
-            FutureBuilder<int>(
-              future: _unreadNotificationCount(),
-              builder: (context, snapshot) {
-                final count = snapshot.data ?? 0;
-                return IconButton(
-                  tooltip: count > 0 ? '$count unread notifications' : 'Notifications',
-                  onPressed: () => Navigator.of(context).push(MaterialPageRoute<void>(
-                      builder: (_) => const NotificationScreen())).then((_) { if (mounted) setState(() {}); }),
-                  icon: Stack(clipBehavior: Clip.none, children: [
-                    const Icon(Icons.notifications_none),
-                    if (count > 0) Positioned(right: -5, top: -5, child: Container(
-                      constraints: const BoxConstraints(minWidth: 16, minHeight: 16),
-                      padding: const EdgeInsets.symmetric(horizontal: 4, vertical: 1),
-                      decoration: BoxDecoration(color: const Color(0xFF8EA2FF), borderRadius: BorderRadius.circular(10)),
-                      child: Text(count > 9 ? '9+' : count.toString(),
-                        textAlign: TextAlign.center, style: const TextStyle(fontSize: 9, color: Colors.black, fontWeight: FontWeight.w800)),
-                    )),
-                  ]),
-                );
-              },
-            ),
-
-            if (Supabase.instance.client.auth.currentUser?.appMetadata['role'] == 'admin')
-              IconButton(
-                tooltip: 'Admin review',
+          automaticallyImplyLeading: false,
+          titleSpacing: 14,
+          toolbarHeight: 68,
+          title: Row(
+            children: [
+              _headerAction(
+                tooltip: 'Search',
                 onPressed: () => Navigator.of(context).push(MaterialPageRoute<void>(
-                  builder: (_) => const NexoraAdminDashboardScreen(),
-                )),
-                icon: const Icon(Icons.admin_panel_settings_outlined),
+                    builder: (_) => const NexoraSearchScreen())),
+                icon: Icons.search,
               ),
-            IconButton(tooltip: 'Profile', onPressed: () => Navigator.of(context).push(MaterialPageRoute<void>(builder: (_) => const AccountProfileScreen())), icon: const Icon(Icons.person_outline)),
-            const SizedBox(width: 8),
-          ],
+              _headerAction(
+                tooltip: 'Downloads',
+                onPressed: () => Navigator.of(context).push(MaterialPageRoute<void>(
+                    builder: (_) => const DownloadsScreen())),
+                icon: Icons.download_for_offline_outlined,
+              ),
+              _headerAction(
+                tooltip: 'Wallet',
+                onPressed: () => Navigator.of(context).push(MaterialPageRoute<void>(
+                    builder: (_) => const WalletScreen())),
+                icon: Icons.account_balance_wallet_outlined,
+              ),
+              FutureBuilder<int>(
+                future: _unreadNotificationCount(),
+                builder: (context, snapshot) {
+                  final count = snapshot.data ?? 0;
+                  return _headerAction(
+                    tooltip: count > 0 ? '$count unread notifications' : 'Notifications',
+                    onPressed: () => Navigator.of(context).push(MaterialPageRoute<void>(
+                        builder: (_) => const NotificationScreen())).then((_) { if (mounted) setState(() {}); }),
+                    icon: Icons.notifications_none,
+                    badgeCount: count,
+                  );
+                },
+              ),
+              if (Supabase.instance.client.auth.currentUser?.appMetadata['role'] == 'admin')
+                _headerAction(
+                  tooltip: 'Admin review',
+                  onPressed: () => Navigator.of(context).push(MaterialPageRoute<void>(
+                    builder: (_) => const NexoraAdminDashboardScreen(),
+                  )),
+                  icon: Icons.admin_panel_settings_outlined,
+                ),
+              _headerAction(
+                tooltip: 'Profile',
+                onPressed: () => Navigator.of(context).push(MaterialPageRoute<void>(
+                    builder: (_) => const AccountProfileScreen())),
+                icon: Icons.person_outline,
+              ),
+              const Spacer(),
+              const Column(
+                mainAxisSize: MainAxisSize.min,
+                crossAxisAlignment: CrossAxisAlignment.end,
+                children: [
+                  Text('NEXORA', style: TextStyle(
+                    fontSize: 15, height: 1.05, fontWeight: FontWeight.w900,
+                    letterSpacing: 1.35,
+                  )),
+                  SizedBox(height: 3),
+                  Text('CONNECT', style: TextStyle(
+                    fontSize: 10, height: 1, fontWeight: FontWeight.w700,
+                    letterSpacing: 2.2,
+                  )),
+                ],
+              ),
+              const SizedBox(width: 2),
+            ],
+          ),
         ),
         floatingActionButton: desktop ? FloatingActionButton(
           tooltip: 'Create',
@@ -125,7 +140,7 @@ class _NexoraHomeState extends State<NexoraHome> {
         bottomNavigationBar: desktop ? null : SafeArea(
           top: false,
           child: Padding(
-            padding: const EdgeInsets.fromLTRB(14, 4, 14, 8),
+            padding: const EdgeInsets.fromLTRB(14, 4, 14, 4),
             child: Container(
               height: 68,
               decoration: BoxDecoration(
@@ -168,6 +183,45 @@ class _NexoraHomeState extends State<NexoraHome> {
         ),
       );
     });
+  }
+
+  Widget _headerAction({
+    required String tooltip,
+    required VoidCallback onPressed,
+    required IconData icon,
+    int badgeCount = 0,
+  }) {
+    return SizedBox(
+      width: 39,
+      height: 44,
+      child: IconButton(
+        tooltip: tooltip,
+        padding: EdgeInsets.zero,
+        visualDensity: VisualDensity.compact,
+        onPressed: onPressed,
+        icon: Stack(clipBehavior: Clip.none, children: [
+          Icon(icon, size: 21),
+          if (badgeCount > 0)
+            Positioned(
+              right: -7,
+              top: -6,
+              child: Container(
+                constraints: const BoxConstraints(minWidth: 15, minHeight: 15),
+                padding: const EdgeInsets.symmetric(horizontal: 3, vertical: 1),
+                decoration: BoxDecoration(
+                  color: const Color(0xFFC9A96E),
+                  borderRadius: BorderRadius.circular(10),
+                ),
+                child: Text(
+                  badgeCount > 9 ? '9+' : badgeCount.toString(),
+                  textAlign: TextAlign.center,
+                  style: const TextStyle(fontSize: 9, color: Colors.black, fontWeight: FontWeight.w800),
+                ),
+              ),
+            ),
+        ]),
+      ),
+    );
   }
 
   Widget _mobileItem(int destination, IconData icon, String label) {
