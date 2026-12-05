@@ -66,7 +66,8 @@ class _NexoraHomeState extends State<NexoraHome> {
   @override
   Widget build(BuildContext context) {
     return LayoutBuilder(builder: (context, constraints) {
-      final desktop = constraints.maxWidth >= 900;\n      final compact = constraints.maxWidth < 430;
+      final desktop = constraints.maxWidth >= 900;
+      final compact = constraints.maxWidth < 430;
       final content = SafeArea(
         child: selected == 1
             ? const ShortsScreen(key: ValueKey('shorts'))
