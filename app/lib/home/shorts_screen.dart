@@ -1,4 +1,5 @@
 import 'dart:convert';
+import 'package:flutter/foundation.dart' show kIsWeb;
 import 'package:material_ui/material_ui.dart';
 import 'package:image_picker/image_picker.dart';
 import 'package:supabase_flutter/supabase_flutter.dart';
@@ -7,6 +8,7 @@ import 'package:share_plus/share_plus.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 import '../services/video_download_service.dart';
 import '../services/mux_upload_service.dart';
+import '../services/video_edit_service.dart';
 import 'destination_screen.dart';
 import 'creator_verification_screen.dart';
 
@@ -68,11 +70,25 @@ class _ShortsScreenState extends State<ShortsScreen> {
     setState(() { uploading = true; error = null; });
     String? shortId;
     try {
-      final file = await picker.pickVideo(
+      final selectedFile = await picker.pickVideo(
         source: ImageSource.gallery,
         maxDuration: const Duration(seconds: 180),
       );
-      if (file == null) return;
+      if (selectedFile == null) return;
+      var file = selectedFile;
+      if (!kIsWeb) {
+        final editedPath = await editVideoForPublish(context, selectedFile.path);
+        if (editedPath == null) return;
+        file = XFile(
+          editedPath,
+          name: 'nexora-short.mp4',
+          mimeType: 'video/mp4',
+        );
+      } else if (mounted) {
+        ScaffoldMessenger.of(context).showSnackBar(const SnackBar(
+          content: Text('Video editing is available in the NEXORA iPhone and Android apps. This browser upload will use the original video.'),
+        ));
+      }
       final uid = db.auth.currentUser?.id;
       if (uid == null || db.auth.currentSession == null) {
         throw Exception('Sign in again before uploading a Short.');
