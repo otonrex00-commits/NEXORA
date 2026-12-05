@@ -4,7 +4,7 @@ import 'package:flutter/foundation.dart' show kIsWeb, defaultTargetPlatform, Tar
 import 'package:material_ui/material_ui.dart';
 import 'package:image_picker/image_picker.dart';
 import 'package:url_launcher/url_launcher.dart';
-import 'package:record/record.dart';
+import 'package:record/record.dart';\nimport 'package:share_plus/share_plus.dart';
 import 'package:supabase_flutter/supabase_flutter.dart';
 import 'lens_screen.dart';
 import 'arcade_screen.dart';
@@ -774,7 +774,12 @@ class _DestinationScreenState extends State<DestinationScreen> {
       final profile = row['profiles'] as Map<String, dynamic>? ?? {};
       final identity = row['identities'] as Map<String, dynamic>? ?? {};
       final name = (identity['display_name'] ?? profile['display_name'] ?? profile['username'] ?? 'NEXORA member').toString();
-      return Card( margin: const EdgeInsets.only(bottom: 12),
+      return InkWell(
+        borderRadius: BorderRadius.circular(16),
+        onTap: () => Navigator.of(context).push(MaterialPageRoute<void>(
+          builder: (_) => PostDetailScreen(postId: row['id'].toString()),
+        )),
+        child: Card( margin: const EdgeInsets.only(bottom: 12),
         child: Padding(padding: const EdgeInsets.all(16), child: Column(
           crossAxisAlignment: CrossAxisAlignment.start, children: [
             Row(children: [
@@ -847,7 +852,8 @@ class _DestinationScreenState extends State<DestinationScreen> {
               TextButton.icon(onPressed: () => reportPost(row['id'].toString()),
                 icon: const Icon(Icons.flag_outlined, size: 18), label: const Text('Report')),
             ]),
-          ])));
+          ]))),
+      );
     }
     if (index == 1) {
       final channel = row['video_channels'] as Map<String, dynamic>? ?? {};
@@ -940,6 +946,228 @@ class _DestinationScreenState extends State<DestinationScreen> {
   }
 }
 
+
+class PostDetailScreen extends StatefulWidget {
+  const PostDetailScreen({super.key, required this.postId});
+  final String postId;
+
+  @override
+  State<PostDetailScreen> createState() => _PostDetailScreenState();
+}
+
+class _PostDetailScreenState extends State<PostDetailScreen> {
+  final db = Supabase.instance.client;
+  Map<String, dynamic>? post;
+  String? mediaUrl;
+  bool loading = true;
+  bool liked = false;
+  int likes = 0;
+  int comments = 0;
+  String? error;
+
+  @override
+  void initState() {
+    super.initState();
+    load();
+  }
+
+  Future<void> load() async {
+    try {
+      final row = await db.from('posts').select(
+        'id,author_user_id,body,media_paths,created_at,profiles!posts_author_profile_fkey(username,display_name,avatar_path),identities!posts_identity_id_fkey(display_name,identity_type)',
+      ).eq('id', widget.postId).single();
+      final paths = List<dynamic>.from(row['media_paths'] ?? const []);
+      String? signed;
+      if (paths.isNotEmpty) {
+        signed = await db.storage.from('nexora-media')
+            .createSignedUrl(paths.first.toString(), 1800);
+      }
+      final reactionRows = await db.from('post_reactions').select('id')
+          .eq('post_id', widget.postId).eq('reaction', 'like');
+      final commentRows = await db.from('post_comments').select('id')
+          .eq('post_id', widget.postId);
+      final own = await db.from('post_reactions').select('reaction')
+          .eq('post_id', widget.postId)
+          .eq('user_id', db.auth.currentUser!.id).maybeSingle();
+      if (!mounted) return;
+      setState(() {
+        post = Map<String, dynamic>.from(row);
+        mediaUrl = signed;
+        likes = List<Map<String, dynamic>>.from(reactionRows).length;
+        comments = List<Map<String, dynamic>>.from(commentRows).length;
+        liked = own?['reaction'] == 'like';
+        loading = false;
+      });
+    } catch (e) {
+      if (mounted) setState(() { error = e.toString(); loading = false; });
+    }
+  }
+
+  Future<void> toggleLike() async {
+    final uid = db.auth.currentUser!.id;
+    final before = liked;
+    setState(() { liked = !before; likes = (likes + (before ? -1 : 1)).clamp(0, 1 << 30).toInt(); });
+    try {
+      if (before) {
+        await db.from('post_reactions').delete()
+            .eq('post_id', widget.postId).eq('user_id', uid);
+      } else {
+        await db.from('post_reactions').upsert({
+          'post_id': widget.postId, 'user_id': uid, 'reaction': 'like',
+        }, onConflict: 'post_id,user_id');
+      }
+    } catch (e) {
+      if (mounted) {
+        setState(() { liked = before; likes = (likes + (before ? 1 : -1)).clamp(0, 1 << 30).toInt(); });
+        ScaffoldMessenger.of(context).showSnackBar(SnackBar(content: Text('Like not saved: $e')));
+      }
+    }
+  }
+
+  Future<void> openComments() async {
+    await Navigator.of(context).push(MaterialPageRoute<void>(
+      builder: (_) => PostCommentsScreen(postId: widget.postId),
+    ));
+    if (mounted) {
+      try {
+        final rows = await db.from('post_comments').select('id').eq('post_id', widget.postId);
+        if (mounted) setState(() => comments = List<Map<String, dynamic>>.from(rows).length);
+      } catch (_) {}
+    }
+  }
+
+  Future<void> sharePost() async {
+    final body = (post?['body'] ?? '').toString();
+    await Share.share(body.isEmpty ? 'See this post on NEXORA Connect.' : '$body\n\nShared from NEXORA Connect.');
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    final profile = post?['profiles'] as Map<String, dynamic>? ?? {};
+    final identity = post?['identities'] as Map<String, dynamic>? ?? {};
+    final name = (identity['display_name'] ?? profile['display_name'] ?? profile['username'] ?? 'NEXORA member').toString();
+    final body = (post?['body'] ?? '').toString();
+    return Scaffold(
+      backgroundColor: Colors.black,
+      body: loading
+          ? const Center(child: CircularProgressIndicator())
+          : error != null
+              ? Center(child: Padding(padding: const EdgeInsets.all(24), child: Text(error!, style: const TextStyle(color: Colors.white))))
+              : Stack(
+                  fit: StackFit.expand,
+                  children: [
+                    if (mediaUrl != null)
+                      Image.network(
+                        mediaUrl!,
+                        fit: BoxFit.cover,
+                        errorBuilder: (_, __, ___) => const ColoredBox(color: Color(0xFF171717)),
+                      )
+                    else
+                      const ColoredBox(color: Color(0xFF111111)),
+                    const DecoratedBox(
+                      decoration: BoxDecoration(
+                        gradient: LinearGradient(
+                          begin: Alignment.topCenter,
+                          end: Alignment.bottomCenter,
+                          colors: [Color(0x99000000), Colors.transparent, Color(0xE6000000)],
+                          stops: [0, 0.38, 1],
+                        ),
+                      ),
+                    ),
+                    SafeArea(
+                      child: Stack(
+                        children: [
+                          Positioned(
+                            top: 8, left: 12, right: 88,
+                            child: Row(children: [
+                              IconButton(
+                                tooltip: 'Back',
+                                onPressed: () => Navigator.of(context).pop(),
+                                icon: const Icon(Icons.arrow_back, color: Colors.white),
+                              ),
+                              CircleAvatar(
+                                radius: 17,
+                                backgroundColor: const Color(0xFF303030),
+                                child: Text(name.isNotEmpty ? name[0].toUpperCase() : 'N',
+                                  style: const TextStyle(color: Colors.white, fontWeight: FontWeight.w800)),
+                              ),
+                              const SizedBox(width: 9),
+                              Expanded(child: Column(
+                                crossAxisAlignment: CrossAxisAlignment.start,
+                                children: [
+                                  Text(name, maxLines: 1, overflow: TextOverflow.ellipsis,
+                                    style: const TextStyle(color: Colors.white, fontWeight: FontWeight.w800)),
+                                  if ((profile['username'] ?? '').toString().isNotEmpty)
+                                    Text('@${profile['username']}', style: const TextStyle(color: Colors.white70, fontSize: 12)),
+                                ],
+                              )),
+                            ]),
+                          ),
+                          Positioned(
+                            left: 18, right: 88, bottom: 24,
+                            child: Column(
+                              crossAxisAlignment: CrossAxisAlignment.start,
+                              mainAxisSize: MainAxisSize.min,
+                              children: [
+                                Text(name, style: const TextStyle(color: Colors.white, fontSize: 16, fontWeight: FontWeight.w800)),
+                                if (body.isNotEmpty) ...[
+                                  const SizedBox(height: 7),
+                                  Text(body, maxLines: 8, overflow: TextOverflow.ellipsis,
+                                    style: const TextStyle(color: Colors.white, fontSize: 15, height: 1.35)),
+                                ],
+                                const SizedBox(height: 7),
+                                Text(_date(post?['created_at']),
+                                  style: const TextStyle(color: Colors.white70, fontSize: 11)),
+                              ],
+                            ),
+                          ),
+                          Positioned(
+                            right: 8, bottom: 28,
+                            child: Column(
+                              mainAxisSize: MainAxisSize.min,
+                              children: [
+                                _action(Icons.favorite, likes.toString(), toggleLike,
+                                  liked ? const Color(0xFFE56C88) : Colors.white),
+                                _action(Icons.mode_comment_outlined, comments.toString(), openComments, Colors.white),
+                                _action(Icons.share_outlined, 'Share', sharePost, Colors.white),
+                                _action(Icons.flag_outlined, 'Report', () => reportNexoraContent(
+                                  context, targetType: 'post', targetId: widget.postId,
+                                ), Colors.white),
+                              ],
+                            ),
+                          ),
+                        ],
+                      ),
+                    ),
+                  ],
+                ),
+    );
+  }
+
+  Widget _action(IconData icon, String label, VoidCallback action, Color color) =>
+      Padding(
+        padding: const EdgeInsets.only(bottom: 14),
+        child: SizedBox(
+          width: 68,
+          child: Column(children: [
+            IconButton(
+              onPressed: action,
+              tooltip: label,
+              icon: Icon(icon, color: color, size: 28),
+            ),
+            Text(label, style: const TextStyle(color: Colors.white, fontSize: 11),
+              maxLines: 1, overflow: TextOverflow.ellipsis),
+          ]),
+        ),
+      );
+
+  String _date(dynamic value) {
+    final date = DateTime.tryParse(value?.toString() ?? '');
+    if (date == null) return '';
+    final local = date.toLocal();
+    return '${local.day}/${local.month}/${local.year}';
+  }
+}
 
 class ConversationScreen extends StatefulWidget {
   const ConversationScreen({super.key, required this.conversationId, required this.title});
