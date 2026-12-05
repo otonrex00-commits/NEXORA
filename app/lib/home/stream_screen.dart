@@ -17,6 +17,9 @@ class _StreamScreenState extends State<StreamScreen> {
   final description = TextEditingController();
   final channelName = TextEditingController();
   bool busy = false;
+  double uploadProgress = 0;
+  String? uploadFileName;
+  String uploadStage = '';
   String videoVisibility = 'private';
   String? error;
   String? selectedChannelId;
@@ -32,7 +35,7 @@ class _StreamScreenState extends State<StreamScreen> {
     try {
       final userId = db.auth.currentUser!.id;
       final results = await Future.wait([
-        db.from('video_library_items').select('id,title,description,status,visibility,created_at,channel_id')
+        db.from('video_library_items').select('id,title,description,status,visibility,created_at,channel_id,mux_playback_id,processing_error')
           .eq('owner_user_id', userId).order('created_at', ascending: false).limit(50),
         db.from('video_channels').select('id,name,description,visibility,created_at')
           .eq('owner_user_id', userId).order('created_at', ascending: false).limit(30),
@@ -68,13 +71,15 @@ class _StreamScreenState extends State<StreamScreen> {
   Future<void> upload() async {
     final name = title.text.trim();
     if (name.length < 2) { setState(() => error = 'Add a video title first.'); return; }
-    setState(() { busy = true; error = null; });
+    setState(() { busy = true; error = null; uploadProgress = 0; uploadStage = 'Choosing video'; });
+    String? videoId;
     try {
       final file = await picker.pickVideo(source: ImageSource.gallery);
       if (file == null) return;
       final userId = db.auth.currentUser!.id;
       if (db.auth.currentSession == null) throw Exception('Your session expired. Sign in again.');
       final fileSize = await file.length();
+      if (mounted) setState(() { uploadFileName = file.name; uploadStage = 'Preparing secure upload'; uploadProgress = 0; });
       final response = await db.functions.invoke('nexora-video-upload',
         body: {'title': name, 'fileSize': fileSize, 'fileName': file.name});
       if (response.status != 200 || response.data is! Map || response.data['uploadURL'] == null) {
@@ -94,6 +99,7 @@ class _StreamScreenState extends State<StreamScreen> {
         'description': description.text.trim(), 'status': 'processing',
         'visibility': videoVisibility, 'mux_upload_id': muxUploadId,
       }).select('id').single();
+      videoId = video['id'].toString();
       await db.from('video_stream_uploads').insert({
         'owner_user_id': userId, 'video_id': video['id'],
         'provider': 'mux', 'provider_uid': muxUploadId,
@@ -103,7 +109,15 @@ class _StreamScreenState extends State<StreamScreen> {
         uploadUri: Uri.parse(uploadUrl),
         file: file,
         fileSize: fileSize,
+        onProgress: (sent, total) {
+          if (!mounted) return;
+          setState(() {
+            uploadProgress = total > 0 ? (sent / total).clamp(0.0, 1.0) : 0;
+            uploadStage = uploadProgress >= 1 ? 'Upload complete · processing video' : 'Uploading video';
+          });
+        },
       );
+      if (mounted) setState(() { uploadProgress = 1; uploadStage = 'Upload complete · waiting for video processing'; });
       title.clear(); description.clear();
       await load();
       if (mounted) {
@@ -112,7 +126,13 @@ class _StreamScreenState extends State<StreamScreen> {
         );
       }
     } catch (e) {
-      if (mounted) setState(() => error = e.toString());
+      if (videoId != null) {
+        try {
+          await db.from('video_library_items').update({ 'status': 'failed', 'processing_error': e.toString().substring(0, e.toString().length > 500 ? 500 : e.toString().length) }).eq('id', videoId);
+          await db.from('video_stream_uploads').update({ 'upload_status': 'error' }).eq('video_id', videoId).eq('provider', 'mux');
+        } catch (_) {}
+      }
+      if (mounted) setState(() { error = e.toString(); uploadStage = 'Upload failed'; });
     } finally {
       if (mounted) setState(() => busy = false);
     }
@@ -176,6 +196,11 @@ class _StreamScreenState extends State<StreamScreen> {
         onChanged: (value) => setState(() => videoVisibility = value ?? 'private'),
       ),
       const SizedBox(height: 10),
+      if (uploadFileName != null) Card(child: Padding(padding: const EdgeInsets.all(14), child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
+        Row(children: [const Icon(Icons.cloud_upload_outlined), const SizedBox(width: 8), Expanded(child: Text(uploadFileName!, maxLines: 1, overflow: TextOverflow.ellipsis)), Text('${(uploadProgress * 100).round()}%', style: const TextStyle(fontWeight: FontWeight.w800))]),
+        const SizedBox(height: 9), LinearProgressIndicator(value: uploadProgress), const SizedBox(height: 7),
+        Text(uploadStage, style: Theme.of(context).textTheme.bodySmall),
+      ]))),
       FilledButton.icon(onPressed: busy ? null : upload,
         icon: const Icon(Icons.video_library_outlined),
         label: Text(busy ? 'Uploading...' : 'Choose and upload video')),
@@ -188,7 +213,7 @@ class _StreamScreenState extends State<StreamScreen> {
       ...videos.map((video) => Card(child: ListTile(
         leading: const Icon(Icons.video_file_outlined),
         title: Text(video['title'].toString()),
-        subtitle: Text('${video['status']} · ${video['visibility']}${video['channel_id'] == null ? ' · No channel' : ' · Channel attached'}'),
+        subtitle: Text('${video['processing_error'] != null ? 'Upload failed' : (video['mux_playback_id'] != null && video['status'] == 'processing' ? 'Uploaded · awaiting moderation' : video['status'])} · ${video['visibility']}${video['channel_id'] == null ? ' · No channel' : ' · Channel attached'}'),
       ))),
     ]),
   );
