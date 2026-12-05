@@ -27,9 +27,12 @@ class _CreatorVerificationScreenState extends State<CreatorVerificationScreen> {
       final rows = await db.from('creator_verification_requests')
         .select('scope,status,submitted_at,review_note')
         .eq('user_id', db.auth.currentUser!.id);
-      if (mounted) setState(() => requests = {
-        for (final row in List<Map<String, dynamic>>.from(rows)) row['scope'].toString(): row,
-      });
+      if (mounted) {
+        setState(() => requests = {
+          for (final row in List<Map<String, dynamic>>.from(rows))
+            row['scope'].toString(): row,
+        });
+      }
     } catch (e) { if (mounted) setState(() => error = e.toString()); }
   }
 
