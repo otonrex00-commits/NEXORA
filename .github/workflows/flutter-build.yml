@@ -78,6 +78,32 @@ jobs:
           plist.write_text(text)
           PY
       - run: flutter pub get
+      - name: Patch missing AndroidX CameraX futures dependency
+        run: |
+          python3 - <<'PY'
+          from pathlib import Path
+          import re
+          cache = Path.home() / '.pub-cache' / 'hosted' / 'pub.dev'
+          candidates = list(cache.glob('camera_android_camerax-*/android/build.gradle'))
+          candidates += list(cache.glob('camera_android_camerax-*/android/build.gradle.kts'))
+          if not candidates:
+              raise RuntimeError('camera_android_camerax Gradle file was not found')
+          for gradle in candidates:
+              source = gradle.read_text()
+              if 'androidx.concurrent:concurrent-futures' in source:
+                  continue
+              dependency = (
+                  '    implementation("androidx.concurrent:concurrent-futures:1.2.0")\\n'
+                  if gradle.suffix == '.kts'
+                  else '    implementation "androidx.concurrent:concurrent-futures:1.2.0"\\n'
+              )
+              match = re.search(r'(?m)^dependencies\\s*\\{', source)
+              if match:
+                  source = source[:match.end()] + '\\n' + dependency + source[match.end():]
+              else:
+                  source += '\\ndependencies {\\n' + dependency + '}\\n'
+              gradle.write_text(source)
+          PY
       - run: flutter analyze
       - run: flutter test
       - name: Diagnose Android embedding metadata
