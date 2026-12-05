@@ -2,7 +2,8 @@ import 'package:material_ui/material_ui.dart';
 import 'package:http/http.dart' as http;
 import 'package:image_picker/image_picker.dart';
 import 'package:supabase_flutter/supabase_flutter.dart';
-import 'creator_verification_screen.dart';\nimport '../services/mux_upload_service.dart';
+import 'creator_verification_screen.dart';
+import '../services/mux_upload_service.dart';
 
 class StreamScreen extends StatefulWidget {
   const StreamScreen({super.key});
