@@ -171,7 +171,7 @@ class _ShortsScreenState extends State<ShortsScreen> {
         icon: const Icon(Icons.verified_outlined), label: const Text('Creator verification')),
       const SizedBox(height: 8),
       TextButton.icon(onPressed: () => Navigator.of(context).push(MaterialPageRoute<void>(builder: (_) => const DestinationScreen(index: 3))),
-        icon: const Icon(Icons.camera_alt_outlined), label: const Text('Open Lens')),
+        icon: const Icon(Icons.camera_alt_outlined), label: const Text('Open Snapshot')),
     ]),
   ));
 }
