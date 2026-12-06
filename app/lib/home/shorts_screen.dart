@@ -31,6 +31,7 @@ class _ShortsScreenState extends State<ShortsScreen> {
   double uploadProgress = 0;
   String? uploadFileName;
   String uploadStage = '';
+  String shortVisibility = 'public';
   PageController? pageController;
 
   @override
@@ -39,23 +40,52 @@ class _ShortsScreenState extends State<ShortsScreen> {
   void dispose() { caption.dispose(); pageController?.dispose(); super.dispose(); }
 
   Future<void> load() async {
-    setState(() { loading = true; error = null; });
+    if (mounted) setState(() { loading = true; error = null; });
     try {
       final uid = db.auth.currentUser?.id;
-      final results = await Future.wait([
-        db.from('short_video_items')
+      final followingRows = uid == null
+          ? <Map<String, dynamic>>[]
+          : await db.from('follows')
+              .select('followed_user_id')
+              .eq('follower_user_id', uid);
+      final followingIds = followingRows
+          .map((row) => row['followed_user_id'].toString())
+          .toList();
+
+      final publicRows = await db.from('short_video_items')
           .select('id,owner_user_id,caption,created_at,status,mux_playback_id,media_assets!short_video_items_media_asset_id_fkey(storage_path)')
-          .eq('status', 'ready').eq('visibility', 'public')
-          .order('created_at', ascending: false).limit(60),
-        if (uid != null) db.from('short_video_items')
-          .select('id,owner_user_id,caption,created_at,status,mux_playback_id,processing_error')
-          .eq('owner_user_id', uid).order('created_at', ascending: false).limit(20)
-        else Future.value(<Map<String, dynamic>>[]),
-      ]);
-      final rows = results[0];
+          .eq('status', 'ready')
+          .eq('visibility', 'public')
+          .order('created_at', ascending: false)
+          .limit(60);
+
+      final followerRows = followingIds.isEmpty
+          ? <Map<String, dynamic>>[]
+          : await db.from('short_video_items')
+              .select('id,owner_user_id,caption,created_at,status,mux_playback_id,media_assets!short_video_items_media_asset_id_fkey(storage_path)')
+              .eq('status', 'ready')
+              .eq('visibility', 'followers')
+              .inFilter('owner_user_id', followingIds)
+              .order('created_at', ascending: false)
+              .limit(60);
+
+      final myRows = uid == null
+          ? <Map<String, dynamic>>[]
+          : await db.from('short_video_items')
+              .select('id,owner_user_id,caption,created_at,status,mux_playback_id,processing_error,visibility')
+              .eq('owner_user_id', uid)
+              .order('created_at', ascending: false)
+              .limit(20);
+
+      final feed = <Map<String, dynamic>>[
+        ...List<Map<String, dynamic>>.from(publicRows),
+        ...List<Map<String, dynamic>>.from(followerRows),
+      ]..sort((a, b) => DateTime.parse(b['created_at'].toString())
+          .compareTo(DateTime.parse(a['created_at'].toString())));
+
       if (mounted) {
-        shorts = List<Map<String, dynamic>>.from(rows);
-        myShorts = List<Map<String, dynamic>>.from(results[1]);
+        shorts = feed.take(60).toList();
+        myShorts = List<Map<String, dynamic>>.from(myRows);
         final initialIndex = widget.initialShortId == null ? 0
           : shorts.indexWhere((item) => item['id'].toString() == widget.initialShortId);
         pageController?.dispose();
@@ -89,6 +119,9 @@ class _ShortsScreenState extends State<ShortsScreen> {
           content: Text('Video editing is available in the NEXORA iPhone and Android apps. This browser upload will use the original video.'),
         ));
       }
+      if (!mounted) return;
+      final confirmed = await _confirmShortDetails();
+      if (!confirmed || !mounted) return;
       final uid = db.auth.currentUser?.id;
       if (uid == null || db.auth.currentSession == null) {
         throw Exception('Sign in again before uploading a Short.');
@@ -126,7 +159,7 @@ class _ShortsScreenState extends State<ShortsScreen> {
         'media_asset_id': media['id'],
         'caption': captionText,
         'status': 'processing',
-        'visibility': 'public',
+        'visibility': shortVisibility,
         'mux_upload_id': muxUploadId,
       }).select('id').single();
       shortId = short['id'].toString();
@@ -145,6 +178,7 @@ class _ShortsScreenState extends State<ShortsScreen> {
       );
       if (mounted) setState(() { uploadProgress = 1; uploadStage = 'Upload complete · waiting for video processing'; });
       caption.clear();
+      shortVisibility = 'public';
       await load();
       if (mounted) {
         ScaffoldMessenger.of(context).showSnackBar(const SnackBar(
@@ -156,7 +190,7 @@ class _ShortsScreenState extends State<ShortsScreen> {
         try {
           final message = e.toString();
           await db.from('short_video_items').update({
-            'status': 'draft',
+            'status': 'failed',
             'processing_error': message.substring(0, message.length > 500 ? 500 : message.length),
           }).eq('id', shortId);
         } catch (_) {}
@@ -166,6 +200,73 @@ class _ShortsScreenState extends State<ShortsScreen> {
     } finally {
       if (mounted) setState(() => uploading = false);
     }
+  }
+
+  Future<bool> _confirmShortDetails() async {
+    var selectedVisibility = shortVisibility;
+    final confirmed = await showDialog<bool>(
+      context: context,
+      barrierDismissible: false,
+      builder: (dialogContext) => StatefulBuilder(
+        builder: (dialogContext, setDialogState) => AlertDialog(
+          title: const Text('Before you post'),
+          content: SingleChildScrollView(
+            child: Column(
+              mainAxisSize: MainAxisSize.min,
+              crossAxisAlignment: CrossAxisAlignment.start,
+              children: [
+                TextField(
+                  controller: caption,
+                  minLines: 2,
+                  maxLines: 4,
+                  maxLength: 180,
+                  decoration: const InputDecoration(
+                    labelText: 'Caption',
+                    hintText: 'Add a caption to your Short',
+                    border: OutlineInputBorder(),
+                  ),
+                ),
+                const SizedBox(height: 12),
+                DropdownButtonFormField<String>(
+                  initialValue: selectedVisibility,
+                  decoration: const InputDecoration(
+                    labelText: 'Who can watch this?',
+                    border: OutlineInputBorder(),
+                  ),
+                  items: const [
+                    DropdownMenuItem(value: 'public', child: Text('Everyone')),
+                    DropdownMenuItem(value: 'followers', child: Text('Followers')),
+                    DropdownMenuItem(value: 'private', child: Text('Only me')),
+                  ],
+                  onChanged: (value) {
+                    if (value != null) {
+                      setDialogState(() => selectedVisibility = value);
+                    }
+                  },
+                ),
+                const SizedBox(height: 8),
+                Text(
+                  'Your Short will show here as processing while NEXORA prepares and reviews it.',
+                  style: Theme.of(dialogContext).textTheme.bodySmall,
+                ),
+              ],
+            ),
+          ),
+          actions: [
+            TextButton(
+              onPressed: () => Navigator.of(dialogContext).pop(false),
+              child: const Text('Cancel'),
+            ),
+            FilledButton(
+              onPressed: () => Navigator.of(dialogContext).pop(true),
+              child: const Text('Continue to upload'),
+            ),
+          ],
+        ),
+      ),
+    );
+    if (confirmed == true) shortVisibility = selectedVisibility;
+    return confirmed == true;
   }
 
   void showMyUploads() {
