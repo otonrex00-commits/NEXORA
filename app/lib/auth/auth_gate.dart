@@ -1,4 +1,5 @@
 import 'package:material_ui/material_ui.dart';
+import '../home/nexora_keyboard.dart';
 import 'package:supabase_flutter/supabase_flutter.dart';
 import 'phone_auth_screen.dart';
 import 'profile_setup_screen.dart';
@@ -205,7 +206,7 @@ class _SuspendedAccountScreenState extends State<SuspendedAccountScreen> {
           const SizedBox(height: 12),
           Text('Reason: ${widget.reason}', textAlign: TextAlign.center),
           const SizedBox(height: 24),
-          TextField(
+          NexoraInputField(
             controller: explanation,
             minLines: 4,
             maxLines: 7,
