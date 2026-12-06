@@ -1,29 +1,31 @@
 import 'dart:async';
 import 'dart:typed_data';
+
 import 'package:flutter/foundation.dart' show defaultTargetPlatform, TargetPlatform;
-import 'package:material_ui/material_ui.dart';
 import 'package:image_picker/image_picker.dart';
-import 'package:record/record.dart';
 import 'package:just_audio/just_audio.dart';
-import 'package:video_player/video_player.dart';
+import 'package:material_ui/material_ui.dart';
+import 'package:record/record.dart';
 import 'package:share_plus/share_plus.dart';
 import 'package:supabase_flutter/supabase_flutter.dart';
-import 'lens_screen.dart';
+import 'package:video_player/video_player.dart';
+
 import 'arcade_screen.dart';
-import 'stream_screen.dart';
-import 'group_conversation_screen.dart';
-import 'public_profile_screen.dart';
-import 'video_engagement_widget.dart';
-import 'video_channel_subscription_widget.dart';
-import 'video_watch_screen.dart';
-import 'video_playlists_screen.dart';
-import 'message_requests_screen.dart';
-import 'rex_assistant_screen.dart';
-import 'digital_store_screen.dart';
 import 'creator_analytics_screen.dart';
+import 'digital_store_screen.dart';
 import 'events_screen.dart';
-import 'pages_screen.dart';
+import 'group_conversation_screen.dart';
+import 'lens_screen.dart';
+import 'message_requests_screen.dart';
 import 'nexora_keyboard.dart';
+import 'pages_screen.dart';
+import 'public_profile_screen.dart';
+import 'rex_assistant_screen.dart';
+import 'stream_screen.dart';
+import 'video_channel_subscription_widget.dart';
+import 'video_engagement_widget.dart';
+import 'video_playlists_screen.dart';
+import 'video_watch_screen.dart';
 
 final db = Supabase.instance.client;
 
@@ -959,7 +961,7 @@ class _DestinationScreenState extends State<DestinationScreen> {
           builder: (_) => const DestinationScreen(index: 1),
         ));
       }),
-      ('Video studio', Icons.movie_edit_outlined, () {
+      ('Video studio', Icons.movie_outlined, () {
         Navigator.of(context).push(MaterialPageRoute<void>(
           builder: (_) => const StreamScreen(),
         ));
@@ -984,7 +986,7 @@ class _DestinationScreenState extends State<DestinationScreen> {
           builder: (_) => const EventsScreen(),
         ));
       }),
-      ('Pages', Icons.pages_outlined, () {
+      ('Pages', Icons.article_outlined, () {
         Navigator.of(context).push(MaterialPageRoute<void>(
           builder: (_) => const PagesScreen(),
         ));
