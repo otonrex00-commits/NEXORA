@@ -35,7 +35,7 @@ class _VideoWatchScreenState extends State<VideoWatchScreen> {
     try {
       final row = await db.from('video_library_items')
         .select('id,title,description,created_at,channel_id,video_channels(id,name,owner_user_id)')
-        .eq('id', widget.videoId).eq('status', 'ready').eq('visibility', 'public').single();
+        .eq('id', widget.videoId).single();
       final data = Map<String, dynamic>.from(row);
       final playback = await db.functions.invoke('nexora-video-playback', body: {'videoId': widget.videoId});
       if (playback.status != 200 || playback.data is! Map || playback.data['hlsUrl'] == null) {
