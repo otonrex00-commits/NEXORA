@@ -146,8 +146,12 @@ class _NexoraKeyboardState extends State<NexoraKeyboard> {
                   flex: 1.45,
                   accent: true,
                   onTap: () {
-                    _insert('\n');
-                    widget.onDone?.call();
+                    final done = widget.onDone;
+                    if (done != null) {
+                      done();
+                    } else {
+                      _insert('\n');
+                    }
                   },
                 ),
               ],
