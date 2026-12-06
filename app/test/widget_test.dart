@@ -186,6 +186,27 @@ void main() {
     controller.dispose();
   });
 
+  testWidgets('desktop input keeps the native keyboard', (tester) async {
+    debugDefaultTargetPlatformOverride = TargetPlatform.linux;
+    addTearDown(() => debugDefaultTargetPlatformOverride = null);
+    final controller = TextEditingController();
+
+    await tester.pumpWidget(MaterialApp(
+      home: Scaffold(
+        body: NexoraInputField(controller: controller),
+      ),
+    ));
+
+    final field = tester.widget<TextField>(find.byType(TextField));
+    expect(field.readOnly, isFalse);
+    await tester.enterText(find.byType(TextField), 'desktop input');
+    expect(controller.text, 'desktop input');
+    expect(find.byType(NexoraKeyboard), findsNothing);
+
+    await tester.pumpWidget(const SizedBox.shrink());
+    controller.dispose();
+  });
+
   testWidgets('administrators use the same combined sign-in form', (tester) async {
     await tester.pumpWidget(const MaterialApp(home: PhoneAuthScreen()));
 
