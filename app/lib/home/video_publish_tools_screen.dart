@@ -202,35 +202,50 @@ class _VideoPublishToolsScreenState extends State<VideoPublishToolsScreen> {
       ]);
       args.addAll(['-movflags', '+faststart', outputPath]);
 
-      final completed = Completer<String>();
-      await FFmpegKit.executeWithArgumentsAsync(
-        args,
-        (session) async {
-          final returnCode = await session.getReturnCode();
-          if (ReturnCode.isSuccess(returnCode)) {
-            if (!completed.isCompleted) completed.complete(outputPath);
-          } else {
-            final output = (await session.getOutput()) ?? '';
-            final details = output.length > 1200
-                ? output.substring(output.length - 1200)
-                : output;
-            if (!completed.isCompleted) {
-              completed.completeError(Exception(
-                details.isEmpty ? 'Video export failed. Try a shorter video.' : details,
-              ));
+      Future<String> runExport(List<String> command) async {
+        final completed = Completer<String>();
+        await FFmpegKit.executeWithArgumentsAsync(
+          command,
+          (session) async {
+            final returnCode = await session.getReturnCode();
+            if (ReturnCode.isSuccess(returnCode)) {
+              if (!completed.isCompleted) completed.complete(outputPath);
+            } else {
+              final output = (await session.getOutput()) ?? '';
+              final details = output.length > 1200
+                  ? output.substring(output.length - 1200)
+                  : output;
+              if (!completed.isCompleted) {
+                completed.completeError(Exception(
+                  details.isEmpty ? 'Video export failed. Try a shorter video.' : details,
+                ));
+              }
             }
-          }
-        },
-        null,
-        (statistics) {
-          if (!mounted || _duration.inMilliseconds <= 0) return;
-          final next = (statistics.getTime() / _duration.inMilliseconds)
-              .clamp(0.0, 1.0)
-              .toDouble();
-          setState(() => _progress = next);
-        },
-      );
-      final exportedPath = await completed.future;
+          },
+          null,
+          (statistics) {
+            if (!mounted || _duration.inMilliseconds <= 0) return;
+            final next = (statistics.getTime() / _duration.inMilliseconds)
+                .clamp(0.0, 1.0)
+                .toDouble();
+            setState(() => _progress = next);
+          },
+        );
+        return completed.future;
+      }
+
+      String exportedPath;
+      try {
+        exportedPath = await runExport(args);
+      } catch (hardwareError) {
+        final hardwareCodec = Platform.isIOS ? 'h264_videotoolbox' : 'h264_mediacodec';
+        final codecIndex = args.indexOf(hardwareCodec);
+        if (codecIndex < 0) rethrow;
+        final fallbackArgs = List<String>.from(args);
+        fallbackArgs[codecIndex] = 'libopenh264';
+        if (mounted) setState(() => _error = 'Using compatibility encoder for this device…');
+        exportedPath = await runExport(fallbackArgs);
+      }
       if (!mounted) return;
       setState(() => _progress = 1);
       Navigator.of(context).pop(exportedPath);
