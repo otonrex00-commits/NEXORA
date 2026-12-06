@@ -144,6 +144,7 @@ void main() {
     await tester.pump();
 
     expect(controller.text, 'Qw');
+    await tester.pumpWidget(const SizedBox.shrink());
     controller.dispose();
   });
 
