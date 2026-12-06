@@ -144,14 +144,19 @@ class _LensScreenState extends State<LensScreen> {
     final path = '$userId/lens/${DateTime.now().microsecondsSinceEpoch}.$ext';
     await db.storage.from('nexora-media').uploadBinary(path, bytes,
         fileOptions: FileOptions(contentType: mime, upsert: false));
-    await db.from('media_assets').insert({
-      'owner_user_id': userId,
-      'storage_path': path,
-      'media_type': video ? 'video' : 'image',
-      'mime_type': mime,
-      'byte_size': bytes.length,
-      'visibility': 'private',
-    });
+    try {
+      await db.from('media_assets').insert({
+        'owner_user_id': userId,
+        'storage_path': path,
+        'media_type': video ? 'video' : 'image',
+        'mime_type': mime,
+        'byte_size': bytes.length,
+        'visibility': 'private',
+      });
+    } catch (_) {
+      await db.storage.from('nexora-media').remove([path]);
+      rethrow;
+    }
     await loadAssets();
     if (mounted && selectedFilter.name != 'Original') {
       final savedOriginalVideo = video && identical(uploadFile, file);
