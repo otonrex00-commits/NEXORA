@@ -286,17 +286,28 @@ class _ShortsScreenState extends State<ShortsScreen> {
               separatorBuilder: (_, __) => const Divider(height: 1),
               itemBuilder: (_, index) {
                 final item = myShorts[index];
-                final readyForReview = (item['mux_playback_id'] ?? '').toString().isNotEmpty;
-                final failed = item['processing_error'] != null || item['status'] == 'draft';
+                final itemStatus = item['status'].toString();
+                final hasPlayback = (item['mux_playback_id'] ?? '').toString().isNotEmpty;
+                final failed = item['processing_error'] != null ||
+                    itemStatus == 'draft' || itemStatus == 'failed';
+                final canPreview = hasPlayback &&
+                    (itemStatus == 'processing' || itemStatus == 'ready');
                 final status = failed ? 'Upload needs attention'
-                  : readyForReview ? 'Uploaded · waiting for moderation'
-                  : 'Uploaded · processing video';
+                    : itemStatus == 'ready' ? 'Published'
+                    : itemStatus == 'rejected' ? 'Rejected by moderation'
+                    : itemStatus == 'removed' ? 'Removed'
+                    : canPreview ? 'Uploaded · waiting for moderation'
+                    : 'Uploaded · processing video';
                 return ListTile(
                   leading: const CircleAvatar(child: Icon(Icons.video_file_outlined)),
                   title: Text((item['caption'] ?? 'NEXORA Short').toString(), maxLines: 1, overflow: TextOverflow.ellipsis),
                   subtitle: Text(status),
-                  trailing: readyForReview ? const Icon(Icons.play_circle_outline) : const Icon(Icons.hourglass_top),
-                  onTap: readyForReview ? () {
+                  trailing: canPreview
+                      ? const Icon(Icons.play_circle_outline)
+                      : failed || itemStatus == 'rejected'
+                          ? const Icon(Icons.error_outline)
+                          : const Icon(Icons.hourglass_top),
+                  onTap: canPreview ? () {
                     Navigator.of(sheetContext).pop();
                     Navigator.of(context).push(MaterialPageRoute<void>(builder: (_) => Scaffold(
                       backgroundColor: Colors.black,
