@@ -1,9 +1,8 @@
 import 'dart:async';
 import 'dart:typed_data';
-import 'package:flutter/foundation.dart' show kIsWeb, defaultTargetPlatform, TargetPlatform;
+import 'package:flutter/foundation.dart' show defaultTargetPlatform, TargetPlatform;
 import 'package:material_ui/material_ui.dart';
 import 'package:image_picker/image_picker.dart';
-import 'package:url_launcher/url_launcher.dart';
 import 'package:record/record.dart';
 import 'package:just_audio/just_audio.dart';
 import 'package:video_player/video_player.dart';
@@ -1491,6 +1490,29 @@ class _ConversationScreenState extends State<ConversationScreen> {
     }
   }
 
+  Uint8List _wrapPcmAsWav(
+    Uint8List pcm, {
+    required int sampleRate,
+    required int channels,
+  }) {
+    final header = Uint8List(44);
+    final data = ByteData.view(header.buffer);
+    header.setRange(0, 4, const [82, 73, 70, 70]); // RIFF
+    data.setUint32(4, 36 + pcm.length, Endian.little);
+    header.setRange(8, 12, const [87, 65, 86, 69]); // WAVE
+    header.setRange(12, 16, const [102, 109, 116, 32]); // fmt
+    data.setUint32(16, 16, Endian.little);
+    data.setUint16(20, 1, Endian.little); // PCM
+    data.setUint16(22, channels, Endian.little);
+    data.setUint32(24, sampleRate, Endian.little);
+    data.setUint32(28, sampleRate * channels * 2, Endian.little);
+    data.setUint16(32, channels * 2, Endian.little);
+    data.setUint16(34, 16, Endian.little);
+    header.setRange(36, 40, const [100, 97, 116, 97]); // data
+    data.setUint32(40, pcm.length, Endian.little);
+    return Uint8List.fromList([...header, ...pcm]);
+  }
+
   Future<void> stopVoiceNote() async {
     if (!recording || sending) return;
     String? uploadedPath;
@@ -2085,10 +2107,12 @@ class _VoiceNotePlayerState extends State<VoiceNotePlayer> {
       await _player.setUrl(widget.url);
       if (mounted) setState(() => _loading = false);
     } catch (e) {
-      if (mounted) setState(() {
-        _loading = false;
-        _error = 'Voice note unavailable';
-      });
+      if (mounted) {
+        setState(() {
+          _loading = false;
+          _error = 'Voice note unavailable';
+        });
+      }
     }
   }
 
