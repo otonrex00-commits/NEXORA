@@ -5,6 +5,7 @@ import 'package:supabase_flutter/supabase_flutter.dart';
 import 'creator_verification_screen.dart';
 import '../services/mux_upload_service.dart';
 import '../services/video_edit_service.dart';
+import 'video_watch_screen.dart';
 
 class StreamScreen extends StatefulWidget {
   const StreamScreen({super.key});
@@ -227,11 +228,29 @@ class _StreamScreenState extends State<StreamScreen> {
       const SizedBox(height: 24),
       const Text('My uploads', style: TextStyle(fontSize: 18, fontWeight: FontWeight.w800)),
       if (videos.isEmpty) const Padding(padding: EdgeInsets.only(top: 12), child: Text('Your uploaded videos will appear here.')),
-      ...videos.map((video) => Card(child: ListTile(
-        leading: const Icon(Icons.video_file_outlined),
-        title: Text(video['title'].toString()),
-        subtitle: Text('${video['processing_error'] != null ? 'Upload failed' : (video['mux_playback_id'] != null && video['status'] == 'processing' ? 'Uploaded · awaiting moderation' : video['status'])} · ${video['visibility']}${video['channel_id'] == null ? ' · No channel' : ' · Channel attached'}'),
-      ))),
+      ...videos.map((video) {
+        final status = video['status']?.toString() ?? '';
+        final hasPlayback = (video['mux_playback_id'] ?? '').toString().isNotEmpty;
+        final canPreview = hasPlayback && (status == 'processing' || status == 'ready');
+        final failed = status == 'failed' || video['processing_error'] != null;
+        return Card(
+          child: ListTile(
+            leading: Icon(failed ? Icons.error_outline : Icons.video_file_outlined),
+            title: Text(video['title'].toString()),
+            subtitle: Text('${failed ? 'Upload failed' : (canPreview && status == 'processing' ? 'Uploaded · awaiting moderation' : status)} · ${video['visibility']}${video['channel_id'] == null ? ' · No channel' : ' · Channel attached'}'),
+            trailing: Icon(canPreview ? Icons.play_circle_outline : Icons.chevron_right),
+            onTap: canPreview
+                ? () => Navigator.of(context).push(
+                      MaterialPageRoute<void>(
+                        builder: (_) => VideoWatchScreen(
+                          videoId: video['id'].toString(),
+                        ),
+                      ),
+                    )
+                : null,
+          ),
+        );
+      }),
     ]),
   );
 }
