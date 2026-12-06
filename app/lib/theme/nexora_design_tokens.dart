@@ -9,10 +9,10 @@ abstract final class NexoraDesignTokens {
   static const elevated = Color(0xFF171717);
   static const accent = Color(0xFFC9A96E);
   static const accentHighlight = Color(0xFFE5D3AC);
-  static const textPrimary = Color(0xFFFFFFFF);
-  static const textSecondary = Color(0xFFA1A1AA);
-  static const textMuted = Color(0xFF71717A);
-  static const border = Color(0xFF252525);
+  static const textPrimary = Color(0xFFE5D3AC);
+  static const textSecondary = Color(0xFFC9A96E);
+  static const textMuted = Color(0xFFAA8D5B);
+  static const border = Color(0xFF6D572F);
 
   // Compatibility aliases used by existing feature screens.
   static const navy = secondaryBackground;
