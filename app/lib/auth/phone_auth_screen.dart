@@ -1,5 +1,6 @@
 import 'package:material_ui/material_ui.dart';
 import 'package:supabase_flutter/supabase_flutter.dart';
+import 'package:flutter/foundation.dart' show defaultTargetPlatform, TargetPlatform;
 import '../home/nexora_keyboard.dart';
 
 class PhoneAuthScreen extends StatefulWidget {
@@ -19,6 +20,10 @@ class _PhoneAuthScreenState extends State<PhoneAuthScreen> {
   TextEditingController? activeKeyboardController;
   String? errorText;
   String? noticeText;
+
+  bool get _usesNexoraKeyboard =>
+      defaultTargetPlatform == TargetPlatform.iOS ||
+      defaultTargetPlatform == TargetPlatform.android;
 
   @override
   void dispose() {
@@ -177,8 +182,10 @@ class _PhoneAuthScreenState extends State<PhoneAuthScreen> {
                   const SizedBox(height: 22),
                   TextField(
                     controller: identifier,
-                    readOnly: true,
-                    onTap: () => _openNexoraKeyboard(identifier),
+                    readOnly: _usesNexoraKeyboard,
+                    onTap: _usesNexoraKeyboard
+                        ? () => _openNexoraKeyboard(identifier)
+                        : null,
                     keyboardType: TextInputType.emailAddress,
                     textInputAction: TextInputAction.next,
                     autocorrect: false,
@@ -195,8 +202,10 @@ class _PhoneAuthScreenState extends State<PhoneAuthScreen> {
                   const SizedBox(height: 14),
                   TextField(
                     controller: password,
-                    readOnly: true,
-                    onTap: () => _openNexoraKeyboard(password),
+                    readOnly: _usesNexoraKeyboard,
+                    onTap: _usesNexoraKeyboard
+                        ? () => _openNexoraKeyboard(password)
+                        : null,
                     obscureText: obscurePassword,
                     textInputAction: TextInputAction.done,
                     autofillHints: registering
@@ -263,7 +272,9 @@ class _PhoneAuthScreenState extends State<PhoneAuthScreen> {
                       style: const TextStyle(color: Colors.redAccent),
                     ),
                   ],
-                  if (keyboardVisible && activeKeyboardController != null) ...[
+                  if (_usesNexoraKeyboard &&
+                      keyboardVisible &&
+                      activeKeyboardController != null) ...[
                     const SizedBox(height: 16),
                     NexoraKeyboard(
                       controller: activeKeyboardController!,
