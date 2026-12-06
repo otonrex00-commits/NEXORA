@@ -1,5 +1,6 @@
 import 'dart:ui' show Brightness;
-import 'package:material_ui/material_ui.dart' show Image, MaterialApp, TextField, Scrollable;
+import 'dart:typed_data';
+import 'package:material_ui/material_ui.dart' show Colors, Image, MaterialApp, TextField, Scrollable;
 import 'package:flutter_test/flutter_test.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 import 'package:nexora/main.dart';
@@ -60,6 +61,35 @@ void main() {
     expect(controller.isLight, isFalse);
     expect(controller.themeData.brightness, Brightness.dark);
   });
+  test('custom wallpaper persists and can be removed', () async {
+    final controller = NexoraThemeController.instance;
+    await controller.load();
+
+    final wallpaper = Uint8List.fromList([12, 34, 56, 78]);
+    await controller.setWallpaperBytes(wallpaper);
+    expect(controller.hasWallpaper, isTrue);
+    expect(controller.themeData.scaffoldBackgroundColor, Colors.transparent);
+
+    await controller.load();
+    expect(controller.wallpaperBytes, orderedEquals(wallpaper));
+
+    await controller.clearWallpaper();
+    expect(controller.hasWallpaper, isFalse);
+    expect(controller.themeData.scaffoldBackgroundColor, isNot(Colors.transparent));
+  });
+
+  test('light theme uses a dark readable small-text color', () async {
+    final controller = NexoraThemeController.instance;
+    await controller.load();
+    await controller.setLightMode(true);
+
+    final smallTextColor = controller.themeData.textTheme.bodySmall?.color;
+    expect(smallTextColor, isNotNull);
+    expect(smallTextColor!.computeLuminance(), lessThan(0.5));
+
+    await controller.setLightMode(false);
+  });
+
   testWidgets('administrators use the same combined sign-in form', (tester) async {
     await tester.pumpWidget(const MaterialApp(home: PhoneAuthScreen()));
 
