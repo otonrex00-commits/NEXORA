@@ -74,7 +74,7 @@ class _ShortsScreenState extends State<ShortsScreen> {
         source: ImageSource.gallery,
         maxDuration: const Duration(seconds: 180),
       );
-      if (selectedFile == null) return;
+      if (selectedFile == null || !mounted) return;
       var file = selectedFile;
       if (!kIsWeb) {
         final editedPath = await editVideoForPublish(context, selectedFile.path);
