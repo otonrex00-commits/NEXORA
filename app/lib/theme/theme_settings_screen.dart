@@ -151,6 +151,18 @@ class _ThemeSettingsScreenState extends State<ThemeSettingsScreen> {
               trailing: const Icon(Icons.workspace_premium_outlined),
             )),
             const SizedBox(height: 20),
+            Card(
+              child: ListTile(
+                leading: const Icon(Icons.policy_outlined),
+                title: const Text('Open-source licenses'),
+                subtitle: const Text('Review third-party software licenses used by NEXORA.'),
+                trailing: const Icon(Icons.chevron_right),
+                onTap: () => showLicensePage(
+                  context: context,
+                  applicationName: 'NEXORA Connect',
+                ),
+              ),
+            ),
             const Divider(),
             const SizedBox(height: 10),
             Text(
