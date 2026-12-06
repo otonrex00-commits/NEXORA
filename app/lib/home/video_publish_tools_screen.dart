@@ -1,4 +1,5 @@
 import 'dart:async';
+import 'nexora_keyboard.dart';
 import 'dart:io';
 
 import 'package:file_picker/file_picker.dart';
@@ -460,7 +461,7 @@ class _VideoPublishToolsScreenState extends State<VideoPublishToolsScreen> {
                 const SizedBox(height: 14),
                 Text('Text overlay', style: Theme.of(context).textTheme.titleMedium),
                 const SizedBox(height: 8),
-                TextField(
+                NexoraInputField(
                   controller: _overlayController,
                   maxLength: 90,
                   minLines: 1,
