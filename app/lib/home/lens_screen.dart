@@ -280,7 +280,7 @@ class _LensScreenState extends State<LensScreen> {
                             itemCount: _filters.length,
                             separatorBuilder: (_, __) => const SizedBox(width: 10),
                             itemBuilder: (context, index) => GestureDetector(
-                              onTap: () => setState(() => filterIndex = index),
+                              onTap: busy || recording ? null : () => setState(() => filterIndex = index),
                               child: Container(
                                 width: 76,
                                 alignment: Alignment.center,
