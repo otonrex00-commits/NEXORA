@@ -96,6 +96,11 @@ Deno.serve(async (req: Request) => {
     return json({ hlsUrl, expiresIn: 8 * 60 * 60 });
   } catch (error) {
     console.error("nexora-video-playback", error);
+    if (error instanceof Error && error.message === "Mux signing key is not configured.") {
+      return json({
+        error: "Mux playback signing is not configured. Add MUX_SIGNING_KEY_ID and MUX_SIGNING_KEY_PRIVATE to Supabase Edge Function secrets.",
+      }, 503);
+    }
     return json({ error: "Unable to prepare secure video playback." }, 503);
   }
 });
