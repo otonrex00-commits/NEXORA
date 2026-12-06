@@ -53,7 +53,7 @@ Future<String?> saveVideoOffline({
   try {
     failure = await completed.future.timeout(const Duration(minutes: 45));
   } on TimeoutException {
-    final sessionId = await session.getSessionId();
+    final sessionId = session.getSessionId();
     if (sessionId != null) await FFmpegKit.cancel(sessionId);
     if (await file.exists()) await file.delete();
     throw Exception('Offline download timed out. Try again on a stronger connection.');
