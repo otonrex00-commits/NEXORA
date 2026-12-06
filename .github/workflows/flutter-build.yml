@@ -6,8 +6,13 @@ concurrency:
 # Re-run Android and iOS verification for the current auth and moderation changes
 on:
   workflow_dispatch:
-  push:
+  pull_request:
     branches: [main]
+    paths:
+      - 'app/**'
+      - '.github/workflows/flutter-build.yml'
+  push:
+    branches: [main, stability-security-hardening]
     paths:
       - 'app/**'
       - '.github/workflows/flutter-build.yml'
