@@ -34,6 +34,7 @@ class NexoraApp extends StatefulWidget {
 class _NexoraAppState extends State<NexoraApp> {
   bool _launching = true;
   bool _backendReady = false;
+  bool _backendFailed = false;
   Timer? _launchTimer;
 
   @override
@@ -53,9 +54,15 @@ class _NexoraAppState extends State<NexoraApp> {
         url: widget.backendUrl,
         publishableKey: widget.publishableKey,
       );
-      if (mounted) setState(() => _backendReady = true);
+      if (mounted) setState(() {
+        _backendReady = true;
+        _backendFailed = false;
+      });
     } catch (_) {
-      if (mounted) setState(() => _backendReady = false);
+      if (mounted) setState(() {
+        _backendReady = false;
+        _backendFailed = true;
+      });
     }
   }
 
@@ -67,7 +74,8 @@ class _NexoraAppState extends State<NexoraApp> {
 
   @override
   Widget build(BuildContext context) {
-    final appReady = widget.configurationMissing || _backendReady;
+    final showLaunch = _launching ||
+        (!widget.configurationMissing && !_backendReady && !_backendFailed);
     return AnimatedBuilder(
       animation: NexoraThemeController.instance,
       builder: (context, _) => MaterialApp(
@@ -78,9 +86,9 @@ class _NexoraAppState extends State<NexoraApp> {
           duration: const Duration(milliseconds: 420),
           switchInCurve: Curves.easeOutCubic,
           switchOutCurve: Curves.easeInCubic,
-          child: _launching
+          child: showLaunch
               ? const NexoraLaunchScreen(key: ValueKey('brand-launch'))
-              : !appReady || widget.configurationMissing
+              : widget.configurationMissing || _backendFailed
                   ? const _ConfigurationScreen(key: ValueKey('configuration'))
                   : const NexoraAuthGate(key: ValueKey('application')),
         ),
