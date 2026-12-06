@@ -237,7 +237,7 @@ class _VideoPublishToolsScreenState extends State<VideoPublishToolsScreen> {
       String exportedPath;
       try {
         exportedPath = await runExport(args);
-      } catch (hardwareError) {
+      } catch (_) {
         final hardwareCodec = Platform.isIOS ? 'h264_videotoolbox' : 'h264_mediacodec';
         final codecIndex = args.indexOf(hardwareCodec);
         if (codecIndex < 0) rethrow;
