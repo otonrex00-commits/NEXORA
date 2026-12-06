@@ -4,12 +4,10 @@ import 'account_profile_screen.dart';
 import 'admin_dashboard_screen.dart';
 import 'destination_screen.dart';
 import 'downloads_screen.dart';
-import 'events_screen.dart';
 import 'lens_screen.dart';
 import 'notification_screen.dart';
 import 'search_screen.dart';
 import 'shorts_screen.dart';
-import 'stream_screen.dart';
 import 'wallet_screen.dart';
 
 class NexoraHome extends StatefulWidget {
