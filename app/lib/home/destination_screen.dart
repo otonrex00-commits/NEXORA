@@ -1965,7 +1965,7 @@ class _VoiceNotePlayerState extends State<VoiceNotePlayer> {
               builder: (context, positionSnapshot) {
                 final position = positionSnapshot.data ?? Duration.zero;
                 final maxMs = duration.inMilliseconds > 0 ? duration.inMilliseconds.toDouble() : 1.0;
-                final value = position.inMilliseconds.toDouble().clamp(0.0, maxMs);
+                final value = position.inMilliseconds.toDouble().clamp(0.0, maxMs).toDouble();
                 return Column(mainAxisSize: MainAxisSize.min, children: [
                   Slider(
                     min: 0,
