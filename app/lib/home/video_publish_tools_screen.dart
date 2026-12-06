@@ -73,7 +73,7 @@ class _VideoPublishToolsScreenState extends State<VideoPublishToolsScreen> {
 
   Future<void> _pickMusic() async {
     try {
-      final result = await FilePicker.pickFiles(
+      final result = await FilePicker.platform.pickFiles(
         type: FileType.audio,
         allowMultiple: false,
       );
