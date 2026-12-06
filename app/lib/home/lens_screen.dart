@@ -102,6 +102,10 @@ class _LensScreenState extends State<LensScreen> {
   }
 
   Future<void> _upload(XFile file, {required bool video}) async {
+    final sourceSize = await file.length();
+    if (sourceSize == 0 || sourceSize > 50 * 1024 * 1024) {
+      throw Exception('Choose media smaller than 50 MB.');
+    }
     final selectedFilter = _filters[filterIndex];
     var uploadFile = file;
     if (selectedFilter.matrix != null) {
