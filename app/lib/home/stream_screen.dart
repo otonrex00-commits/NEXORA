@@ -77,7 +77,7 @@ class _StreamScreenState extends State<StreamScreen> {
     String? videoId;
     try {
       final selectedFile = await picker.pickVideo(source: ImageSource.gallery);
-      if (selectedFile == null) return;
+      if (selectedFile == null || !mounted) return;
       var file = selectedFile;
       if (!kIsWeb) {
         final editedPath = await editVideoForPublish(context, selectedFile.path);
