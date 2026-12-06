@@ -56,21 +56,38 @@ Deno.serve(async (req: Request) => {
     if (typeof videoId === "string") {
       const result = await supabase.from("video_library_items")
         .select("id,owner_user_id,visibility,status,mux_playback_id,duration_seconds")
-        .eq("id", videoId).eq("status", "ready").maybeSingle();
+        .eq("id", videoId).maybeSingle();
       video = result.data;
       lookupError = result.error;
     } else if (typeof shortVideoId === "string") {
       const result = await supabase.from("short_video_items")
         .select("id,owner_user_id,visibility,status,mux_playback_id,duration_seconds")
-        .eq("id", shortVideoId).eq("status", "ready").maybeSingle();
+        .eq("id", shortVideoId).maybeSingle();
       video = result.data;
       lookupError = result.error;
     } else {
       return json({ error: "A video ID is required." }, 400);
     }
     if (lookupError || !video) return json({ error: "Video is unavailable." }, 404);
-    if (video.owner_user_id !== user.id && !["public", "unlisted"].includes(String(video.visibility))) {
-      return json({ error: "You do not have access to this video." }, 403);
+    const isOwner = video.owner_user_id === user.id;
+    if (video.status !== "ready" && !(isOwner && video.status === "processing")) {
+      return json({ error: "Video is still processing or is not available." }, 404);
+    }
+    if (!isOwner) {
+      const visibility = String(video.visibility);
+      if (visibility === "followers") {
+        const { data: follow, error: followError } = await supabase
+          .from("follows")
+          .select("follower_user_id")
+          .eq("follower_user_id", user.id)
+          .eq("followed_user_id", String(video.owner_user_id))
+          .maybeSingle();
+        if (followError || !follow) {
+          return json({ error: "Follow this creator to watch this video." }, 403);
+        }
+      } else if (!["public", "unlisted"].includes(visibility)) {
+        return json({ error: "You do not have access to this video." }, 403);
+      }
     }
     const playbackId = String(video.mux_playback_id ?? "");
     if (!playbackId) return json({ error: "Mux playback is not ready." }, 503);
