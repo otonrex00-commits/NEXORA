@@ -166,13 +166,6 @@ class _RexAssistantScreenState extends State<RexAssistantScreen> {
           child: Padding(
             padding: const EdgeInsets.fromLTRB(12, 8, 12, 12),
             child: Row(crossAxisAlignment: CrossAxisAlignment.end, children: [
-              IconButton(
-                tooltip: 'Add attachment',
-                onPressed: () => ScaffoldMessenger.of(context).showSnackBar(
-                  const SnackBar(content: Text('Attachments for Rex will be enabled with the AI service.')),
-                ),
-                icon: const Icon(Icons.add_circle_outline),
-              ),
               Expanded(
                 child: TextField(
                   controller: _controller,
