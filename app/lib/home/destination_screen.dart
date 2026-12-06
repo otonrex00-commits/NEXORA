@@ -1465,9 +1465,12 @@ class _ConversationScreenState extends State<ConversationScreen> {
       if (!allowed) throw Exception('Microphone permission is required to record a voice note.');
       voiceBuffer.clear();
       final stream = await recorder.startStream(RecordConfig(
-        encoder: kIsWeb ? AudioEncoder.opus : AudioEncoder.aacLc,
+        // Browsers stream PCM; wrap it as WAV so Safari and other browsers
+        // can play the voice note. Native streams are AAC with ADTS headers.
+        encoder: kIsWeb ? AudioEncoder.pcm16bits : AudioEncoder.aacLc,
         bitRate: 128000,
         sampleRate: 44100,
+        numChannels: 1,
       ));
       voiceSubscription = stream.listen(
         voiceBuffer.add,
@@ -1488,20 +1491,23 @@ class _ConversationScreenState extends State<ConversationScreen> {
       await recorder.stop();
       await voiceSubscription?.cancel();
       voiceSubscription = null;
-      final bytes = voiceBuffer.takeBytes();
+      var bytes = voiceBuffer.takeBytes();
       if (mounted) setState(() { recording = false; sending = true; error = null; });
+      if (kIsWeb) {
+        bytes = _wrapPcmAsWav(bytes, sampleRate: 44100, channels: 1);
+      }
       if (bytes.isEmpty || bytes.length > 20 * 1024 * 1024) {
         throw Exception('Voice notes must be smaller than 20 MB.');
       }
       final userId = db.auth.currentUser!.id;
-      final extension = kIsWeb ? 'webm' : 'm4a';
+      final extension = kIsWeb ? 'wav' : 'aac';
       final storagePath = '$userId/chat/${widget.conversationId}/${DateTime.now().microsecondsSinceEpoch}.$extension';
       uploadedPath = storagePath;
       await db.storage.from('nexora-media').uploadBinary(
         storagePath,
         bytes,
         fileOptions: FileOptions(
-          contentType: kIsWeb ? 'audio/webm' : 'audio/mp4',
+          contentType: kIsWeb ? 'audio/wav' : 'audio/aac',
           upsert: false,
         ),
       );
@@ -1546,7 +1552,20 @@ class _ConversationScreenState extends State<ConversationScreen> {
       });
       if (!mounted) return;
       final type = item['message_type']?.toString();
-      if (type == 'video' || type == 'audio') {
+      if (type == 'audio') {
+        await showDialog<void>(
+          context: context,
+          builder: (ctx) => AlertDialog(
+            title: const Text('Voice note · View once'),
+            content: VoiceNotePlayer(url: url),
+            actions: [
+              TextButton(onPressed: () => Navigator.pop(ctx), child: const Text('Close')),
+            ],
+          ),
+        );
+        return;
+      }
+      if (type == 'video') {
         await launchUrl(Uri.parse(url), mode: LaunchMode.externalApplication);
         return;
       }
@@ -1631,15 +1650,19 @@ class _ConversationScreenState extends State<ConversationScreen> {
       final userId = db.auth.currentUser!.id;
       final name = picked.name;
       final ext = name.contains('.') ? name.split('.').last.toLowerCase() : 'jpg';
-      final isVideo = ['mp4', 'mov', 'm4v', 'webm'].contains(ext);
+      final isVideo = ['mp4', 'mov', 'm4v', 'webm', '3gp'].contains(ext);
       final mime = switch (ext) {
         'mov' => 'video/quicktime',
         'webm' when isVideo => 'video/webm',
         'webm' => 'audio/webm',
-        'm4v' => 'video/mp4',
-        'mp4' => 'video/mp4',
+        '3gp' => 'video/3gpp',
+        'm4v' || 'mp4' => 'video/mp4',
         'm4a' => 'audio/mp4',
         'aac' => 'audio/aac',
+        'wav' => 'audio/wav',
+        'heic' => 'image/heic',
+        'heif' => 'image/heif',
+        'gif' => 'image/gif',
         'png' => 'image/png',
         'webp' => 'image/webp',
         _ => isVideo ? 'video/mp4' : 'image/jpeg',
