@@ -164,22 +164,61 @@ class _DestinationScreenState extends State<DestinationScreen> {
           if (feedPreference == 'following' && followedIds.isEmpty) {
             rows = [];
           } else {
-            var query = db.from('posts').select('id,author_user_id,body,media_paths,created_at,profiles!posts_author_profile_fkey(username,display_name,avatar_path),identities!posts_identity_id_fkey(display_name,identity_type)').eq('visibility', 'public');
-            if (feedPreference == 'following') {
-              query = query.inFilter('author_user_id', followedIds.toList());
-            }
-            final data = await query.order('created_at', ascending: false).limit(40);
-            rows = List<Map<String, dynamic>>.from(data);
+            final publicQuery = db.from('posts')
+                .select('id,author_user_id,body,media_paths,created_at,profiles!posts_author_profile_fkey(username,display_name,avatar_path),identities!posts_identity_id_fkey(display_name,identity_type)')
+                .eq('visibility', 'public');
+            final filteredPublicQuery = feedPreference == 'following'
+                ? publicQuery.inFilter('author_user_id', followedIds.toList())
+                : publicQuery;
+            final publicPosts = await filteredPublicQuery
+                .order('created_at', ascending: false).limit(40);
+            final followerPosts = followedIds.isEmpty
+                ? <Map<String, dynamic>>[]
+                : await db.from('posts')
+                    .select('id,author_user_id,body,media_paths,created_at,profiles!posts_author_profile_fkey(username,display_name,avatar_path),identities!posts_identity_id_fkey(display_name,identity_type)')
+                    .eq('visibility', 'followers')
+                    .inFilter('author_user_id', followedIds.toList())
+                    .order('created_at', ascending: false)
+                    .limit(40);
+            final combinedPosts = <Map<String, dynamic>>[
+              ...List<Map<String, dynamic>>.from(publicPosts),
+              ...List<Map<String, dynamic>>.from(followerPosts),
+            ]..sort((a, b) => DateTime.parse(b['created_at'].toString())
+                .compareTo(DateTime.parse(a['created_at'].toString())));
+            rows = combinedPosts.take(40).toList();
           }
           final storyData = await db.from('stories').select('id,author_user_id,media_path,caption,expires_at,created_at').gt('expires_at', DateTime.now().toUtc().toIso8601String()).order('created_at', ascending: false).limit(30);
           stories = List<Map<String, dynamic>>.from(storyData);
           break;
         case 1:
-          final videos = await db.from('video_library_items')
-            .select('id,title,description,created_at,channel_id,video_channels(id,name)')
-            .eq('status', 'ready').eq('visibility', 'public')
-            .order('created_at', ascending: false).limit(40);
-          rows = List<Map<String, dynamic>>.from(videos);
+          final uid = db.auth.currentUser!.id;
+          final followingRows = await db.from('follows')
+              .select('followed_user_id')
+              .eq('follower_user_id', uid);
+          final videoFollowingIds = followingRows
+              .map((row) => row['followed_user_id'].toString())
+              .toList();
+          final publicVideos = await db.from('video_library_items')
+              .select('id,title,description,created_at,channel_id,video_channels(id,name)')
+              .eq('status', 'ready')
+              .eq('visibility', 'public')
+              .order('created_at', ascending: false)
+              .limit(40);
+          final followerVideos = videoFollowingIds.isEmpty
+              ? <Map<String, dynamic>>[]
+              : await db.from('video_library_items')
+                  .select('id,title,description,created_at,channel_id,video_channels(id,name)')
+                  .eq('status', 'ready')
+                  .eq('visibility', 'followers')
+                  .inFilter('owner_user_id', videoFollowingIds)
+                  .order('created_at', ascending: false)
+                  .limit(40);
+          final combinedVideos = <Map<String, dynamic>>[
+            ...List<Map<String, dynamic>>.from(publicVideos),
+            ...List<Map<String, dynamic>>.from(followerVideos),
+          ]..sort((a, b) => DateTime.parse(b['created_at'].toString())
+              .compareTo(DateTime.parse(a['created_at'].toString())));
+          rows = combinedVideos.take(40).toList();
           break;
         case 2:
           final memberships = await db.from('conversation_members').select('conversation_id,member_role,conversations(id,conversation_type,title,created_at)').eq('user_id', db.auth.currentUser!.id).order('joined_at', ascending: false).limit(50);
