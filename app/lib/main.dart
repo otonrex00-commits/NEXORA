@@ -54,15 +54,19 @@ class _NexoraAppState extends State<NexoraApp> {
         url: widget.backendUrl,
         publishableKey: widget.publishableKey,
       );
-      if (mounted) setState(() {
-        _backendReady = true;
-        _backendFailed = false;
-      });
+      if (mounted) {
+        setState(() {
+          _backendReady = true;
+          _backendFailed = false;
+        });
+      }
     } catch (_) {
-      if (mounted) setState(() {
-        _backendReady = false;
-        _backendFailed = true;
-      });
+      if (mounted) {
+        setState(() {
+          _backendReady = false;
+          _backendFailed = true;
+        });
+      }
     }
   }
 
