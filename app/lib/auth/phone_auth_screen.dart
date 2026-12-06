@@ -1,5 +1,6 @@
 import 'package:material_ui/material_ui.dart';
 import 'package:supabase_flutter/supabase_flutter.dart';
+import '../home/nexora_keyboard.dart';
 
 class PhoneAuthScreen extends StatefulWidget {
   const PhoneAuthScreen({super.key});
@@ -14,6 +15,8 @@ class _PhoneAuthScreenState extends State<PhoneAuthScreen> {
   bool registering = false;
   bool busy = false;
   bool obscurePassword = true;
+  bool keyboardVisible = false;
+  TextEditingController? activeKeyboardController;
   String? errorText;
   String? noticeText;
 
@@ -45,9 +48,27 @@ class _PhoneAuthScreenState extends State<PhoneAuthScreen> {
     return '+234$localDigits';
   }
 
+  void _openNexoraKeyboard(TextEditingController controller) {
+    FocusScope.of(context).unfocus();
+    setState(() {
+      activeKeyboardController = controller;
+      keyboardVisible = true;
+    });
+  }
+
+  void _closeNexoraKeyboard() {
+    FocusScope.of(context).unfocus();
+    setState(() {
+      keyboardVisible = false;
+      activeKeyboardController = null;
+    });
+  }
+
   Future<void> submitCredentials() async {
     FocusScope.of(context).unfocus();
     setState(() {
+      keyboardVisible = false;
+      activeKeyboardController = null;
       busy = true;
       errorText = null;
       noticeText = null;
@@ -80,11 +101,6 @@ class _PhoneAuthScreenState extends State<PhoneAuthScreen> {
         } else {
           await Supabase.instance.client.functions.invoke('nexora-bootstrap');
         }
-      } else if (value.toLowerCase() == 'autonre') {
-        await auth.signInWithPassword(
-          email: 'autonre@nexora-admin.invalid',
-          password: password.text,
-        );
       } else {
         if (value.contains('@')) {
           await auth.signInWithPassword(
@@ -161,6 +177,8 @@ class _PhoneAuthScreenState extends State<PhoneAuthScreen> {
                   const SizedBox(height: 22),
                   TextField(
                     controller: identifier,
+                    readOnly: true,
+                    onTap: () => _openNexoraKeyboard(identifier),
                     keyboardType: TextInputType.emailAddress,
                     textInputAction: TextInputAction.next,
                     autocorrect: false,
@@ -177,6 +195,8 @@ class _PhoneAuthScreenState extends State<PhoneAuthScreen> {
                   const SizedBox(height: 14),
                   TextField(
                     controller: password,
+                    readOnly: true,
+                    onTap: () => _openNexoraKeyboard(password),
                     obscureText: obscurePassword,
                     textInputAction: TextInputAction.done,
                     autofillHints: registering
@@ -241,6 +261,13 @@ class _PhoneAuthScreenState extends State<PhoneAuthScreen> {
                       errorText!,
                       textAlign: TextAlign.center,
                       style: const TextStyle(color: Colors.redAccent),
+                    ),
+                  ],
+                  if (keyboardVisible && activeKeyboardController != null) ...[
+                    const SizedBox(height: 16),
+                    NexoraKeyboard(
+                      controller: activeKeyboardController!,
+                      onDone: _closeNexoraKeyboard,
                     ),
                   ],
                 ],
