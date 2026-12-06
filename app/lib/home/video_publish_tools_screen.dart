@@ -164,6 +164,8 @@ class _VideoPublishToolsScreenState extends State<VideoPublishToolsScreen> {
         args.addAll(['-c:v', 'copy']);
       }
 
+      final audioFadeFilters = _audioFadeFilters();
+      final audioFadeSuffix = audioFadeFilters.isEmpty ? '' : ',${audioFadeFilters.join(',')}';
       if (_musicPath != null) {
         final musicGain = _musicVolume.toStringAsFixed(2);
         if (_hasOriginalAudio) {
@@ -172,8 +174,7 @@ class _VideoPublishToolsScreenState extends State<VideoPublishToolsScreen> {
             '-filter_complex',
             '[0:a:0]volume=$originalGain[original];'
                 '[1:a:0]volume=$musicGain[music];'
-                '[original][music]amix=inputs=2:duration=longest:dropout_transition=2'
-                '${_audioFadeFilters().isEmpty ? '' : ',${_audioFadeFilters().join(',')}'}[aout]',
+                '[original][music]amix=inputs=2:duration=longest:dropout_transition=2$audioFadeSuffix[aout]',
             '-map',
             '0:v:0',
             '-map',
@@ -182,8 +183,7 @@ class _VideoPublishToolsScreenState extends State<VideoPublishToolsScreen> {
         } else {
           args.addAll([
             '-filter_complex',
-            '[1:a:0]volume=$musicGain'
-                '${_audioFadeFilters().isEmpty ? '' : ',${_audioFadeFilters().join(',')}'}[aout]',
+            '[1:a:0]volume=$musicGain$audioFadeSuffix[aout]',
             '-map',
             '0:v:0',
             '-map',
