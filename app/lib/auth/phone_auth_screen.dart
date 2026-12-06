@@ -1,6 +1,5 @@
 import 'package:material_ui/material_ui.dart';
 import 'package:supabase_flutter/supabase_flutter.dart';
-import '../admin/admin_screen.dart';
 
 class PhoneAuthScreen extends StatefulWidget {
   const PhoneAuthScreen({super.key});
@@ -213,20 +212,6 @@ class _PhoneAuthScreenState extends State<PhoneAuthScreen> {
                           : 'Create an account',
                     ),
                   ),
-                  if (!registering) ...[
-                    const SizedBox(height: 8),
-                    TextButton.icon(
-                      onPressed: busy
-                          ? null
-                          : () => Navigator.of(context).push(
-                                MaterialPageRoute<void>(
-                                  builder: (_) => const AdminLoginScreen(),
-                                ),
-                              ),
-                      icon: const Icon(Icons.admin_panel_settings_outlined),
-                      label: const Text('Administrator access'),
-                    ),
-                  ],
                   if (noticeText != null) ...[
                     const SizedBox(height: 12),
                     Text(
