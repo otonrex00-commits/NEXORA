@@ -363,7 +363,7 @@ class _VideoPublishToolsScreenState extends State<VideoPublishToolsScreen> {
                                           textAlign: TextAlign.center,
                                           style: TextStyle(
                                             color: Colors.white,
-                                            fontSize: (_overlayFontSize / 2.5).clamp(10, 30),
+                                            fontSize: (_overlayFontSize / 2.5).clamp(10, 30).toDouble(),
                                             fontWeight: FontWeight.w700,
                                           ),
                                         ),
