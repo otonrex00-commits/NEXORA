@@ -42,7 +42,8 @@ export default {
           },
           ...messages,
         ],
-        max_tokens: 1800,
+        max_completion_tokens: 1200,
+      chat_template_kwargs: { enable_thinking: false },
         temperature: 0.55,
       });
       const reply = typeof result === "string"
