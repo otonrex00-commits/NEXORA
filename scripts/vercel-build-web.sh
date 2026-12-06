@@ -19,5 +19,5 @@ flutter pub get
 echo "[NEXORA] Building optimized web release"
 flutter build web --release \
   --dart-define=SUPABASE_URL=https://wjnhtxzdcsflbnvaihmt.supabase.co \
-  --dart-define=SUPABASE_PUBLISHABLE_KEY=eyJhbGciOiJIUzI1NiIsInR5cCI6IkpXVCJ9.eyJpc3MiOiJzdXBhYmFzZSIsInJlZiI6Indqbmh0eHpkY3NmbGJudmFpaG10Iiwicm9sZSI6ImFub24iLCJpYXQiOjE3OTYzMTQ0NDEsImV4cCI6MjExMTg5MDQ0MX0.Km8E0VBEru3p35_AV_LRRAJr1hw8W7sPnCcRnVrY6YU
+  --dart-define=SUPABASE_PUBLISHABLE_KEY=sb_publishable_VSBem9Z4tlz7A9V1fQXxsg_m27236PE
 echo "[NEXORA] Flutter web build completed"
