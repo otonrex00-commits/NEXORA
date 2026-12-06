@@ -34,6 +34,8 @@ class _VideoPublishToolsScreenState extends State<VideoPublishToolsScreen> {
   bool _exporting = false;
   double _originalVolume = 1;
   double _musicVolume = 0.65;
+  double _overlayFontSize = 42;
+  String _overlayPosition = 'bottom';
   double _progress = 0;
 
   @override
@@ -158,10 +160,15 @@ class _VideoPublishToolsScreenState extends State<VideoPublishToolsScreen> {
         videoFilters.add('fade=t=out:st=$start:d=0.45');
       }
       if (overlay.isNotEmpty) {
+        final overlayY = switch (_overlayPosition) {
+          'top' => 'y=72',
+          'center' => 'y=(h-text_h)/2',
+          _ => 'y=h-text_h-88',
+        };
         videoFilters.add(
           "drawtext=font='Sans':text='${_escapeDrawText(overlay)}':"
-          'fontcolor=white:fontsize=42:box=1:boxcolor=black@0.48:'
-          'boxborderw=18:x=(w-text_w)/2:y=h-text_h-88',
+          'fontcolor=white:fontsize=${_overlayFontSize.round()}:box=1:boxcolor=black@0.48:'
+          'boxborderw=18:x=(w-text_w)/2:$overlayY',
         );
       }
       if (videoFilters.isNotEmpty) {
@@ -332,9 +339,18 @@ class _VideoPublishToolsScreenState extends State<VideoPublishToolsScreen> {
                               VideoPlayer(preview),
                               if (_overlayController.text.trim().isNotEmpty)
                                 Align(
-                                  alignment: Alignment.bottomCenter,
+                                  alignment: switch (_overlayPosition) {
+                                    'top' => Alignment.topCenter,
+                                    'center' => Alignment.center,
+                                    _ => Alignment.bottomCenter,
+                                  },
                                   child: Padding(
-                                    padding: const EdgeInsets.fromLTRB(12, 12, 12, 28),
+                                    padding: EdgeInsets.fromLTRB(
+                                      12,
+                                      _overlayPosition == 'top' ? 24 : 12,
+                                      12,
+                                      _overlayPosition == 'bottom' ? 28 : 12,
+                                    ),
                                     child: DecoratedBox(
                                       decoration: BoxDecoration(
                                         color: Colors.black54,
@@ -345,9 +361,9 @@ class _VideoPublishToolsScreenState extends State<VideoPublishToolsScreen> {
                                         child: Text(
                                           _overlayController.text.trim(),
                                           textAlign: TextAlign.center,
-                                          style: const TextStyle(
+                                          style: TextStyle(
                                             color: Colors.white,
-                                            fontSize: 16,
+                                            fontSize: (_overlayFontSize / 2.5).clamp(10, 30),
                                             fontWeight: FontWeight.w700,
                                           ),
                                         ),
@@ -456,6 +472,37 @@ class _VideoPublishToolsScreenState extends State<VideoPublishToolsScreen> {
                     border: OutlineInputBorder(),
                   ),
                 ),
+                if (_overlayController.text.trim().isNotEmpty) ...[
+                  const SizedBox(height: 8),
+                  DropdownButtonFormField<String>(
+                    initialValue: _overlayPosition,
+                    decoration: const InputDecoration(
+                      labelText: 'Text position',
+                      border: OutlineInputBorder(),
+                    ),
+                    items: const [
+                      DropdownMenuItem(value: 'top', child: Text('Top')),
+                      DropdownMenuItem(value: 'center', child: Text('Center')),
+                      DropdownMenuItem(value: 'bottom', child: Text('Bottom')),
+                    ],
+                    onChanged: _exporting
+                        ? null
+                        : (value) {
+                            if (value != null) setState(() => _overlayPosition = value);
+                          },
+                  ),
+                  const SizedBox(height: 8),
+                  Text('Text size · ${_overlayFontSize.round()}'),
+                  Slider(
+                    min: 24,
+                    max: 72,
+                    divisions: 8,
+                    value: _overlayFontSize,
+                    onChanged: _exporting
+                        ? null
+                        : (value) => setState(() => _overlayFontSize = value),
+                  ),
+                ],
                 const SizedBox(height: 8),
                 Text('Transitions', style: Theme.of(context).textTheme.titleMedium),
                 SwitchListTile(
