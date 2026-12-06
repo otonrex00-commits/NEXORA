@@ -4,6 +4,8 @@ import 'dart:io';
 import 'package:file_picker/file_picker.dart';
 import 'package:filmkit/filmkit.dart';
 import 'package:ffmpeg_kit_flutter_new_full/ffmpeg_kit.dart';
+import 'package:ffmpeg_kit_flutter_new_full/ffmpeg_kit_config.dart';
+import 'package:ffmpeg_kit_flutter_new_full/return_code.dart';
 import 'package:just_audio/just_audio.dart';
 import 'package:material_ui/material_ui.dart';
 import 'package:path_provider/path_provider.dart';
@@ -58,16 +60,18 @@ class _VideoPublishToolsScreenState extends State<VideoPublishToolsScreen> {
         _loading = false;
       });
     } catch (e) {
-      if (mounted) setState(() {
-        _loading = false;
-        _error = 'Video preview could not be opened: $e';
-      });
+      if (mounted) {
+        setState(() {
+          _loading = false;
+          _error = 'Video preview could not be opened: $e';
+        });
+      }
     }
   }
 
   Future<void> _pickMusic() async {
     try {
-      final result = await FilePicker.platform.pickFiles(
+      final result = await FilePicker.pickFiles(
         type: FileType.audio,
         allowMultiple: false,
       );
@@ -104,7 +108,9 @@ class _VideoPublishToolsScreenState extends State<VideoPublishToolsScreen> {
 
   List<String> _audioFadeFilters() {
     final filters = <String>[];
-    if (_fadeIn) filters.add('afade=t=in:st=0:d=0.45');
+    if (_fadeIn) {
+      filters.add('afade=t=in:st=0:d=0.45');
+    }
     if (_fadeOut && _duration.inMilliseconds > 500) {
       final start = (_duration.inMilliseconds / 1000 - 0.45).toStringAsFixed(3);
       filters.add('afade=t=out:st=$start:d=0.45');
@@ -116,6 +122,7 @@ class _VideoPublishToolsScreenState extends State<VideoPublishToolsScreen> {
     if (_exporting || _loading) return;
     await _preview?.pause();
     await _musicPreview.pause();
+    if (!mounted) return;
     final overlay = _overlayController.text.trim().replaceAll('\n', ' ');
     final hasChanges = _musicPath != null ||
         overlay.isNotEmpty ||
@@ -201,7 +208,9 @@ class _VideoPublishToolsScreenState extends State<VideoPublishToolsScreen> {
         if (_originalVolume < 0.995) {
           audioFilters.add('volume=${_originalVolume.toStringAsFixed(2)}');
         }
-        if (_fadeIn) audioFilters.add('afade=t=in:st=0:d=0.45');
+        if (_fadeIn) {
+          audioFilters.add('afade=t=in:st=0:d=0.45');
+        }
         if (_fadeOut && _duration.inMilliseconds > 500) {
           final start = (_duration.inMilliseconds / 1000 - 0.45).toStringAsFixed(3);
           audioFilters.add('afade=t=out:st=$start:d=0.45');
