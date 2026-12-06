@@ -556,9 +556,17 @@ class _ShortVideoPageState extends State<_ShortVideoPage> with WidgetsBindingObs
     if(downloading)return;
     setState(()=>downloading=true);
     try{
-      final asset=widget.item['media_assets'] as Map<String,dynamic>;
-      final url=await db.storage.from('nexora-media').createSignedUrl(asset['storage_path'].toString(),3600);
-      final path=await saveVideoOffline(url:url,title:(widget.item['caption']??'NEXORA Short').toString());
+      final response = await db.functions.invoke(
+        'nexora-video-playback',
+        body: {'shortVideoId': id},
+      );
+      if (response.status != 200 || response.data is! Map || response.data['hlsUrl'] == null) {
+        throw Exception(response.data is Map ? response.data['error'] : 'Secure playback is unavailable.');
+      }
+      final path = await saveVideoOffline(
+        url: response.data['hlsUrl'].toString(),
+        title: (widget.item['caption'] ?? 'NEXORA Short').toString(),
+      );
       if(path==null)throw Exception('Offline downloads are available in the mobile app.');
       final prefs=await SharedPreferences.getInstance();
       final raw=prefs.getStringList('nexora_offline_video_downloads')??[];
