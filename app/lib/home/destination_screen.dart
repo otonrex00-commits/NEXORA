@@ -5,6 +5,7 @@ import 'package:material_ui/material_ui.dart';
 import 'package:image_picker/image_picker.dart';
 import 'package:url_launcher/url_launcher.dart';
 import 'package:record/record.dart';
+import 'package:just_audio/just_audio.dart';
 import 'package:share_plus/share_plus.dart';
 import 'package:supabase_flutter/supabase_flutter.dart';
 import 'lens_screen.dart';
@@ -1778,12 +1779,15 @@ class _ConversationScreenState extends State<ConversationScreen> {
                             }
                             final mediaUrl = mediaSnapshot.data!;
                             final type = item['message_type'];
-                            if (type == 'video' || type == 'audio') {
+                            if (type == 'audio') {
+                              return VoiceNotePlayer(url: mediaUrl);
+                            }
+                            if (type == 'video') {
                               return TextButton.icon(
                                 onPressed: () => launchUrl(Uri.parse(mediaUrl),
                                   mode: LaunchMode.externalApplication),
-                                icon: Icon(type == 'audio' ? Icons.graphic_eq : Icons.play_circle_outline),
-                                label: Text(type == 'audio' ? 'Play voice note' : 'Play video'),
+                                icon: const Icon(Icons.play_circle_outline),
+                                label: const Text('Play video'),
                               );
                             }
                             return ClipRRect(
@@ -1851,6 +1855,138 @@ class _ConversationScreenState extends State<ConversationScreen> {
           ]))),
         if (_useNexoraKeyboard && _showNexoraKeyboard)
           NexoraKeyboard(controller: message, onDone: () => setState(() => _showNexoraKeyboard = false)),
+      ]),
+    );
+  }
+}
+
+
+class VoiceNotePlayer extends StatefulWidget {
+  const VoiceNotePlayer({super.key, required this.url});
+  final String url;
+
+  @override
+  State<VoiceNotePlayer> createState() => _VoiceNotePlayerState();
+}
+
+class _VoiceNotePlayerState extends State<VoiceNotePlayer> {
+  late final AudioPlayer _player;
+  bool _loading = true;
+  String? _error;
+
+  @override
+  void initState() {
+    super.initState();
+    _player = AudioPlayer();
+    _prepare();
+  }
+
+  @override
+  void didUpdateWidget(covariant VoiceNotePlayer oldWidget) {
+    super.didUpdateWidget(oldWidget);
+    if (oldWidget.url != widget.url) {
+      _loading = true;
+      _error = null;
+      _prepare();
+    }
+  }
+
+  Future<void> _prepare() async {
+    try {
+      await _player.setUrl(widget.url);
+      if (mounted) setState(() => _loading = false);
+    } catch (e) {
+      if (mounted) setState(() {
+        _loading = false;
+        _error = 'Voice note unavailable';
+      });
+    }
+  }
+
+  Future<void> _togglePlayback() async {
+    try {
+      if (_player.playing) {
+        await _player.pause();
+      } else {
+        if (_player.processingState == ProcessingState.completed) {
+          await _player.seek(Duration.zero);
+        }
+        unawaited(_player.play());
+      }
+    } catch (_) {
+      if (mounted) setState(() => _error = 'Unable to play this voice note');
+    }
+  }
+
+  String _time(Duration value) {
+    final minutes = value.inMinutes.remainder(60).toString().padLeft(2, '0');
+    final seconds = value.inSeconds.remainder(60).toString().padLeft(2, '0');
+    return '$minutes:$seconds';
+  }
+
+  @override
+  void dispose() {
+    unawaited(_player.dispose());
+    super.dispose();
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    if (_error != null) {
+      return Row(mainAxisSize: MainAxisSize.min, children: [
+        const Icon(Icons.error_outline, size: 18),
+        const SizedBox(width: 8),
+        Text(_error!, style: Theme.of(context).textTheme.bodySmall),
+      ]);
+    }
+    if (_loading) {
+      return const SizedBox(width: 190, child: LinearProgressIndicator(minHeight: 3));
+    }
+    return SizedBox(
+      width: 230,
+      child: Row(children: [
+        IconButton(
+          tooltip: 'Play or pause voice note',
+          onPressed: _togglePlayback,
+          icon: StreamBuilder<PlayerState>(
+            stream: _player.playerStateStream,
+            builder: (context, snapshot) => Icon(
+              snapshot.data?.playing == true ? Icons.pause_circle_filled : Icons.play_circle_fill,
+              size: 34,
+            ),
+          ),
+        ),
+        Expanded(child: StreamBuilder<Duration?>(
+          stream: _player.durationStream,
+          builder: (context, durationSnapshot) {
+            final duration = durationSnapshot.data ?? Duration.zero;
+            return StreamBuilder<Duration>(
+              stream: _player.positionStream,
+              builder: (context, positionSnapshot) {
+                final position = positionSnapshot.data ?? Duration.zero;
+                final maxMs = duration.inMilliseconds > 0 ? duration.inMilliseconds.toDouble() : 1.0;
+                final value = position.inMilliseconds.toDouble().clamp(0.0, maxMs);
+                return Column(mainAxisSize: MainAxisSize.min, children: [
+                  Slider(
+                    min: 0,
+                    max: maxMs,
+                    value: value,
+                    onChanged: duration == Duration.zero
+                      ? null
+                      : (next) => _player.seek(Duration(milliseconds: next.round())),
+                  ),
+                  Align(
+                    alignment: Alignment.centerRight,
+                    child: Text(
+                      '${_time(position)} / ${_time(duration)}',
+                      style: Theme.of(context).textTheme.labelSmall,
+                    ),
+                  ),
+                ]);
+              },
+            );
+          },
+        )),
       ]),
     );
   }
