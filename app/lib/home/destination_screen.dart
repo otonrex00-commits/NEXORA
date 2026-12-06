@@ -56,7 +56,7 @@ Future<void> reportNexoraContent(
             onChanged: (value) => refresh(() => reason = value ?? 'other'),
           ),
           const SizedBox(height: 12),
-          TextField(
+          NexoraInputField(
             controller: details,
             minLines: 2,
             maxLines: 4,
@@ -753,7 +753,7 @@ class _DestinationScreenState extends State<DestinationScreen> {
     child: Padding(
       padding: const EdgeInsets.all(14),
       child: Column(children: [
-        TextField(controller: composer, minLines: 1, maxLines: 4,
+        NexoraInputField(controller: composer, minLines: 1, maxLines: 4,
           decoration: InputDecoration(hintText: hint, border: InputBorder.none)),
         if (_postImage != null) ...[
           const SizedBox(height: 8),
@@ -1439,7 +1439,7 @@ class _ConversationScreenState extends State<ConversationScreen> {
       context: context,
       builder: (ctx) => AlertDialog(
         title: const Text('Add people to group'),
-        content: TextField(
+        content: NexoraInputField(
           controller: controller,
           minLines: 1,
           maxLines: 4,
@@ -1522,7 +1522,7 @@ class _ConversationScreenState extends State<ConversationScreen> {
     final controller = TextEditingController(text: item['body'].toString());
     final edited = await showDialog<String>(context: context, builder: (ctx) => AlertDialog(
       title: const Text('Edit message'),
-      content: TextField(controller: controller, autofocus: true, minLines: 1, maxLines: 5),
+      content: NexoraInputField(controller: controller, autofocus: true, minLines: 1, maxLines: 5),
       actions: [
         TextButton(onPressed: () => Navigator.pop(ctx), child: const Text('Cancel')),
         FilledButton(onPressed: () => Navigator.pop(ctx, controller.text.trim()), child: const Text('Save')),
@@ -2369,7 +2369,7 @@ class _PostCommentsScreenState extends State<PostCommentsScreen> {
         })),
       if (error != null) Padding(padding: const EdgeInsets.all(8), child: Text(error!, style: const TextStyle(color: Colors.redAccent))),
       SafeArea(top: false, child: Padding(padding: const EdgeInsets.all(12), child: Row(children: [
-        Expanded(child: TextField(controller: input, decoration: const InputDecoration(hintText: 'Write a comment', border: OutlineInputBorder()))),
+        Expanded(child: NexoraInputField(controller: input, decoration: const InputDecoration(hintText: 'Write a comment', border: OutlineInputBorder()))),
         const SizedBox(width: 8),
         IconButton.filled(onPressed: sending ? null : send, icon: const Icon(Icons.send)),
       ]))),
