@@ -86,7 +86,28 @@ class _NexoraAppState extends State<NexoraApp> {
         title: 'NEXORA',
         debugShowCheckedModeBanner: false,
         theme: NexoraThemeController.instance.themeData,
-        home: AnimatedSwitcher(
+        builder: (context, child) {
+        final wallpaper = NexoraThemeController.instance.wallpaperBytes;
+        if (wallpaper == null) return child ?? const SizedBox.shrink();
+        final light = NexoraThemeController.instance.isLightAppearance;
+        return DecoratedBox(
+          decoration: BoxDecoration(
+            color: light ? const Color(0xFFF4F2EE) : Colors.black,
+            image: DecorationImage(
+              image: MemoryImage(wallpaper),
+              fit: BoxFit.cover,
+              colorFilter: ColorFilter.mode(
+                light
+                    ? Colors.white.withValues(alpha: 0.78)
+                    : Colors.black.withValues(alpha: 0.56),
+                BlendMode.srcOver,
+              ),
+            ),
+          ),
+          child: child ?? const SizedBox.shrink(),
+        );
+      },
+      home: AnimatedSwitcher(
           duration: const Duration(milliseconds: 420),
           switchInCurve: Curves.easeOutCubic,
           switchOutCurve: Curves.easeInCubic,
