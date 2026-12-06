@@ -25,7 +25,25 @@ class _PhoneAuthScreenState extends State<PhoneAuthScreen> {
   }
 
   String _digitsOnly(String value) =>
-      value.replaceAll(RegExp(r'[^0-9]'), '').replaceFirst(RegExp(r'^0+'), '');
+      value.replaceAll(RegExp(r'[^0-9]'), '');
+
+  String _normalisePhone(String value) {
+    final trimmed = value.trim();
+    final digits = _digitsOnly(trimmed);
+    if (digits.length < 7 || digits.length > 15) {
+      throw const FormatException('Enter a valid email address or phone number.');
+    }
+    if (trimmed.startsWith('+') || digits.startsWith('234')) {
+      return '+$digits';
+    }
+    final localDigits = digits.replaceFirst(RegExp(r'^0+'), '');
+    if (localDigits.length < 7 || localDigits.length > 14) {
+      throw const FormatException('Enter a valid email address or phone number.');
+    }
+    // A number without a country prefix is treated as Nigerian; users abroad
+    // can enter their full international number with the leading +.
+    return '+234$localDigits';
+  }
 
   Future<void> submitCredentials() async {
     FocusScope.of(context).unfocus();
@@ -74,12 +92,8 @@ class _PhoneAuthScreenState extends State<PhoneAuthScreen> {
             password: password.text,
           );
         } else {
-          final localPhone = _digitsOnly(value);
-          if (localPhone.length < 7 || localPhone.length > 14) {
-            throw const FormatException('Enter a valid email address or phone number.');
-          }
           await auth.signInWithPassword(
-            phone: '+234$localPhone',
+            phone: _normalisePhone(value),
             password: password.text,
           );
         }
@@ -153,6 +167,7 @@ class _PhoneAuthScreenState extends State<PhoneAuthScreen> {
                     autofillHints: const [
                       AutofillHints.username,
                       AutofillHints.email,
+                      AutofillHints.telephoneNumber,
                     ],
                     decoration: const InputDecoration(
                       labelText: 'Email or phone number',
