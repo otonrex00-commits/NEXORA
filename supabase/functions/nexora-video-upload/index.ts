@@ -42,7 +42,7 @@ Deno.serve(async (req: Request) => {
       headers: { Authorization: `Basic ${credentials}`, "Content-Type": "application/json" },
       body: JSON.stringify({
         cors_origin: "*",
-        timeout: 3600,
+        timeout: 86400,
         new_asset_settings: {
           playback_policies: ["signed"],
           video_quality: "basic",
