@@ -20,9 +20,19 @@ Deno.serve(async (req) => {
   );
   if(profileError) return reply({error:"Could not initialize profile"},500);
 
-  // Idempotent under repeated and concurrent sign-ins.
+  // Idempotent under repeated and concurrent sign-ins. If an account has
+  // an active business identity but its personal identity was removed, create
+  // the personal identity inactive rather than violating the one-active rule.
+  const {data:activeIdentity,error:activeIdentityError}=await admin.from("identities")
+    .select("id").eq("owner_user_id",user.id).eq("is_active",true).maybeSingle();
+  if(activeIdentityError) return reply({error:"Could not check active identity"},500);
   const {error:identityCreateError}=await admin.from("identities").upsert(
-    {owner_user_id:user.id,identity_type:"personal",display_name:displayName,is_active:true},
+    {
+      owner_user_id:user.id,
+      identity_type:"personal",
+      display_name:displayName,
+      is_active:activeIdentity == null,
+    },
     {onConflict:"owner_user_id,identity_type",ignoreDuplicates:true},
   );
   if(identityCreateError) return reply({error:"Could not initialize personal identity"},500);
