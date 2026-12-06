@@ -246,10 +246,12 @@ class NexoraKeyboardOverlay extends StatelessWidget {
               color: Theme.of(context).colorScheme.surfaceContainer,
               child: NexoraKeyboard(
                 controller: target.controller,
-                onDone: () {
-                  target.onDone?.call();
-                  NexoraKeyboardManager.hide();
-                },
+                onDone: target.onDone == null
+                  ? null
+                  : () {
+                      target.onDone?.call();
+                      NexoraKeyboardManager.hide();
+                    },
                 onChanged: target.onChanged,
                 maxLength: target.maxLength,
                 inputFormatters: target.inputFormatters,
@@ -377,9 +379,11 @@ class _NexoraInputFieldState extends State<NexoraInputField> {
     widget.onTap?.call();
     NexoraKeyboardManager.show(NexoraKeyboardTarget(
       controller: _controller,
-      onDone: widget.onSubmitted == null
-          ? null
-          : () => widget.onSubmitted!(_controller.text),
+      onDone: widget.onSubmitted != null
+          ? () => widget.onSubmitted!(_controller.text)
+          : widget.maxLines == 1
+              ? NexoraKeyboardManager.hide
+              : null,
       onChanged: widget.onChanged,
       maxLength: widget.maxLength,
       inputFormatters: widget.inputFormatters,
