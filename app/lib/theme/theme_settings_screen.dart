@@ -1,3 +1,7 @@
+import 'dart:typed_data';
+
+import 'package:image_picker/image_picker.dart';
+import 'package:image/image.dart' as img;
 import 'package:material_ui/material_ui.dart';
 import 'nexora_theme_controller.dart';
 import '../home/digital_store_screen.dart';
@@ -54,6 +58,41 @@ class _ThemeSettingsScreenState extends State<ThemeSettingsScreen> {
                 onChanged: controller.setLightMode,
               ),
             ),
+            const SizedBox(height: 14),
+            Text('App wallpaper',
+                style: Theme.of(context).textTheme.titleMedium),
+            const SizedBox(height: 8),
+            Card(
+              child: ListTile(
+                leading: controller.wallpaperBytes == null
+                    ? const Icon(Icons.wallpaper_outlined)
+                    : ClipRRect(
+                        borderRadius: BorderRadius.circular(8),
+                        child: Image.memory(
+                          controller.wallpaperBytes!,
+                          width: 48,
+                          height: 48,
+                          fit: BoxFit.cover,
+                        ),
+                      ),
+                title: const Text('Custom background image'),
+                subtitle: Text(controller.hasWallpaper
+                    ? 'Your wallpaper is active on this device.'
+                    : 'The default background stays pure black until you choose an image.'),
+                trailing: const Icon(Icons.chevron_right),
+                onTap: _chooseWallpaper,
+              ),
+            ),
+            if (controller.hasWallpaper)
+              Align(
+                alignment: Alignment.centerLeft,
+                child: TextButton.icon(
+                  onPressed: _removeWallpaper,
+                  icon: const Icon(Icons.delete_outline),
+                  label: const Text('Remove wallpaper'),
+                ),
+              ),
+            const SizedBox(height: 14),
             const SizedBox(height: 10),
             FilledButton.icon(
               onPressed: () => Navigator.of(context).push(MaterialPageRoute<void>(
@@ -173,6 +212,56 @@ class _ThemeSettingsScreenState extends State<ThemeSettingsScreen> {
         ),
       ),
     );
+  }
+
+  Future<void> _chooseWallpaper() async {
+    try {
+      final picked = await ImagePicker().pickImage(
+        source: ImageSource.gallery,
+        maxWidth: 1440,
+        maxHeight: 1440,
+        imageQuality: 78,
+      );
+      if (picked == null) return;
+      final bytes = await picked.readAsBytes();
+      final decoded = img.decodeImage(bytes);
+      if (decoded == null) {
+        throw Exception('Choose a JPEG, PNG or WebP image for your wallpaper.');
+      }
+      final oriented = img.bakeOrientation(decoded);
+      final resized = img.copyResize(oriented, width: 1440, height: 1440);
+      var output = img.encodeJpg(resized, quality: 78);
+      if (output.length > 1500 * 1024) {
+        final smaller = img.copyResize(oriented, width: 1080, height: 1080);
+        output = img.encodeJpg(smaller, quality: 66);
+      }
+      if (output.length > 1500 * 1024) {
+        throw Exception('This image is too large. Choose a smaller wallpaper.');
+      }
+      await NexoraThemeController.instance.setWallpaperBytes(
+        Uint8List.fromList(output),
+      );
+      if (mounted) {
+        ScaffoldMessenger.of(context).showSnackBar(
+          const SnackBar(content: Text('App wallpaper updated. The NEXORA splash screen is unchanged.')),
+        );
+      }
+    } catch (e) {
+      if (mounted) {
+        ScaffoldMessenger.of(context).showSnackBar(
+          SnackBar(content: Text('Could not set wallpaper: $e')),
+        );
+      }
+    }
+  }
+
+  Future<void> _removeWallpaper() async {
+    await NexoraThemeController.instance.clearWallpaper();
+    if (mounted) {
+      ScaffoldMessenger.of(context).showSnackBar(
+        const SnackBar(content: Text('Default black background restored.')),
+      );
+    }
   }
 
   Widget _premiumThemeTile(
