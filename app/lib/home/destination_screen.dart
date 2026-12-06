@@ -1466,12 +1466,11 @@ class _ConversationScreenState extends State<ConversationScreen> {
       final allowed = await recorder.hasPermission();
       if (!allowed) throw Exception('Microphone permission is required to record a voice note.');
       voiceBuffer.clear();
-      final stream = await recorder.startStream(RecordConfig(
-        // Browsers stream PCM; wrap it as WAV so Safari and other browsers
-        // can play the voice note. Native streams are AAC with ADTS headers.
-        encoder: kIsWeb ? AudioEncoder.pcm16bits : AudioEncoder.aacLc,
-        bitRate: 128000,
-        sampleRate: 44100,
+      final stream = await recorder.startStream(const RecordConfig(
+        // PCM streaming is supported on iOS, Android and browsers. Wrapping
+        // it as WAV gives every client one reliable playback format.
+        encoder: AudioEncoder.pcm16bits,
+        sampleRate: 24000,
         numChannels: 1,
       ));
       final streamDone = Completer<void>();
@@ -1513,21 +1512,19 @@ class _ConversationScreenState extends State<ConversationScreen> {
       if (bytes.isEmpty) {
         throw Exception('No voice audio was captured. Check microphone access and try again.');
       }
-      if (kIsWeb) {
-        bytes = _wrapPcmAsWav(bytes, sampleRate: 44100, channels: 1);
-      }
-      if (bytes.length > 20 * 1024 * 1024) {
-        throw Exception('Voice notes must be smaller than 20 MB.');
+      bytes = _wrapPcmAsWav(bytes, sampleRate: 24000, channels: 1);
+      if (bytes.length > 50 * 1024 * 1024) {
+        throw Exception('Voice notes must be smaller than 50 MB.');
       }
       final userId = db.auth.currentUser!.id;
-      final extension = kIsWeb ? 'wav' : 'aac';
+      const extension = 'wav';
       final storagePath = '$userId/chat/${widget.conversationId}/${DateTime.now().microsecondsSinceEpoch}.$extension';
       uploadedPath = storagePath;
       await db.storage.from('nexora-media').uploadBinary(
         storagePath,
         bytes,
         fileOptions: FileOptions(
-          contentType: kIsWeb ? 'audio/wav' : 'audio/aac',
+          contentType: 'audio/wav',
           upsert: false,
         ),
       );
