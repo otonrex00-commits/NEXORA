@@ -108,6 +108,45 @@ void main() {
     expect(identifierField.controller?.text, 'Q');
   });
 
+  testWidgets('shared mobile keyboard handles all form fields and respects max length', (tester) async {
+    debugDefaultTargetPlatformOverride = TargetPlatform.android;
+    addTearDown(() {
+      debugDefaultTargetPlatformOverride = null;
+      NexoraKeyboardManager.hide();
+    });
+    final controller = TextEditingController();
+
+    await tester.pumpWidget(MaterialApp(
+      home: Scaffold(
+        body: Stack(
+          children: [
+            Padding(
+              padding: const EdgeInsets.all(24),
+              child: NexoraInputField(
+                controller: controller,
+                maxLength: 2,
+                decoration: const InputDecoration(labelText: 'Test input'),
+              ),
+            ),
+            const NexoraKeyboardOverlay(),
+          ],
+        ),
+      ),
+    ));
+
+    await tester.tap(find.byType(TextField));
+    await tester.pumpAndSettle();
+    expect(find.byType(NexoraKeyboard), findsOneWidget);
+
+    await tester.tap(find.text('q').last);
+    await tester.tap(find.text('w').last);
+    await tester.tap(find.text('e').last);
+    await tester.pump();
+
+    expect(controller.text, 'Qw');
+    controller.dispose();
+  });
+
   testWidgets('administrators use the same combined sign-in form', (tester) async {
     await tester.pumpWidget(const MaterialApp(home: PhoneAuthScreen()));
 
