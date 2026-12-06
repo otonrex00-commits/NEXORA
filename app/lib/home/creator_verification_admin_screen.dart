@@ -1,4 +1,5 @@
 import 'package:material_ui/material_ui.dart';
+import 'nexora_keyboard.dart';
 import 'package:supabase_flutter/supabase_flutter.dart';
 
 class CreatorVerificationAdminScreen extends StatefulWidget {
@@ -33,7 +34,7 @@ class _CreatorVerificationAdminScreenState extends State<CreatorVerificationAdmi
     final note=TextEditingController();
     final confirmed=await showDialog<bool>(context:context,builder:(ctx)=>AlertDialog(
       title:Text(status=='verified'?'Approve verification':'Reject verification'),
-      content:TextField(controller:note,minLines:2,maxLines:4,decoration:const InputDecoration(
+      content:NexoraInputField(controller:note,minLines:2,maxLines:4,decoration:const InputDecoration(
         labelText:'Review note (optional)',border:OutlineInputBorder())),
       actions:[
         TextButton(onPressed:()=>Navigator.pop(ctx,false),child:const Text('Cancel')),
