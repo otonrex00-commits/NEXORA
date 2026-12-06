@@ -88,23 +88,44 @@ class _NexoraAppState extends State<NexoraApp> {
         theme: NexoraThemeController.instance.themeData,
         builder: (context, child) {
         final wallpaper = NexoraThemeController.instance.wallpaperBytes;
-        if (wallpaper == null) return child ?? const SizedBox.shrink();
         final light = NexoraThemeController.instance.isLightAppearance;
         return DecoratedBox(
           decoration: BoxDecoration(
-            color: light ? const Color(0xFFF4F2EE) : Colors.black,
-            image: DecorationImage(
-              image: MemoryImage(wallpaper),
-              fit: BoxFit.cover,
-              colorFilter: ColorFilter.mode(
-                light
-                    ? Colors.white.withValues(alpha: 0.78)
-                    : Colors.black.withValues(alpha: 0.56),
-                BlendMode.srcOver,
-              ),
-            ),
+            color: wallpaper == null
+                ? Colors.transparent
+                : (light ? const Color(0xFFF4F2EE) : Colors.black),
+            image: wallpaper == null
+                ? null
+                : DecorationImage(
+                    image: MemoryImage(wallpaper),
+                    fit: BoxFit.cover,
+                    colorFilter: ColorFilter.mode(
+                      light
+                          ? Colors.white.withValues(alpha: 0.78)
+                          : Colors.black.withValues(alpha: 0.56),
+                      BlendMode.srcOver,
+                    ),
+                  ),
           ),
-          child: child ?? const SizedBox.shrink(),
+          child: Stack(
+            fit: StackFit.expand,
+            children: [
+              child ?? const SizedBox.shrink(),
+              if (!showLaunch)
+                Positioned.fill(
+                  child: IgnorePointer(
+                    child: DecoratedBox(
+                      decoration: BoxDecoration(
+                        border: Border.all(
+                          color: const Color(0xFFC9A96E),
+                          width: 1.25,
+                        ),
+                      ),
+                    ),
+                  ),
+                ),
+            ],
+          ),
         );
       },
       home: AnimatedSwitcher(
