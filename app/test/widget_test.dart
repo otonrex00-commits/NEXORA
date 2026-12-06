@@ -1,7 +1,7 @@
 import 'dart:ui' show Brightness;
 import 'package:flutter/foundation.dart' show debugDefaultTargetPlatformOverride, TargetPlatform;
 import 'dart:typed_data';
-import 'package:material_ui/material_ui.dart' show Colors, Image, MaterialApp, TextField, Scrollable, TextEditingController, Scaffold, Stack, Padding, EdgeInsets, InputDecoration, SizedBox;
+import 'package:material_ui/material_ui.dart' show Colors, Image, MaterialApp, TextField, Scrollable, TextEditingController, Scaffold, Stack, Padding, EdgeInsets, InputDecoration, SizedBox, StackFit;
 import 'package:flutter_test/flutter_test.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 import 'package:nexora/main.dart';
@@ -119,6 +119,7 @@ void main() {
     await tester.pumpWidget(MaterialApp(
       home: Scaffold(
         body: Stack(
+          fit: StackFit.expand,
           children: [
             Padding(
               padding: const EdgeInsets.all(24),
