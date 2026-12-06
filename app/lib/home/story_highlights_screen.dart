@@ -1,4 +1,5 @@
 import 'package:material_ui/material_ui.dart';
+import 'nexora_keyboard.dart';
 import 'package:supabase_flutter/supabase_flutter.dart';
 
 class StoryHighlightsScreen extends StatefulWidget {
@@ -36,7 +37,7 @@ class _StoryHighlightsScreenState extends State<StoryHighlightsScreen> {
     final controller = TextEditingController();
     final title = await showDialog<String>(context: context, builder: (ctx) => AlertDialog(
       title: const Text('New Story Highlight'),
-      content: TextField(controller: controller, maxLength: 32, autofocus: true,
+      content: NexoraInputField(controller: controller, maxLength: 32, autofocus: true,
         decoration: const InputDecoration(hintText: 'e.g. Travel, Moments, Work')),
       actions: [
         TextButton(onPressed: () => Navigator.pop(ctx), child: const Text('Cancel')),
