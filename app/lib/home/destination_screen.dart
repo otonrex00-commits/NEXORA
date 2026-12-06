@@ -1192,6 +1192,7 @@ class _ConversationScreenState extends State<ConversationScreen> {
   final Set<String> _receiptedMessageIds = {};
   final AudioRecorder recorder = AudioRecorder();
   StreamSubscription<Uint8List>? voiceSubscription;
+  Completer<void>? voiceStreamDone;
   final BytesBuilder voiceBuffer = BytesBuilder();
 
   @override
@@ -1473,10 +1474,16 @@ class _ConversationScreenState extends State<ConversationScreen> {
         sampleRate: 44100,
         numChannels: 1,
       ));
+      final streamDone = Completer<void>();
+      voiceStreamDone = streamDone;
       voiceSubscription = stream.listen(
         voiceBuffer.add,
         onError: (Object error) {
+          if (!streamDone.isCompleted) streamDone.complete();
           if (mounted) setState(() => this.error = error.toString());
+        },
+        onDone: () {
+          if (!streamDone.isCompleted) streamDone.complete();
         },
       );
       if (mounted) setState(() { recording = true; error = null; });
@@ -1489,9 +1496,18 @@ class _ConversationScreenState extends State<ConversationScreen> {
     if (!recording || sending) return;
     String? uploadedPath;
     try {
+      final streamDone = voiceStreamDone;
       await recorder.stop();
+      if (streamDone != null) {
+        try {
+          await streamDone.future.timeout(const Duration(seconds: 3));
+        } on TimeoutException {
+          // The recorder has stopped; use the bytes already delivered.
+        }
+      }
       await voiceSubscription?.cancel();
       voiceSubscription = null;
+      voiceStreamDone = null;
       var bytes = voiceBuffer.takeBytes();
       if (mounted) setState(() { recording = false; sending = true; error = null; });
       if (bytes.isEmpty) {
@@ -1925,6 +1941,12 @@ class ChatVideoPlayer extends StatefulWidget {
 class _ChatVideoPlayerState extends State<ChatVideoPlayer> {
   VideoPlayerController? _controller;
   String? _error;
+  bool _isPlaying = false;
+
+  void _syncPlaybackState() {
+    final next = _controller?.value.isPlaying ?? false;
+    if (mounted && next != _isPlaying) setState(() => _isPlaying = next);
+  }
 
   @override
   void initState() {
@@ -1949,8 +1971,10 @@ class _ChatVideoPlayerState extends State<ChatVideoPlayer> {
         await next.dispose();
         return;
       }
+      next.addListener(_syncPlaybackState);
       setState(() {
         _controller = next;
+        _isPlaying = next.value.isPlaying;
         _error = null;
       });
     } catch (_) {
@@ -1960,6 +1984,7 @@ class _ChatVideoPlayerState extends State<ChatVideoPlayer> {
 
   @override
   void dispose() {
+    _controller?.removeListener(_syncPlaybackState);
     _controller?.dispose();
     super.dispose();
   }
