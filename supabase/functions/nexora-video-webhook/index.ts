@@ -105,7 +105,7 @@ Deno.serve(async (req: Request) => {
           .eq("video_id", fullVideo.id).eq("provider", "mux");
       } else {
         const { error: shortError } = await supabase.from("short_video_items")
-          .update({ status: "draft", processing_error: reason })
+          .update({ status: "failed", processing_error: reason })
           .eq("mux_asset_id", assetId);
         if (shortError) throw shortError;
       }
@@ -125,7 +125,7 @@ Deno.serve(async (req: Request) => {
           .eq("video_id", fullVideo.id).eq("provider", "mux");
       } else {
         const { error: shortError } = await supabase.from("short_video_items")
-          .update({ status: "draft", processing_error: reason })
+          .update({ status: "failed", processing_error: reason })
           .eq("mux_upload_id", uploadId);
         if (shortError) throw shortError;
       }
