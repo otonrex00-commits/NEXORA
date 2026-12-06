@@ -1,4 +1,5 @@
 import 'package:material_ui/material_ui.dart';
+import 'nexora_keyboard.dart';
 import 'package:supabase_flutter/supabase_flutter.dart';
 
 class CreatorVerificationScreen extends StatefulWidget {
@@ -94,11 +95,11 @@ class _CreatorVerificationScreenState extends State<CreatorVerificationScreen> {
       const SizedBox(height: 8),
       const Text('Shorts and full-video channels are reviewed independently. You can qualify for either badge or both. Submitting a request does not guarantee approval.'),
       const SizedBox(height: 18),
-      TextField(controller: name, decoration: const InputDecoration(labelText: 'Public creator / channel name', border: OutlineInputBorder())),
+      NexoraInputField(controller: name, decoration: const InputDecoration(labelText: 'Public creator / channel name', border: OutlineInputBorder())),
       const SizedBox(height: 10),
-      TextField(controller: channelUrl, decoration: const InputDecoration(labelText: 'Channel or profile link (optional)', border: OutlineInputBorder())),
+      NexoraInputField(controller: channelUrl, decoration: const InputDecoration(labelText: 'Channel or profile link (optional)', border: OutlineInputBorder())),
       const SizedBox(height: 10),
-      TextField(controller: evidenceUrl, decoration: const InputDecoration(labelText: 'Verification evidence link (optional)', border: OutlineInputBorder())),
+      NexoraInputField(controller: evidenceUrl, decoration: const InputDecoration(labelText: 'Verification evidence link (optional)', border: OutlineInputBorder())),
       const SizedBox(height: 16),
       statusCard('shorts', 'Shorts'),
       statusCard('videos', 'Videos'),
