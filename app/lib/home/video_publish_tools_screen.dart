@@ -4,6 +4,7 @@ import 'dart:io';
 import 'package:file_picker/file_picker.dart';
 import 'package:filmkit/filmkit.dart';
 import 'package:ffmpeg_kit_flutter_new_full/ffmpeg_kit.dart';
+import 'package:just_audio/just_audio.dart';
 import 'package:material_ui/material_ui.dart';
 import 'package:path_provider/path_provider.dart';
 import 'package:video_player/video_player.dart';
@@ -19,6 +20,7 @@ class VideoPublishToolsScreen extends StatefulWidget {
 class _VideoPublishToolsScreenState extends State<VideoPublishToolsScreen> {
   final _overlayController = TextEditingController();
   VideoPlayerController? _preview;
+  final AudioPlayer _musicPreview = AudioPlayer();
   String? _musicPath;
   String? _musicName;
   String? _error;
@@ -44,6 +46,7 @@ class _VideoPublishToolsScreenState extends State<VideoPublishToolsScreen> {
       final controller = VideoPlayerController.file(File(widget.inputPath));
       await controller.initialize();
       await controller.setLooping(true);
+      await controller.setVolume(_originalVolume);
       if (!mounted) {
         await controller.dispose();
         return;
@@ -69,6 +72,12 @@ class _VideoPublishToolsScreenState extends State<VideoPublishToolsScreen> {
       if (file.path == null || file.path!.isEmpty) {
         throw Exception('This audio file could not be opened from the selected location.');
       }
+      await _musicPreview.setLoopMode(LoopMode.one);
+      await _musicPreview.setVolume(_musicVolume);
+      await _musicPreview.setFilePath(file.path!);
+      final currentPosition = _preview?.value.position ?? Duration.zero;
+      await _musicPreview.seek(currentPosition);
+      if (_preview?.value.isPlaying == true) unawaited(_musicPreview.play());
       if (mounted) setState(() {
         _musicPath = file.path;
         _musicName = file.name;
@@ -80,16 +89,18 @@ class _VideoPublishToolsScreenState extends State<VideoPublishToolsScreen> {
   }
 
   String _escapeDrawText(String value) => value
-      .replaceAll(r'\\', r'\\\\')
-      .replaceAll(':', r'\\:')
-      .replaceAll("'", r"\\'")
-      .replaceAll('%', r'\\%')
-      .replaceAll(',', r'\\,')
-      .replaceAll('[', r'\\[')
-      .replaceAll(']', r'\\]');
+      .replaceAll('\\\\', '\\\\\\\\')
+      .replaceAll(':', '\\\\:')
+      .replaceAll("'", "\\\\'")
+      .replaceAll('%', '\\\\%')
+      .replaceAll(',', '\\\\,')
+      .replaceAll('[', '\\\\[')
+      .replaceAll(']', '\\\\]');
 
   Future<void> _export() async {
     if (_exporting || _loading) return;
+    await _preview?.pause();
+    await _musicPreview.pause();
     final overlay = _overlayController.text.trim();
     final hasChanges = _musicPath != null ||
         overlay.isNotEmpty ||
@@ -241,6 +252,7 @@ class _VideoPublishToolsScreenState extends State<VideoPublishToolsScreen> {
   void dispose() {
     _overlayController.dispose();
     _preview?.dispose();
+    unawaited(_musicPreview.dispose());
     super.dispose();
   }
 
@@ -301,9 +313,19 @@ class _VideoPublishToolsScreenState extends State<VideoPublishToolsScreen> {
                               Center(
                                 child: IconButton.filled(
                                   tooltip: preview.value.isPlaying ? 'Pause preview' : 'Play preview',
-                                  onPressed: () => setState(() {
-                                    preview.value.isPlaying ? preview.pause() : preview.play();
-                                  }),
+                                  onPressed: () {
+                                    if (preview.value.isPlaying) {
+                                      preview.pause();
+                                      _musicPreview.pause();
+                                    } else {
+                                      preview.play();
+                                      if (_musicPath != null) {
+                                        _musicPreview.seek(preview.value.position);
+                                        _musicPreview.play();
+                                      }
+                                    }
+                                    setState(() {});
+                                  },
                                   icon: Icon(preview.value.isPlaying ? Icons.pause : Icons.play_arrow),
                                 ),
                               ),
@@ -336,10 +358,13 @@ class _VideoPublishToolsScreenState extends State<VideoPublishToolsScreen> {
                             tooltip: 'Remove soundtrack',
                             onPressed: _exporting
                                 ? null
-                                : () => setState(() {
+                                : () {
+                                    unawaited(_musicPreview.stop());
+                                    setState(() {
                                       _musicPath = null;
                                       _musicName = null;
-                                    }),
+                                    });
+                                  },
                             icon: const Icon(Icons.close),
                           ),
                     onTap: _exporting ? null : _pickMusic,
@@ -352,7 +377,10 @@ class _VideoPublishToolsScreenState extends State<VideoPublishToolsScreen> {
                     value: _musicVolume,
                     onChanged: _exporting
                         ? null
-                        : (value) => setState(() => _musicVolume = value),
+                        : (value) {
+                            setState(() => _musicVolume = value);
+                            unawaited(_musicPreview.setVolume(value));
+                          },
                   ),
                 ],
                 if (_hasOriginalAudio) ...[
@@ -362,7 +390,10 @@ class _VideoPublishToolsScreenState extends State<VideoPublishToolsScreen> {
                     value: _originalVolume,
                     onChanged: _exporting
                         ? null
-                        : (value) => setState(() => _originalVolume = value),
+                        : (value) {
+                            setState(() => _originalVolume = value);
+                            unawaited(_preview?.setVolume(value) ?? Future<void>.value());
+                          },
                   ),
                 ],
                 const SizedBox(height: 14),
