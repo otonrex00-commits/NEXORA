@@ -19,6 +19,10 @@ import 'video_watch_screen.dart';
 import 'video_playlists_screen.dart';
 import 'message_requests_screen.dart';
 import 'rex_assistant_screen.dart';
+import 'digital_store_screen.dart';
+import 'creator_analytics_screen.dart';
+import 'events_screen.dart';
+import 'pages_screen.dart';
 import 'nexora_keyboard.dart';
 
 final db = Supabase.instance.client;
@@ -687,43 +691,19 @@ class _DestinationScreenState extends State<DestinationScreen> {
               onTap: () => Navigator.of(context).push(MaterialPageRoute<void>(builder: (_) => const GroupConversationScreen())),
             )),
           ],
-          if (index == 5) _composer('Create a public Circle', createCircle, 'Create Circle'),
+          if (index == 5) ...[
+            Text('Quick access',
+                style: Theme.of(context).textTheme.titleMedium?.copyWith(fontWeight: FontWeight.w800)),
+            const SizedBox(height: 10),
+            _exploreShortcuts(),
+            const SizedBox(height: 18),
+            _composer('Create a public Circle', createCircle, 'Create Circle'),
+          ],
           if (loading) const Padding(padding: EdgeInsets.all(24), child: Center(child: CircularProgressIndicator())),
           if (error != null) _errorCard(error!),
           if (!loading && error == null && rows.isEmpty && [0, 1, 2, 5].contains(index)) _emptyState(index),
           ...rows.map((row) => _rowCard(index, row)),
-          if (index == 1) ..._featureCards([
-            ('Short videos', 'Vertical discovery feed with creator profiles and engagement'),
-            ('Long-form video', 'Landscape and portrait playback, including extended uploads'),
-            ('Creator studio', 'Channels, playlists, analytics and monetisation tools'),
-            ('My Library', 'Saved videos, watch history and app-private offline downloads'),
-            ('Live', 'Live broadcasts with audience interaction'),
-          ]),
-          if (index == 2) ..._featureCards([
-            ('Private and group chats', 'Text, media, voice notes, files, reactions and replies'),
-            ('Voice and video calls', 'Individual and group calling with call history'),
-            ('Channels and meetings', 'Announcements, invites, participant controls and screen sharing'),
-            ('Chat games', 'Invite contacts to supported multiplayer games'),
-          ]),
-          if (index == 3) ..._featureCards([
-            ('Camera', 'Capture photos and videos with front and rear camera controls'),
-            ('Filters and effects', 'Apply creative looks and effects before saving or sharing'),
-            ('Stories', 'Share moments with a 24-hour expiry'),
-            ('Private media', 'Save drafts and media to your NEXORA library'),
-          ]),
-          if (index == 4) ..._featureCards([
-            ('Game library', 'Puzzle, word, arcade and two-player experiences'),
-            ('Challenges', 'Daily challenges, streaks and friend leaderboards'),
-            ('Achievements', 'Progress, rewards and unlockable themes'),
-          ]),
-          if (index == 5) ..._featureCards([
-            ('AI HUB', 'In-app assistant for permitted tasks; no access to Wallet'),
-            ('MARKET', 'Discover digital goods, creators and services'),
-            ('STUDIO', 'Creator and business publishing tools'),
-            ('EVENTS', 'Find and manage community events'),
-            ('PAGES', 'Business, creator, community and public-figure Pages'),
-            ('CIRCLES', 'Public and private interest communities'),
-          ]),
+
         ],
       ),
     ),
@@ -972,12 +952,88 @@ class _DestinationScreenState extends State<DestinationScreen> {
   Widget _errorCard(String value) => Card(color: Theme.of(context).colorScheme.errorContainer,
     child: Padding(padding: const EdgeInsets.all(14), child: Text(value, style: TextStyle(color: Theme.of(context).colorScheme.onErrorContainer, fontWeight: FontWeight.w600))));
 
-  List<Widget> _featureCards(List<(String, String)> items) => items.map((item) => Card(
-    margin: const EdgeInsets.only(bottom: 10),
-    child: ListTile(title: Text(item.$1, style: const TextStyle(fontWeight: FontWeight.w700)),
-      subtitle: Text(item.$2, style: TextStyle(color: Theme.of(context).colorScheme.onSurfaceVariant, fontWeight: FontWeight.w600)),
-      trailing: Icon(Icons.arrow_forward_ios, size: 14, color: Theme.of(context).colorScheme.onSurfaceVariant)),
-  )).toList();
+  Widget _exploreShortcuts() {
+    final items = <(String, IconData, VoidCallback)>[
+      ('Long videos', Icons.video_library_outlined, () {
+        Navigator.of(context).push(MaterialPageRoute<void>(
+          builder: (_) => const DestinationScreen(index: 1),
+        ));
+      }),
+      ('Video studio', Icons.movie_edit_outlined, () {
+        Navigator.of(context).push(MaterialPageRoute<void>(
+          builder: (_) => const StreamScreen(),
+        ));
+      }),
+      ('Arcade', Icons.sports_esports_outlined, () {
+        Navigator.of(context).push(MaterialPageRoute<void>(
+          builder: (_) => const ArcadeScreen(),
+        ));
+      }),
+      ('Digital store', Icons.storefront_outlined, () {
+        Navigator.of(context).push(MaterialPageRoute<void>(
+          builder: (_) => const DigitalStoreScreen(),
+        ));
+      }),
+      ('Creator analytics', Icons.analytics_outlined, () {
+        Navigator.of(context).push(MaterialPageRoute<void>(
+          builder: (_) => const CreatorAnalyticsScreen(),
+        ));
+      }),
+      ('Events', Icons.event_outlined, () {
+        Navigator.of(context).push(MaterialPageRoute<void>(
+          builder: (_) => const EventsScreen(),
+        ));
+      }),
+      ('Pages', Icons.pages_outlined, () {
+        Navigator.of(context).push(MaterialPageRoute<void>(
+          builder: (_) => const PagesScreen(),
+        ));
+      }),
+      ('Rex AI', Icons.auto_awesome, () {
+        Navigator.of(context).push(MaterialPageRoute<void>(
+          builder: (_) => const RexAssistantScreen(),
+        ));
+      }),
+    ];
+    return GridView.builder(
+      shrinkWrap: true,
+      physics: const NeverScrollableScrollPhysics(),
+      itemCount: items.length,
+      gridDelegate: const SliverGridDelegateWithFixedCrossAxisCount(
+        crossAxisCount: 2,
+        mainAxisSpacing: 10,
+        crossAxisSpacing: 10,
+        childAspectRatio: 2.15,
+      ),
+      itemBuilder: (context, index) {
+        final item = items[index];
+        return Card(
+          margin: EdgeInsets.zero,
+          clipBehavior: Clip.antiAlias,
+          child: InkWell(
+            onTap: item.$3,
+            child: Padding(
+              padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 10),
+              child: Row(
+                children: [
+                  Icon(item.$2, color: Theme.of(context).colorScheme.primary),
+                  const SizedBox(width: 9),
+                  Expanded(
+                    child: Text(
+                      item.$1,
+                      maxLines: 2,
+                      overflow: TextOverflow.ellipsis,
+                      style: const TextStyle(fontWeight: FontWeight.w700),
+                    ),
+                  ),
+                ],
+              ),
+            ),
+          ),
+        );
+      },
+    );
+  }
 
   String _date(dynamic value) {
     final date = DateTime.tryParse(value?.toString() ?? '');
