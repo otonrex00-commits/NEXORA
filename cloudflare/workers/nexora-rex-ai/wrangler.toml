@@ -1,0 +1,6 @@
+name = "nexora-rex-ai"
+main = "worker.js"
+compatibility_date = "2026-12-05"
+
+[ai]
+binding = "AI"
