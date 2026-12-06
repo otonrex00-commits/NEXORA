@@ -78,7 +78,7 @@ class _LensScreenState extends State<LensScreen> {
   }
 
   Future<void> _switchCamera() async {
-    if (busy || cameras.length < 2) return;
+    if (busy || recording || cameras.length < 2) return;
     setState(() { loadingCamera = true; });
     cameraIndex = (cameraIndex + 1) % cameras.length;
     try { await _startCamera(); }
@@ -150,7 +150,7 @@ class _LensScreenState extends State<LensScreen> {
   }
 
   Future<void> _capture() async {
-    if (busy || camera == null || !camera!.value.isInitialized) return;
+    if (busy || recording || camera == null || !camera!.value.isInitialized) return;
     setState(() { busy = true; error = null; });
     try {
       final file = await camera!.takePicture();
@@ -225,12 +225,12 @@ class _LensScreenState extends State<LensScreen> {
                   ),
                   IconButton(
                     tooltip: 'Open media library',
-                    onPressed: _openLibrary,
+                    onPressed: busy || recording ? null : _openLibrary,
                     icon: const Icon(Icons.photo_library_outlined, color: Colors.white),
                   ),
                   IconButton(
                     tooltip: 'Switch camera',
-                    onPressed: _switchCamera,
+                    onPressed: busy || recording ? null : _switchCamera,
                     icon: const Icon(Icons.cameraswitch_outlined, color: Colors.white),
                   ),
                 ],
