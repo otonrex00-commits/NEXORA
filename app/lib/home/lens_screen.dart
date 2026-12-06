@@ -127,8 +127,20 @@ class _LensScreenState extends State<LensScreen> {
         ? uploadFile.name.split('.').last.toLowerCase()
         : (video ? 'mp4' : 'jpg');
     final mime = video
-        ? (ext == 'mov' ? 'video/quicktime' : 'video/mp4')
-        : (ext == 'png' ? 'image/png' : ext == 'webp' ? 'image/webp' : 'image/jpeg');
+        ? switch (ext) {
+            'mov' => 'video/quicktime',
+            'webm' => 'video/webm',
+            '3gp' => 'video/3gpp',
+            _ => 'video/mp4',
+          }
+        : switch (ext) {
+            'png' => 'image/png',
+            'webp' => 'image/webp',
+            'gif' => 'image/gif',
+            'heic' => 'image/heic',
+            'heif' => 'image/heif',
+            _ => 'image/jpeg',
+          };
     final path = '$userId/lens/${DateTime.now().microsecondsSinceEpoch}.$ext';
     await db.storage.from('nexora-media').uploadBinary(path, bytes,
         fileOptions: FileOptions(contentType: mime, upsert: false));
