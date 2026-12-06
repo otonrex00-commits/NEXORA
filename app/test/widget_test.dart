@@ -147,6 +147,44 @@ void main() {
     controller.dispose();
   });
 
+  testWidgets('shared keyboard inserts line breaks in multiline fields', (tester) async {
+    debugDefaultTargetPlatformOverride = TargetPlatform.android;
+    addTearDown(() {
+      debugDefaultTargetPlatformOverride = null;
+      NexoraKeyboardManager.hide();
+    });
+    final controller = TextEditingController();
+
+    await tester.pumpWidget(MaterialApp(
+      home: Scaffold(
+        body: Stack(
+          children: [
+            Padding(
+              padding: const EdgeInsets.all(24),
+              child: NexoraInputField(
+                controller: controller,
+                minLines: 2,
+                maxLines: 4,
+                decoration: const InputDecoration(labelText: 'Message'),
+              ),
+            ),
+            const NexoraKeyboardOverlay(),
+          ],
+        ),
+      ),
+    ));
+
+    await tester.tap(find.byType(TextField));
+    await tester.pumpAndSettle();
+    await tester.tap(find.text('↵'));
+    await tester.pump();
+
+    expect(controller.text, '\n');
+    expect(NexoraKeyboardManager.active.value, isNotNull);
+    await tester.pumpWidget(const SizedBox.shrink());
+    controller.dispose();
+  });
+
   testWidgets('administrators use the same combined sign-in form', (tester) async {
     await tester.pumpWidget(const MaterialApp(home: PhoneAuthScreen()));
 
