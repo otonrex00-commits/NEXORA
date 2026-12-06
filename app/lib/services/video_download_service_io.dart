@@ -55,16 +55,28 @@ Future<void> playDownloadedVideo(BuildContext context, String path) async {
       path,
     ],
     (session) async {
+      if (completed.isCompleted) return;
       final returnCode = await session.getReturnCode();
+      if (completed.isCompleted) return;
       if (ReturnCode.isSuccess(returnCode)) {
         completed.complete(null);
       } else {
         final output = await session.getOutput();
-        completed.complete(output ?? 'The HLS stream could not be saved.');
+        if (!completed.isCompleted) {
+          completed.complete(output ?? 'The HLS stream could not be saved.');
+        }
       }
     },
   );
-  final failure = await completed.future.timeout(const Duration(minutes: 45));
+  String? failure;
+  try {
+    failure = await completed.future.timeout(const Duration(minutes: 45));
+  } on TimeoutException {
+    final sessionId = await session.getSessionId();
+    if (sessionId != null) await FFmpegKit.cancel(sessionId);
+    if (await file.exists()) await file.delete();
+    throw Exception('Offline download timed out. Try again on a stronger connection.');
+  }
   if (failure != null) {
     if (await file.exists()) await file.delete();
     throw Exception('Offline download failed: $failure');
