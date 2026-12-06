@@ -24,7 +24,7 @@ Future<XFile> applyLensVideoFilter(
 
   Future<String?> run(String encoder) async {
     final completed = Completer<String?>();
-    await FFmpegKit.executeWithArgumentsAsync(
+    final session = await FFmpegKit.executeWithArgumentsAsync(
       [
         '-y',
         '-i', source.path,
@@ -53,7 +53,13 @@ Future<XFile> applyLensVideoFilter(
         }
       },
     );
-    return completed.future.timeout(const Duration(minutes: 10));
+    try {
+      return await completed.future.timeout(const Duration(minutes: 10));
+    } on TimeoutException {
+      final sessionId = session.getSessionId();
+      await FFmpegKit.cancel(sessionId);
+      throw Exception('Lens filter export timed out. Try a shorter clip.');
+    }
   }
 
   var failure = await run(hardwareEncoder);
