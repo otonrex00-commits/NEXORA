@@ -1,12 +1,15 @@
 import 'package:material_ui/material_ui.dart';
 import 'package:supabase_flutter/supabase_flutter.dart';
 import 'account_profile_screen.dart';
+import 'arcade_screen.dart';
 import 'admin_dashboard_screen.dart';
 import 'destination_screen.dart';
 import 'downloads_screen.dart';
 import 'lens_screen.dart';
 import 'notification_screen.dart';
 import 'search_screen.dart';
+import 'stream_screen.dart';
+import 'events_screen.dart';
 import 'shorts_screen.dart';
 import 'wallet_screen.dart';
 
@@ -340,16 +343,16 @@ class _NexoraHomeState extends State<NexoraHome> {
     if (!mounted || choice == null) return;
     switch (choice) {
       case 'pulse':
-        setState(() => selected = 0);
+        setState(() => selected = 1);
         break;
       case 'stream':
         await Navigator.of(context).push(MaterialPageRoute<void>(builder: (_) => const StreamScreen()));
         break;
       case 'lens':
-        setState(() => selected = 5);
+        setState(() => selected = 4);
         break;
       case 'arcade':
-        setState(() => selected = 6);
+        await Navigator.of(context).push(MaterialPageRoute<void>(builder: (_) => const ArcadeScreen()));
         break;
       case 'discover':
         setState(() => selected = 2);
