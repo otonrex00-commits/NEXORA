@@ -40,7 +40,7 @@ class _NexoraWordmark extends StatelessWidget {
         children: [
           Text('NEXORA', style: TextStyle(
             fontSize: 14, height: 1, fontWeight: FontWeight.w900,
-            letterSpacing: 2.1, color: Color(0xFFF5F5F5),
+            letterSpacing: 2.1, color: Color(0xFFE5D3AC),
           )),
           SizedBox(height: 4),
           Text('CONNECT', style: TextStyle(
