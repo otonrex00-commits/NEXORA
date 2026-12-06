@@ -27,14 +27,14 @@ export default {
     const raw = Array.isArray(payload.messages) ? payload.messages : [{ role: "user", content: payload.message }];
     const messages = raw
       .filter((m) => m && ["user", "assistant"].includes(m.role) && typeof m.content === "string")
-      .slice(-20)
-      .map((m) => ({ role: m.role, content: m.content.slice(0, 8000) }));
+      .slice(-12)
+      .map((m) => ({ role: m.role, content: m.content.slice(0, 4000) }));
     if (!messages.length || !messages.some((m) => m.role === "user")) {
       return json({ error: "Enter a message for Rex." }, 400);
     }
 
     try {
-      const result = await env.AI.run("@cf/zai-org/glm-4.7-flash", {
+      const result = await env.AI.run("@cf/meta/llama-3.3-70b-instruct-fp8-fast", {
         messages: [
           {
             role: "system",
@@ -42,8 +42,7 @@ export default {
           },
           ...messages,
         ],
-        max_completion_tokens: 1200,
-      chat_template_kwargs: { enable_thinking: false },
+        max_tokens: 900,
         temperature: 0.55,
       });
       const reply = typeof result === "string"
