@@ -67,19 +67,24 @@ class _VideoPublishToolsScreenState extends State<VideoPublishToolsScreen> {
 
   Future<void> _pickMusic() async {
     try {
-      final file = await FilePicker.pickFile(type: FileType.audio);
-      if (file == null) return;
-      if (file.path == null || file.path!.isEmpty) {
+      final result = await FilePicker.platform.pickFiles(
+        type: FileType.audio,
+        allowMultiple: false,
+      );
+      if (result == null || result.files.isEmpty) return;
+      final file = result.files.single;
+      final path = file.path;
+      if (path == null || path.isEmpty) {
         throw Exception('This audio file could not be opened from the selected location.');
       }
       await _musicPreview.setLoopMode(LoopMode.one);
       await _musicPreview.setVolume(_musicVolume);
-      await _musicPreview.setFilePath(file.path!);
+      await _musicPreview.setFilePath(path);
       final currentPosition = _preview?.value.position ?? Duration.zero;
       await _musicPreview.seek(currentPosition);
       if (_preview?.value.isPlaying == true) unawaited(_musicPreview.play());
       if (mounted) setState(() {
-        _musicPath = file.path;
+        _musicPath = path;
         _musicName = file.name;
         _error = null;
       });
