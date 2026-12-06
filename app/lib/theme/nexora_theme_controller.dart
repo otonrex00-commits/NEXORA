@@ -51,6 +51,7 @@ class NexoraThemeController extends ChangeNotifier {
     _selected = parsed.isEmpty ? NexoraThemeKind.defaultTheme : parsed.first;
     _myAccent = prefs.getInt(_accentKey) ?? 0xFFC9A96E;
     _isLight = prefs.getBool(_lightKey) ?? false;
+    _wallpaperBytes = null;
     final savedWallpaper = prefs.getString(_wallpaperKey);
     if (savedWallpaper != null && savedWallpaper.isNotEmpty) {
       try {
