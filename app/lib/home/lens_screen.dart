@@ -1,4 +1,6 @@
 import 'package:camera/camera.dart';
+import '../services/lens_image_filter_service.dart';
+import '../services/lens_video_filter_service.dart';
 import 'package:material_ui/material_ui.dart';
 import 'package:image_picker/image_picker.dart';
 import 'package:supabase_flutter/supabase_flutter.dart';
@@ -17,6 +19,12 @@ const _filters = <_LensFilter>[
   _LensFilter('Fade', <double>[0.9,0,0,0,18, 0,0.9,0,0,18, 0,0,0.9,0,18, 0,0,0,1,0]),
   _LensFilter('Vivid', <double>[1.24,0,0,0,-12, 0,1.18,0,0,-10, 0,0,1.18,0,-10, 0,0,0,1,0]),
   _LensFilter('Rose', <double>[1.08,0,0,0,7, 0,0.92,0,0,0, 0,0,0.98,0,3, 0,0,0,1,0]),
+  _LensFilter('Cinematic', <double>[1.10,0,0,0,-8, 0,1.04,0,0,-4, 0,0,1.12,0,-6, 0,0,0,1,0]),
+  _LensFilter('Amber', <double>[1.18,0,0,0,10, 0,1.06,0,0,5, 0,0,0.82,0,-6, 0,0,0,1,0]),
+  _LensFilter('Silver', <double>[0.28,0.66,0.08,0,0, 0.28,0.66,0.08,0,0, 0.28,0.66,0.08,0,0, 0,0,0,1,0]),
+  _LensFilter('Soft', <double>[0.96,0,0,0,10, 0,0.96,0,0,10, 0,0,0.96,0,10, 0,0,0,1,0]),
+  _LensFilter('Night', <double>[0.86,0,0,0,-8, 0,0.90,0,0,-8, 0,0,1.08,0,3, 0,0,0,1,0]),
+  _LensFilter('Teal', <double>[0.92,0,0,0,-2, 0,1.06,0,0,2, 0,0,1.16,0,8, 0,0,0,1,0]),
 ];
 
 class LensScreen extends StatefulWidget {
@@ -94,23 +102,51 @@ class _LensScreenState extends State<LensScreen> {
   }
 
   Future<void> _upload(XFile file, {required bool video}) async {
-    final bytes = await file.readAsBytes();
+    final selectedFilter = _filters[filterIndex];
+    var uploadFile = file;
+    if (selectedFilter.matrix != null) {
+      uploadFile = video
+          ? await applyLensVideoFilter(file, filterName: selectedFilter.name)
+          : await applyLensImageFilter(
+              file,
+              filterName: selectedFilter.name,
+              matrix: selectedFilter.matrix!,
+            );
+    }
+
+    final bytes = await uploadFile.readAsBytes();
     if (bytes.isEmpty || bytes.length > 50 * 1024 * 1024) {
-      throw Exception('Media must be non-empty and smaller than 50 MB.');
+      throw Exception('Filtered media must be non-empty and smaller than 50 MB.');
     }
     final userId = db.auth.currentUser!.id;
-    final ext = file.name.contains('.') ? file.name.split('.').last.toLowerCase() : (video ? 'mp4' : 'jpg');
-    final mime = video ? (ext == 'mov' ? 'video/quicktime' : 'video/mp4')
-      : (ext == 'png' ? 'image/png' : ext == 'webp' ? 'image/webp' : 'image/jpeg');
+    final ext = uploadFile.name.contains('.')
+        ? uploadFile.name.split('.').last.toLowerCase()
+        : (video ? 'mp4' : 'jpg');
+    final mime = video
+        ? (ext == 'mov' ? 'video/quicktime' : 'video/mp4')
+        : (ext == 'png' ? 'image/png' : ext == 'webp' ? 'image/webp' : 'image/jpeg');
     final path = '$userId/lens/${DateTime.now().microsecondsSinceEpoch}.$ext';
     await db.storage.from('nexora-media').uploadBinary(path, bytes,
-      fileOptions: FileOptions(contentType: mime, upsert: false));
+        fileOptions: FileOptions(contentType: mime, upsert: false));
     await db.from('media_assets').insert({
-      'owner_user_id': userId, 'storage_path': path,
-      'media_type': video ? 'video' : 'image', 'mime_type': mime,
-      'byte_size': bytes.length, 'visibility': 'private',
+      'owner_user_id': userId,
+      'storage_path': path,
+      'media_type': video ? 'video' : 'image',
+      'mime_type': mime,
+      'byte_size': bytes.length,
+      'visibility': 'private',
     });
     await loadAssets();
+    if (mounted && selectedFilter.name != 'Original') {
+      final savedOriginalVideo = video && identical(uploadFile, file);
+      ScaffoldMessenger.of(context).showSnackBar(
+        SnackBar(
+          content: Text(savedOriginalVideo
+              ? 'Browser video uploads keep the original file; Lens video filters are available in the mobile app.'
+              : '${selectedFilter.name} filter applied and saved.'),
+        ),
+      );
+    }
   }
 
   Future<void> _capture() async {
@@ -147,7 +183,12 @@ class _LensScreenState extends State<LensScreen> {
     setState(() { busy = true; error = null; });
     try {
       final file = await picker.pickMedia();
-      if (file != null) await _upload(file, video: file.mimeType?.startsWith('video/') ?? false);
+      if (file != null) {
+        final extension = file.name.split('.').last.toLowerCase();
+        final isVideo = file.mimeType?.startsWith('video/') == true ||
+            const {'mp4', 'mov', 'm4v', 'webm', '3gp', 'avi'}.contains(extension);
+        await _upload(file, video: isVideo);
+      }
     } catch (e) { if (mounted) setState(() => error = e.toString()); }
     finally { if (mounted) setState(() => busy = false); }
   }
