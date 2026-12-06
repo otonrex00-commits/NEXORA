@@ -229,10 +229,14 @@ class _ThemeSettingsScreenState extends State<ThemeSettingsScreen> {
         throw Exception('Choose a JPEG, PNG or WebP image for your wallpaper.');
       }
       final oriented = img.bakeOrientation(decoded);
-      final resized = img.copyResize(oriented, width: 1440, height: 1440);
+      final resized = oriented.width >= oriented.height
+          ? img.copyResize(oriented, width: 1440)
+          : img.copyResize(oriented, height: 1440);
       var output = img.encodeJpg(resized, quality: 78);
       if (output.length > 1500 * 1024) {
-        final smaller = img.copyResize(oriented, width: 1080, height: 1080);
+        final smaller = oriented.width >= oriented.height
+            ? img.copyResize(oriented, width: 1080)
+            : img.copyResize(oriented, height: 1080);
         output = img.encodeJpg(smaller, quality: 66);
       }
       if (output.length > 1500 * 1024) {
