@@ -97,11 +97,21 @@ class _VideoPublishToolsScreenState extends State<VideoPublishToolsScreen> {
       .replaceAll('[', '\\\\[')
       .replaceAll(']', '\\\\]');
 
+  List<String> _audioFadeFilters() {
+    final filters = <String>[];
+    if (_fadeIn) filters.add('afade=t=in:st=0:d=0.45');
+    if (_fadeOut && _duration.inMilliseconds > 500) {
+      final start = (_duration.inMilliseconds / 1000 - 0.45).toStringAsFixed(3);
+      filters.add('afade=t=out:st=$start:d=0.45');
+    }
+    return filters;
+  }
+
   Future<void> _export() async {
     if (_exporting || _loading) return;
     await _preview?.pause();
     await _musicPreview.pause();
-    final overlay = _overlayController.text.trim();
+    final overlay = _overlayController.text.trim().replaceAll('\n', ' ');
     final hasChanges = _musicPath != null ||
         overlay.isNotEmpty ||
         _fadeIn ||
@@ -162,7 +172,8 @@ class _VideoPublishToolsScreenState extends State<VideoPublishToolsScreen> {
             '-filter_complex',
             '[0:a:0]volume=$originalGain[original];'
                 '[1:a:0]volume=$musicGain[music];'
-                '[original][music]amix=inputs=2:duration=longest:dropout_transition=2[aout]',
+                '[original][music]amix=inputs=2:duration=longest:dropout_transition=2'
+                '${_audioFadeFilters().isEmpty ? '' : ',${_audioFadeFilters().join(',')}'}[aout]',
             '-map',
             '0:v:0',
             '-map',
@@ -171,7 +182,8 @@ class _VideoPublishToolsScreenState extends State<VideoPublishToolsScreen> {
         } else {
           args.addAll([
             '-filter_complex',
-            '[1:a:0]volume=$musicGain[aout]',
+            '[1:a:0]volume=$musicGain'
+                '${_audioFadeFilters().isEmpty ? '' : ',${_audioFadeFilters().join(',')}'}[aout]',
             '-map',
             '0:v:0',
             '-map',
