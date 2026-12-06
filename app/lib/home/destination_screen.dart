@@ -1482,6 +1482,7 @@ class _ConversationScreenState extends State<ConversationScreen> {
 
   Future<void> stopVoiceNote() async {
     if (!recording || sending) return;
+    String? uploadedPath;
     try {
       await recorder.stop();
       await voiceSubscription?.cancel();
@@ -1494,6 +1495,7 @@ class _ConversationScreenState extends State<ConversationScreen> {
       final userId = db.auth.currentUser!.id;
       final extension = kIsWeb ? 'webm' : 'm4a';
       final storagePath = '$userId/chat/${widget.conversationId}/${DateTime.now().microsecondsSinceEpoch}.$extension';
+      uploadedPath = storagePath;
       await db.storage.from('nexora-media').uploadBinary(
         storagePath,
         bytes,
@@ -1512,6 +1514,9 @@ class _ConversationScreenState extends State<ConversationScreen> {
       });
       if (mounted) setState(() => _viewOnceAttachment = false);
     } catch (e) {
+      if (uploadedPath != null) {
+        try { await db.storage.from('nexora-media').remove([uploadedPath]); } catch (_) {}
+      }
       if (mounted) setState(() => error = e.toString());
     } finally {
       if (mounted) setState(() { sending = false; recording = false; });
@@ -1613,6 +1618,7 @@ class _ConversationScreenState extends State<ConversationScreen> {
 
   Future<void> sendAttachment() async {
     if (sending) return;
+    String? uploadedPath;
     setState(() { sending = true; error = null; });
     try {
       final picked = await ImagePicker().pickMedia();
@@ -1625,10 +1631,20 @@ class _ConversationScreenState extends State<ConversationScreen> {
       final name = picked.name;
       final ext = name.contains('.') ? name.split('.').last.toLowerCase() : 'jpg';
       final isVideo = ['mp4', 'mov', 'm4v', 'webm'].contains(ext);
-      final mime = isVideo
-          ? (ext == 'mov' ? 'video/quicktime' : 'video/mp4')
-          : (ext == 'png' ? 'image/png' : ext == 'webp' ? 'image/webp' : 'image/jpeg');
+      final mime = switch (ext) {
+        'mov' => 'video/quicktime',
+        'webm' when isVideo => 'video/webm',
+        'webm' => 'audio/webm',
+        'm4v' => 'video/mp4',
+        'mp4' => 'video/mp4',
+        'm4a' => 'audio/mp4',
+        'aac' => 'audio/aac',
+        'png' => 'image/png',
+        'webp' => 'image/webp',
+        _ => isVideo ? 'video/mp4' : 'image/jpeg',
+      };
       final path = '$userId/chat/${widget.conversationId}/${DateTime.now().microsecondsSinceEpoch}.$ext';
+      uploadedPath = path;
       await db.storage.from('nexora-media').uploadBinary(
         path, bytes, fileOptions: FileOptions(contentType: mime, upsert: false),
       );
@@ -1642,6 +1658,9 @@ class _ConversationScreenState extends State<ConversationScreen> {
       });
       if (mounted) setState(() => _viewOnceAttachment = false);
     } catch (e) {
+      if (uploadedPath != null) {
+        try { await db.storage.from('nexora-media').remove([uploadedPath]); } catch (_) {}
+      }
       if (mounted) setState(() => error = e.toString());
     } finally {
       if (mounted) setState(() => sending = false);
