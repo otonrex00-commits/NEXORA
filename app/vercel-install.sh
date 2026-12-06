@@ -9,6 +9,9 @@ if [ ! -x "$FLUTTER_DIR/bin/flutter" ]; then
   tar -xJf /tmp/flutter-sdk.tar.xz -C /tmp
 fi
 
+# Vercel runs install commands as root; explicitly trust the downloaded SDK repo.
+git config --global --add safe.directory "$FLUTTER_DIR"
+
 "$FLUTTER_DIR/bin/flutter" config --enable-web
 "$FLUTTER_DIR/bin/flutter" precache --web
 "$FLUTTER_DIR/bin/flutter" pub get
