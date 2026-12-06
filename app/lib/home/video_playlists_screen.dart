@@ -1,4 +1,5 @@
 import 'package:material_ui/material_ui.dart';
+import 'nexora_keyboard.dart';
 import 'package:supabase_flutter/supabase_flutter.dart';
 import 'video_watch_screen.dart';
 import 'shorts_screen.dart';
@@ -33,8 +34,8 @@ class _VideoPlaylistsScreenState extends State<VideoPlaylistsScreen>{
     final ok=await showDialog<bool>(context:context,builder:(ctx)=>AlertDialog(
       title:const Text('New playlist'),
       content:Column(mainAxisSize:MainAxisSize.min,children:[
-        TextField(controller:title,decoration:const InputDecoration(labelText:'Playlist name')),
-        TextField(controller:description,decoration:const InputDecoration(labelText:'Description')),
+        NexoraInputField(controller:title,decoration:const InputDecoration(labelText:'Playlist name')),
+        NexoraInputField(controller:description,decoration:const InputDecoration(labelText:'Description')),
       ]),
       actions:[
         TextButton(onPressed:()=>Navigator.pop(ctx,false),child:const Text('Cancel')),
