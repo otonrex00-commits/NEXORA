@@ -87,11 +87,13 @@ class _VideoPublishToolsScreenState extends State<VideoPublishToolsScreen> {
       final currentPosition = _preview?.value.position ?? Duration.zero;
       await _musicPreview.seek(currentPosition);
       if (_preview?.value.isPlaying == true) unawaited(_musicPreview.play());
-      if (mounted) setState(() {
-        _musicPath = path;
-        _musicName = file.name;
-        _error = null;
-      });
+      if (mounted) {
+        setState(() {
+          _musicPath = path;
+          _musicName = file.name;
+          _error = null;
+        });
+      }
     } catch (e) {
       if (mounted) setState(() => _error = 'Could not add soundtrack: $e');
     }
@@ -276,10 +278,12 @@ class _VideoPublishToolsScreenState extends State<VideoPublishToolsScreen> {
       setState(() => _progress = 1);
       Navigator.of(context).pop(exportedPath);
     } catch (e) {
-      if (mounted) setState(() {
-        _error = 'Could not finish editing: $e';
-        _exporting = false;
-      });
+      if (mounted) {
+        setState(() {
+          _error = 'Could not finish editing: $e';
+          _exporting = false;
+        });
+      }
     }
   }
 
