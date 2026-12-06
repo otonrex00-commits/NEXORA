@@ -1,4 +1,5 @@
 import 'dart:ui' show Brightness;
+import 'package:flutter/foundation.dart' show debugDefaultTargetPlatformOverride, TargetPlatform;
 import 'dart:typed_data';
 import 'package:material_ui/material_ui.dart' show Colors, Image, MaterialApp, TextField, Scrollable;
 import 'package:flutter_test/flutter_test.dart';
@@ -6,6 +7,7 @@ import 'package:shared_preferences/shared_preferences.dart';
 import 'package:nexora/main.dart';
 import 'package:nexora/auth/phone_auth_screen.dart';
 import 'package:nexora/home/crypto_wallet_screen.dart';
+import 'package:nexora/home/nexora_keyboard.dart';
 import 'package:nexora/theme/nexora_theme_controller.dart';
 
 void main() {
@@ -88,6 +90,22 @@ void main() {
     expect(smallTextColor!.computeLuminance(), lessThan(0.5));
 
     await controller.setLightMode(false);
+  });
+
+  testWidgets('mobile sign-in opens the NEXORA keyboard and accepts input', (tester) async {
+    debugDefaultTargetPlatformOverride = TargetPlatform.android;
+    addTearDown(() => debugDefaultTargetPlatformOverride = null);
+
+    await tester.pumpWidget(const MaterialApp(home: PhoneAuthScreen()));
+    await tester.tap(find.byType(TextField).first);
+    await tester.pumpAndSettle();
+
+    expect(find.byType(NexoraKeyboard), findsOneWidget);
+    await tester.tap(find.text('q').last);
+    await tester.pump();
+
+    final identifierField = tester.widget<TextField>(find.byType(TextField).first);
+    expect(identifierField.controller?.text, 'Q');
   });
 
   testWidgets('administrators use the same combined sign-in form', (tester) async {
