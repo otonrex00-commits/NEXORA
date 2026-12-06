@@ -1,4 +1,5 @@
 import 'package:flutter/foundation.dart' show kIsWeb;
+import 'nexora_keyboard.dart';
 import 'package:material_ui/material_ui.dart';
 import 'package:image_picker/image_picker.dart';
 import 'package:supabase_flutter/supabase_flutter.dart';
@@ -191,15 +192,15 @@ class _StreamScreenState extends State<StreamScreen> {
           onChanged: (value) => setState(() => selectedChannelId = value)),
         if (channels.isEmpty) const Text('You have not created a channel yet.'),
         const SizedBox(height: 8),
-        TextField(controller: channelName, decoration: const InputDecoration(labelText: 'New channel name', border: OutlineInputBorder())),
+        NexoraInputField(controller: channelName, decoration: const InputDecoration(labelText: 'New channel name', border: OutlineInputBorder())),
         const SizedBox(height: 8),
         Align(alignment: Alignment.centerRight, child: OutlinedButton.icon(onPressed: busy ? null : createChannel,
           icon: const Icon(Icons.add), label: const Text('Create channel'))),
       ]))),
       const SizedBox(height: 18),
-      TextField(controller: title, decoration: const InputDecoration(labelText: 'Video title', border: OutlineInputBorder())),
+      NexoraInputField(controller: title, decoration: const InputDecoration(labelText: 'Video title', border: OutlineInputBorder())),
       const SizedBox(height: 10),
-      TextField(controller: description, minLines: 2, maxLines: 3,
+      NexoraInputField(controller: description, minLines: 2, maxLines: 3,
         decoration: const InputDecoration(labelText: 'Description', border: OutlineInputBorder())),
       const SizedBox(height: 10),
       DropdownButtonFormField<String>(
