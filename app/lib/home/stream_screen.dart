@@ -206,6 +206,7 @@ class _StreamScreenState extends State<StreamScreen> {
         decoration: const InputDecoration(labelText: 'Video visibility', border: OutlineInputBorder()),
         items: const [
           DropdownMenuItem(value: 'public', child: Text('Public — anyone can discover it')),
+          DropdownMenuItem(value: 'followers', child: Text('Followers — approved followers only')),
           DropdownMenuItem(value: 'unlisted', child: Text('Unlisted — link access')),
           DropdownMenuItem(value: 'private', child: Text('Private — only you')),
         ],
