@@ -1959,6 +1959,7 @@ class _ChatVideoPlayerState extends State<ChatVideoPlayer> {
 
   Future<void> _load() async {
     final previous = _controller;
+    previous?.removeListener(_syncPlaybackState);
     _controller = null;
     await previous?.dispose();
     try {
