@@ -1,3 +1,6 @@
+import 'dart:convert';
+import 'dart:typed_data';
+
 import 'package:material_ui/material_ui.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 import 'package:supabase_flutter/supabase_flutter.dart';
@@ -12,10 +15,12 @@ class NexoraThemeController extends ChangeNotifier {
   static const _themeKey = 'nexora.selected_theme';
   static const _accentKey = 'nexora.my_theme_accent';
   static const _lightKey = 'nexora.color_mode_light';
+  static const _wallpaperKey = 'nexora.app_wallpaper_base64';
 
   NexoraThemeKind _selected = NexoraThemeKind.defaultTheme;
   int _myAccent = 0xFFC9A96E;
   bool _isLight = false;
+  Uint8List? _wallpaperBytes;
   final Set<String> _unlockedThemeKeys = <String>{};
 
   static const premiumThemeKeys = <NexoraThemeKind, String>{
@@ -33,6 +38,11 @@ class NexoraThemeController extends ChangeNotifier {
   int get myAccent => _myAccent;
   bool get isLight => _isLight;
   bool get myThemeLight => _isLight;
+  bool get hasWallpaper => _wallpaperBytes != null;
+  Uint8List? get wallpaperBytes => _wallpaperBytes;
+  bool get isLightAppearance => premiumThemeKeys.containsKey(_selected)
+      ? _selected == NexoraThemeKind.diamond
+      : _isLight;
 
   Future<void> load() async {
     final prefs = await SharedPreferences.getInstance();
@@ -41,6 +51,15 @@ class NexoraThemeController extends ChangeNotifier {
     _selected = parsed.isEmpty ? NexoraThemeKind.defaultTheme : parsed.first;
     _myAccent = prefs.getInt(_accentKey) ?? 0xFFC9A96E;
     _isLight = prefs.getBool(_lightKey) ?? false;
+    final savedWallpaper = prefs.getString(_wallpaperKey);
+    if (savedWallpaper != null && savedWallpaper.isNotEmpty) {
+      try {
+        _wallpaperBytes = base64Decode(savedWallpaper);
+      } catch (_) {
+        _wallpaperBytes = null;
+        await prefs.remove(_wallpaperKey);
+      }
+    }
     await refreshEntitlements();
 
     // Paid themes remain locked until a server-verified store entitlement exists.
@@ -99,6 +118,24 @@ class NexoraThemeController extends ChangeNotifier {
   }
 
   Future<void> setMyThemeLight(bool light) => setLightMode(light);
+
+  Future<void> setWallpaperBytes(Uint8List bytes) async {
+    if (bytes.isEmpty || bytes.length > 1500 * 1024) {
+      throw ArgumentError('Wallpaper must be smaller than 1.5 MB after compression.');
+    }
+    final saved = Uint8List.fromList(bytes);
+    final prefs = await SharedPreferences.getInstance();
+    await prefs.setString(_wallpaperKey, base64Encode(saved));
+    _wallpaperBytes = saved;
+    notifyListeners();
+  }
+
+  Future<void> clearWallpaper() async {
+    final prefs = await SharedPreferences.getInstance();
+    await prefs.remove(_wallpaperKey);
+    _wallpaperBytes = null;
+    notifyListeners();
+  }
 
   ThemeData get themeData {
     final premiumAccents = <NexoraThemeKind, Color>{
@@ -171,9 +208,11 @@ class NexoraThemeController extends ChangeNotifier {
             headlineLarge: (lightAppearance ? ThemeData.light().textTheme.headlineLarge : ThemeData.dark().textTheme.headlineLarge)
                 ?.copyWith(fontSize: 30, fontWeight: FontWeight.w800),
           ),
-      scaffoldBackgroundColor: premiumSurfaces[_selected] ?? (lightAppearance
-        ? NexoraDesignTokens.lightBackground
-        : NexoraDesignTokens.black),
+      scaffoldBackgroundColor: _wallpaperBytes != null
+          ? Colors.transparent
+          : (premiumSurfaces[_selected] ?? (lightAppearance
+              ? NexoraDesignTokens.lightBackground
+              : NexoraDesignTokens.black)),
       dividerColor: lightAppearance ? const Color(0xFFE6E2DA) : NexoraDesignTokens.border,
       iconTheme: IconThemeData(color: lightAppearance ? const Color(0xFF595959) : NexoraDesignTokens.textSecondary),
       filledButtonTheme: FilledButtonThemeData(style: FilledButton.styleFrom(
