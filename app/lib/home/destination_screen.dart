@@ -6,6 +6,7 @@ import 'package:image_picker/image_picker.dart';
 import 'package:url_launcher/url_launcher.dart';
 import 'package:record/record.dart';
 import 'package:just_audio/just_audio.dart';
+import 'package:video_player/video_player.dart';
 import 'package:share_plus/share_plus.dart';
 import 'package:supabase_flutter/supabase_flutter.dart';
 import 'lens_screen.dart';
@@ -1566,7 +1567,24 @@ class _ConversationScreenState extends State<ConversationScreen> {
         return;
       }
       if (type == 'video') {
-        await launchUrl(Uri.parse(url), mode: LaunchMode.externalApplication);
+        await showDialog<void>(
+          context: context,
+          builder: (ctx) => Dialog.fullscreen(
+            backgroundColor: Colors.black,
+            child: Stack(children: [
+              Center(child: ChatVideoPlayer(url: url)),
+              Positioned(
+                top: 24,
+                right: 12,
+                child: IconButton(
+                  tooltip: 'Close video',
+                  onPressed: () => Navigator.pop(ctx),
+                  icon: const Icon(Icons.close, color: Colors.white),
+                ),
+              ),
+            ]),
+          ),
+        );
         return;
       }
       await showDialog<void>(context: context, builder: (ctx) => Dialog.fullscreen(
@@ -1806,12 +1824,7 @@ class _ConversationScreenState extends State<ConversationScreen> {
                               return VoiceNotePlayer(url: mediaUrl);
                             }
                             if (type == 'video') {
-                              return TextButton.icon(
-                                onPressed: () => launchUrl(Uri.parse(mediaUrl),
-                                  mode: LaunchMode.externalApplication),
-                                icon: const Icon(Icons.play_circle_outline),
-                                label: const Text('Play video'),
-                              );
+                              return ChatVideoPlayer(url: mediaUrl);
                             }
                             return ClipRRect(
                               borderRadius: BorderRadius.circular(10),
@@ -1850,6 +1863,20 @@ class _ConversationScreenState extends State<ConversationScreen> {
             Expanded(child: Text('Replying to: ${(_replyTo!['body'] ?? _replyTo!['message_type'] ?? 'message').toString()}', maxLines: 1, overflow: TextOverflow.ellipsis)),
             IconButton(tooltip: 'Cancel reply', onPressed: () => setState(() => _replyTo = null), icon: const Icon(Icons.close, size: 18)),
           ])),
+        if (recording)
+          const Padding(
+            padding: EdgeInsets.fromLTRB(16, 4, 16, 0),
+            child: Row(children: [
+              Icon(Icons.fiber_manual_record, color: Colors.redAccent, size: 12),
+              SizedBox(width: 8),
+              Text('Recording voice note · tap stop to send'),
+            ]),
+          ),
+        if (sending)
+          const Padding(
+            padding: EdgeInsets.fromLTRB(12, 4, 12, 0),
+            child: LinearProgressIndicator(minHeight: 2),
+          ),
         SafeArea(top: false, child: Padding(padding: const EdgeInsets.fromLTRB(12, 8, 12, 12),
           child: Row(children: [
             IconButton.filledTonal(
@@ -1879,6 +1906,119 @@ class _ConversationScreenState extends State<ConversationScreen> {
         if (_useNexoraKeyboard && _showNexoraKeyboard)
           NexoraKeyboard(controller: message, onDone: () => setState(() => _showNexoraKeyboard = false)),
       ]),
+    );
+  }
+}
+
+
+class ChatVideoPlayer extends StatefulWidget {
+  const ChatVideoPlayer({super.key, required this.url});
+  final String url;
+
+  @override
+  State<ChatVideoPlayer> createState() => _ChatVideoPlayerState();
+}
+
+class _ChatVideoPlayerState extends State<ChatVideoPlayer> {
+  VideoPlayerController? _controller;
+  String? _error;
+
+  @override
+  void initState() {
+    super.initState();
+    _load();
+  }
+
+  @override
+  void didUpdateWidget(covariant ChatVideoPlayer oldWidget) {
+    super.didUpdateWidget(oldWidget);
+    if (oldWidget.url != widget.url) _load();
+  }
+
+  Future<void> _load() async {
+    final previous = _controller;
+    _controller = null;
+    await previous?.dispose();
+    try {
+      final next = VideoPlayerController.networkUrl(Uri.parse(widget.url));
+      await next.initialize();
+      if (!mounted) {
+        await next.dispose();
+        return;
+      }
+      setState(() {
+        _controller = next;
+        _error = null;
+      });
+    } catch (_) {
+      if (mounted) setState(() => _error = 'Video preview unavailable');
+    }
+  }
+
+  @override
+  void dispose() {
+    _controller?.dispose();
+    super.dispose();
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    final controller = _controller;
+    if (_error != null) {
+      return SizedBox(
+        width: 220,
+        height: 120,
+        child: Center(child: Text(_error!, style: Theme.of(context).textTheme.bodySmall)),
+      );
+    }
+    if (controller == null || !controller.value.isInitialized) {
+      return const SizedBox(
+        width: 220,
+        height: 140,
+        child: Center(child: CircularProgressIndicator(strokeWidth: 2)),
+      );
+    }
+    final ratio = controller.value.aspectRatio > 0 ? controller.value.aspectRatio : 16 / 9;
+    return ConstrainedBox(
+      constraints: const BoxConstraints(maxWidth: 260, maxHeight: 260),
+      child: AspectRatio(
+        aspectRatio: ratio,
+        child: ClipRRect(
+          borderRadius: BorderRadius.circular(10),
+          child: Stack(fit: StackFit.expand, children: [
+            VideoPlayer(controller),
+            ColoredBox(
+              color: controller.value.isPlaying ? Colors.transparent : Colors.black26,
+              child: Center(
+                child: IconButton.filled(
+                  tooltip: controller.value.isPlaying ? 'Pause video' : 'Play video',
+                  onPressed: () => setState(() {
+                    controller.value.isPlaying ? controller.pause() : controller.play();
+                  }),
+                  icon: Icon(
+                    controller.value.isPlaying ? Icons.pause : Icons.play_arrow,
+                    size: 30,
+                  ),
+                ),
+              ),
+            ),
+            Positioned(
+              left: 8,
+              right: 8,
+              bottom: 6,
+              child: VideoProgressIndicator(
+                controller,
+                allowScrubbing: true,
+                colors: const VideoProgressColors(
+                  playedColor: Colors.white,
+                  bufferedColor: Colors.white38,
+                  backgroundColor: Colors.white24,
+                ),
+              ),
+            ),
+          ]),
+        ),
+      ),
     );
   }
 }
