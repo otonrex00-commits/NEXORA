@@ -1494,10 +1494,13 @@ class _ConversationScreenState extends State<ConversationScreen> {
       voiceSubscription = null;
       var bytes = voiceBuffer.takeBytes();
       if (mounted) setState(() { recording = false; sending = true; error = null; });
+      if (bytes.isEmpty) {
+        throw Exception('No voice audio was captured. Check microphone access and try again.');
+      }
       if (kIsWeb) {
         bytes = _wrapPcmAsWav(bytes, sampleRate: 44100, channels: 1);
       }
-      if (bytes.isEmpty || bytes.length > 20 * 1024 * 1024) {
+      if (bytes.length > 20 * 1024 * 1024) {
         throw Exception('Voice notes must be smaller than 20 MB.');
       }
       final userId = db.auth.currentUser!.id;
