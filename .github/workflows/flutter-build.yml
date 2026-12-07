@@ -11,12 +11,14 @@ on:
     paths:
       - 'app/**'
       - 'supabase/functions/**'
+      - 'supabase/migrations/**'
       - '.github/workflows/flutter-build.yml'
   push:
     branches: [main, stability-security-hardening, games-upgrade, online-game-challenges, app-functionality-audit]
     paths:
       - 'app/**'
       - 'supabase/functions/**'
+      - 'supabase/migrations/**'
       - '.github/workflows/flutter-build.yml'
 
 jobs:
