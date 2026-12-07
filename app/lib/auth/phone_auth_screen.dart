@@ -48,9 +48,8 @@ class _PhoneAuthScreenState extends State<PhoneAuthScreen> {
 
   Future<void> submitCredentials() async {
     FocusScope.of(context).unfocus();
+    NexoraKeyboardManager.hide();
     setState(() {
-      keyboardVisible = false;
-      activeKeyboardController = null;
       busy = true;
       errorText = null;
       noticeText = null;
