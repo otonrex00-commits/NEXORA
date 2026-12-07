@@ -65,6 +65,14 @@ for select to authenticated using ((select auth.uid()) = user_id);
 revoke all on public.game_challenges, public.game_scores, public.game_reward_ledger from anon, authenticated;
 grant select on public.game_challenges, public.game_scores, public.game_reward_ledger to authenticated;
 
+-- Game invitations are first-class chat messages.
+alter table public.messages drop constraint if exists messages_message_type_check;
+alter table public.messages add constraint messages_message_type_check
+  check (message_type = any (array[
+    'text'::text, 'image'::text, 'video'::text, 'audio'::text,
+    'file'::text, 'system'::text, 'game_invite'::text
+  ]));
+
 create or replace function public.create_game_challenge(
   p_opponent_user_id uuid,
   p_game_key text,
