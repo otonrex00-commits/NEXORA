@@ -16,6 +16,7 @@ on:
     branches: [main, stability-security-hardening]
     paths:
       - 'app/**'
+      - 'supabase/functions/**'
       - '.github/workflows/flutter-build.yml'
 
 jobs:
