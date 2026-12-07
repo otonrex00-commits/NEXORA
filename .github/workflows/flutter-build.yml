@@ -3,7 +3,7 @@ name: NEXORA Flutter builds
 concurrency:
   group: nexora-flutter-${{ github.ref }}-${{ github.event_name }}
   cancel-in-progress: true
-# Validate online challenges, synced rewards, chat invitations, and the existing Nexora app targets
+# Validate account-synced solo scores, friend challenges, rewards, chat invitations, and existing app targets
 on:
   workflow_dispatch:
   pull_request:
