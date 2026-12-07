@@ -222,7 +222,7 @@ create or replace function public.submit_solo_game_score(
 language plpgsql
 security definer
 set search_path = ''
-as $
+as $$
 declare
   v_user uuid := auth.uid();
   v_recent_count integer;
@@ -250,7 +250,7 @@ language sql
 stable
 security definer
 set search_path = ''
-as $
+as $$
   select coalesce(sum(points), 0)::bigint
   from public.game_reward_ledger
   where user_id = auth.uid();
