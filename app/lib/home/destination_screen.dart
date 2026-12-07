@@ -1829,10 +1829,28 @@ class _ConversationScreenState extends State<ConversationScreen> {
       ScaffoldMessenger.of(context).showSnackBar(SnackBar(
         content: Text(accept ? 'Challenge accepted. Open Arcade to play.' : 'Challenge declined.')));
       if (accept) Navigator.of(context).push(MaterialPageRoute<void>(
-        builder: (_) => ArcadeScreen(initialGame: gameKey)));
+        builder: (_) => ArcadeScreen(initialGame: gameKey, challengeId: id)));
     } catch (e) {
       if (mounted) ScaffoldMessenger.of(context).showSnackBar(
         SnackBar(content: Text('Unable to respond: $e')));
+    }
+  }
+
+  Future<void> _checkAndOpenChallenge(String id, String gameKey) async {
+    try {
+      final row = await db.from('game_challenges').select('status')
+          .eq('id', id).maybeSingle();
+      if (row?['status'] != 'accepted') {
+        if (mounted) ScaffoldMessenger.of(context).showSnackBar(
+          SnackBar(content: Text('Challenge status: ${row?['status'] ?? 'unavailable'}')));
+        return;
+      }
+      if (!mounted) return;
+      Navigator.of(context).push(MaterialPageRoute<void>(
+        builder: (_) => ArcadeScreen(initialGame: gameKey, challengeId: id)));
+    } catch (e) {
+      if (mounted) ScaffoldMessenger.of(context).showSnackBar(
+        SnackBar(content: Text('Unable to check challenge: $e')));
     }
   }
 
@@ -1865,7 +1883,13 @@ class _ConversationScreenState extends State<ConversationScreen> {
             FilledButton(onPressed: () => _respondToChatChallenge(id, true, data['game_key']?.toString() ?? 'nexora_match'),
               child: const Text('Accept')),
           ]),
-        ] else if (mine) const Text('Waiting for your friend to respond.'),
+        ] else if (mine && id != null) ...[
+          const Text('Waiting for your friend to respond.'),
+          TextButton(
+            onPressed: () => _checkAndOpenChallenge(id, data['game_key']?.toString() ?? 'nexora_match'),
+            child: const Text('Check status / Play'),
+          ),
+        ],
       ]),
     ));
   }
