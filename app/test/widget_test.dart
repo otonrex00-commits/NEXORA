@@ -254,8 +254,6 @@ void main() {
     expect(find.text('Receive'), findsNothing);
   });
 
-}
-
 
   testWidgets('arcade hub opens each playable game mode', (tester) async {
     await tester.view.setPhysicalSize(const Size(900, 1600));
@@ -309,3 +307,4 @@ void main() {
     await tester.pumpAndSettle();
     expect(find.text('Player X'), findsOneWidget);
   });
+}
