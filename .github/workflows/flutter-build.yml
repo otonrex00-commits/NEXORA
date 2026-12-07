@@ -7,13 +7,13 @@ concurrency:
 on:
   workflow_dispatch:
   pull_request:
-    branches: [main]
+    branches: [main, stability-security-hardening]
     paths:
       - 'app/**'
       - 'supabase/functions/**'
       - '.github/workflows/flutter-build.yml'
   push:
-    branches: [main, stability-security-hardening]
+    branches: [main, stability-security-hardening, games-upgrade]
     paths:
       - 'app/**'
       - 'supabase/functions/**'
