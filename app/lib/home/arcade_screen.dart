@@ -438,7 +438,96 @@ class _ArcadeScreenState extends State<ArcadeScreen> {
     ),
   );
 
+  Future<void> _playOnlineDuelMove(String sessionId, int cell) async {
+    try {
+      await OnlineGamesService().makeDuelMove(sessionId: sessionId, cell: cell);
+    } catch (e) {
+      if (mounted) ScaffoldMessenger.of(context).showSnackBar(
+        SnackBar(content: Text(e.toString())));
+    }
+  }
+
+  Widget _onlineDuel() {
+    final userId = OnlineGamesService().currentUserId;
+    return StreamBuilder<List<Map<String, dynamic>>>(
+      stream: OnlineGamesService().watchDuelSession(widget.challengeId!),
+      builder: (context, snapshot) {
+        if (snapshot.hasError) return Center(child: Text('Live DUEL unavailable: ${snapshot.error}'));
+        if (!snapshot.hasData) return const Center(child: CircularProgressIndicator());
+        if (snapshot.data!.isEmpty) return const Center(
+          child: Padding(padding: EdgeInsets.all(24),
+            child: Text('Waiting for your friend to accept the DUEL invitation.')));
+        final session = snapshot.data!.first;
+        final board = List<int>.from(session['board'] as List);
+        final playerX = session['player_x'].toString();
+        final playerO = session['player_o'].toString();
+        final turn = session['current_turn'].toString();
+        final status = session['status'].toString();
+        final winner = session['winner_user_id']?.toString();
+        final isX = userId == playerX;
+        final myTurn = turn == userId;
+        final isDraw = status == 'completed' && winner == null;
+        if (status == 'completed' && !_challengeScoreSubmitted) {
+          WidgetsBinding.instance.addPostFrameCallback((_) {
+            if (!mounted || _challengeScoreSubmitted) return;
+            _submitChallengeScore(isDraw ? 1 : (winner == userId ? 3 : 0));
+          });
+        }
+        final colors = Theme.of(context).colorScheme;
+        final lines = _lines;
+        return ListView(padding: const EdgeInsets.all(20), children: [
+          const Text('LIVE FRIEND DUEL', style: TextStyle(fontWeight: FontWeight.w800, letterSpacing: 1)),
+          const SizedBox(height: 8),
+          Text(status == 'completed'
+              ? (isDraw ? 'The game is a draw' : winner == userId ? 'You won' : 'Your friend won')
+              : myTurn ? 'Your turn' : 'Waiting for your friend',
+            textAlign: TextAlign.center,
+            style: Theme.of(context).textTheme.titleLarge?.copyWith(fontWeight: FontWeight.w800)),
+          const SizedBox(height: 8),
+          Text('You are Player ${isX ? 'X' : 'O'} · ${session['move_count']}/9 moves',
+            textAlign: TextAlign.center),
+          const SizedBox(height: 16),
+          GridView.builder(
+            shrinkWrap: true,
+            physics: const NeverScrollableScrollPhysics(),
+            gridDelegate: const SliverGridDelegateWithFixedCrossAxisCount(
+              crossAxisCount: 3, crossAxisSpacing: 8, mainAxisSpacing: 8),
+            itemCount: 9,
+            itemBuilder: (context, index) {
+              final mark = board[index] == 1 ? 'X' : board[index] == 2 ? 'O' : '';
+              final winning = winner != null && mark.isNotEmpty &&
+                lines.any((line) => line.contains(index) &&
+                  line.every((cell) => board[cell] == board[index]));
+              return FilledButton(
+                style: FilledButton.styleFrom(
+                  backgroundColor: winning ? colors.primaryContainer : colors.surfaceContainerHighest,
+                  foregroundColor: mark == 'X' ? colors.primary : colors.secondary,
+                  shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(14)),
+                ),
+                onPressed: status == 'active' && myTurn && board[index] == 0
+                    ? () => _playOnlineDuelMove(session['id'].toString(), index)
+                    : null,
+                child: Text(mark, style: const TextStyle(fontSize: 42, fontWeight: FontWeight.w800)),
+              );
+            },
+          ),
+          const SizedBox(height: 12),
+          Text('Moves sync live between both players. The server checks whose turn it is and prevents occupied-square moves.',
+            textAlign: TextAlign.center,
+            style: Theme.of(context).textTheme.bodySmall),
+          if (status == 'completed')
+            FilledButton.icon(
+              onPressed: () => Navigator.of(context).pop(),
+              icon: const Icon(Icons.check),
+              label: const Text('Return to chat'),
+            ),
+        ]);
+      },
+    );
+  }
+
   Widget _duel() {
+    if (widget.challengeId != null) return _onlineDuel();
     final colors = Theme.of(context).colorScheme;
     final status = _winner == null
       ? (_turn == 'X' ? 'Your turn' : (_computer ? 'Computer turn' : "Player O's turn"))
