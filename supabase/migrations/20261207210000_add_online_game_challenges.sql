@@ -195,7 +195,7 @@ begin
         and (select coalesce(sum(r.points), 0)
              from public.game_reward_ledger r
              where r.user_id = gs.user_id
-               and r.created_at >= date_trunc('day', now())) < 250
+               and r.created_at >= date_trunc('day', now())) <= 225
       on conflict do nothing;
   end if;
   return case when v_count = 2 then 'completed' else 'score_recorded' end;
