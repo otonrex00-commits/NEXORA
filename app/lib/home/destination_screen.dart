@@ -2155,6 +2155,9 @@ class _ConversationScreenState extends State<ConversationScreen> {
         }
         final challenge = snapshot.data!.first;
         final status = challenge['status'].toString();
+        final expiresAt = DateTime.tryParse(challenge['expires_at']?.toString() ?? '');
+        final expired = status == 'pending' && expiresAt != null &&
+            DateTime.now().toUtc().isAfter(expiresAt.toUtc());
         final resolvedGame = challenge['game_key']?.toString() ?? gameKey;
         return Card(margin: EdgeInsets.zero, child: Padding(
           padding: const EdgeInsets.all(12),
@@ -2163,7 +2166,9 @@ class _ConversationScreenState extends State<ConversationScreen> {
               Text('GAME CHALLENGE', style: TextStyle(fontWeight: FontWeight.w800))]),
             const SizedBox(height: 6),
             Text('$game · ${mine ? 'You sent a challenge' : 'You have been challenged'}'),
-            if (status == 'pending' && !mine && isTarget) ...[
+            if (status == 'pending' && expired)
+              const Text('This challenge has expired.')
+            else if (status == 'pending' && !mine && isTarget) ...[
               const SizedBox(height: 8),
               Wrap(spacing: 8, children: [
                 OutlinedButton(onPressed: () => _respondToChatChallenge(id, false, resolvedGame),
