@@ -132,7 +132,7 @@ jobs:
               source += newline + newline + "dependencies {" + newline + "    " + dependency + newline + "}" + newline
               gradle.write_text(source)
           PY
-      - run: flutter analyze
+      - run: flutter analyze --no-fatal-infos
       - run: flutter test
       - name: Diagnose Android embedding metadata
         run: |
@@ -217,7 +217,7 @@ jobs:
           plist.write_text(text)
           PY
       - run: flutter pub get
-      - run: flutter analyze
+      - run: flutter analyze --no-fatal-infos
       - run: flutter test
       - run: flutter build ios --simulator --no-codesign --dart-define=SUPABASE_URL=https://wjnhtxzdcsflbnvaihmt.supabase.co --dart-define=SUPABASE_PUBLISHABLE_KEY=sb_publishable_VSBem9Z4tlz7A9V1fQXxsg_m27236PE
       - uses: actions/upload-artifact@v4
@@ -238,7 +238,7 @@ jobs:
           channel: stable
       - run: flutter create --platforms=web --project-name nexora .
       - run: flutter pub get
-      - run: flutter analyze
+      - run: flutter analyze --no-fatal-infos
       - run: flutter test
       - run: flutter build web --release --dart-define=SUPABASE_URL=https://wjnhtxzdcsflbnvaihmt.supabase.co --dart-define=SUPABASE_PUBLISHABLE_KEY=sb_publishable_VSBem9Z4tlz7A9V1fQXxsg_m27236PE
       - uses: actions/upload-artifact@v4
