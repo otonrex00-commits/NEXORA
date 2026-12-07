@@ -170,13 +170,6 @@ begin
       select user_id, p_challenge_id, 'challenge_participation', 25
       from public.game_scores where challenge_id = p_challenge_id
       on conflict do nothing;
-    insert into public.game_reward_ledger(user_id, challenge_id, reward_key, points)
-      select user_id, p_challenge_id, 'challenge_winner', 50
-      from public.game_scores
-      where challenge_id = p_challenge_id
-      order by score desc, submitted_at asc
-      limit 1
-      on conflict do nothing;
   end if;
   return case when v_count = 2 then 'completed' else 'score_recorded' end;
 end;
@@ -189,16 +182,53 @@ grant execute on function public.create_game_challenge(uuid,text,uuid) to authen
 grant execute on function public.respond_game_challenge(uuid,boolean) to authenticated;
 grant execute on function public.submit_game_score(uuid,integer) to authenticated;
 
-create or replace view public.game_leaderboard
-with (security_invoker = true)
-as
-select game_key, user_id, sum(score)::bigint as total_score,
-       count(*)::bigint as completed_challenges,
-       max(submitted_at) as last_played_at
-from public.game_scores
-where score_status = 'verified'
-group by game_key, user_id;
-grant select on public.game_leaderboard to authenticated;
+create or replace function public.get_game_leaderboard(
+  p_game_key text,
+  p_scope text default 'global',
+  p_limit integer default 50
+) returns table (
+  user_id uuid,
+  username text,
+  display_name text,
+  avatar_path text,
+  total_score bigint,
+  completed_challenges bigint,
+  last_played_at timestamptz,
+  score_is_provisional boolean
+)
+language plpgsql
+security definer
+set search_path = ''
+as $$
+declare
+  v_user uuid := auth.uid();
+begin
+  if v_user is null then raise exception 'Authentication required'; end if;
+  if p_game_key not in ('duel','nexora_match','blast','words') then raise exception 'Unsupported game'; end if;
+  if p_scope not in ('global','friends') then raise exception 'Unsupported leaderboard scope'; end if;
+  return query
+    select p.id, p.username, p.display_name, p.avatar_path,
+           sum(gs.score)::bigint, count(*)::bigint, max(gs.submitted_at),
+           bool_or(gs.score_status <> 'verified')
+    from public.game_scores gs
+    join public.profiles p on p.id = gs.user_id
+    where gs.game_key = p_game_key
+      and (p_scope = 'friends' and (
+        p.id = v_user or exists (
+          select 1 from public.follows a
+          join public.follows b on b.follower_user_id = a.followed_user_id
+            and b.followed_user_id = a.follower_user_id
+          where a.follower_user_id = v_user and a.followed_user_id = p.id
+        )
+      ) or p_scope = 'global' and (coalesce(p.account_private, false) = false or p.id = v_user))
+    group by p.id, p.username, p.display_name, p.avatar_path
+    order by sum(gs.score) desc, count(*) desc, max(gs.submitted_at) asc
+    limit greatest(1, least(coalesce(p_limit, 50), 100));
+end;
+$$;
+
+revoke all on function public.get_game_leaderboard(text,text,integer) from public, anon;
+grant execute on function public.get_game_leaderboard(text,text,integer) to authenticated;
 
 alter table public.messages drop constraint if exists messages_message_type_check;
 alter table public.messages add constraint messages_message_type_check
