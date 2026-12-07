@@ -4,7 +4,8 @@ import 'package:material_ui/material_ui.dart';
 enum _Mode { hub, duel, match, blast, words }
 
 class ArcadeScreen extends StatefulWidget {
-  const ArcadeScreen({super.key});
+  const ArcadeScreen({super.key, this.initialGame});
+  final String? initialGame;
   @override
   State<ArcadeScreen> createState() => _ArcadeScreenState();
 }
@@ -49,6 +50,13 @@ class _ArcadeScreenState extends State<ArcadeScreen> {
   @override
   void initState() {
     super.initState();
+    _mode = switch (widget.initialGame) {
+      'duel' => _Mode.duel,
+      'nexora_match' => _Mode.match,
+      'blast' => _Mode.blast,
+      'words' => _Mode.words,
+      _ => _Mode.hub,
+    };
     _match = _newBoard();
     _blast = _newBoard();
   }
