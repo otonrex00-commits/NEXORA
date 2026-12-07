@@ -605,16 +605,14 @@ class _OnlineGamesDashboardState extends State<_OnlineGamesDashboard> {
     setState(() { _loading = true; _error = null; });
     try {
       final service = OnlineGamesService();
-      final results = await Future.wait([
+      final results = await Future.wait<dynamic>([
         service.leaderboard(gameKey: _game, scope: _scope, limit: 10),
-        service.myRewards(),
+        service.rewardBalance(),
       ]);
-      final rewards = List<Map<String, dynamic>>.from(results[1] as List);
       if (!mounted) return;
       setState(() {
         _leaders = List<Map<String, dynamic>>.from(results[0] as List);
-        _rewardPoints = rewards.fold<int>(0, (sum, row) =>
-          sum + ((row['points'] as num?)?.toInt() ?? 0));
+        _rewardPoints = results[1] as int;
         _loading = false;
       });
     } catch (e) {
