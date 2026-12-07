@@ -31,7 +31,7 @@ class _PublicProfileScreenState extends State<PublicProfileScreen> {
   void initState() { super.initState(); load(); }
 
   Future<void> load() async {
-    setState(() { loading = true; error = null; });
+    setState(() { loading = true; error = null; isOnline = false; });
     try {
       final data = await db.from('profiles')
         .select('id,username,display_name,bio,avatar_path,cover_path,profile_theme,pinned_post_ids,account_private')
