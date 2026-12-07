@@ -23,6 +23,7 @@ class ShortsScreen extends StatefulWidget {
 class _ShortsScreenState extends State<ShortsScreen> {
   final db = Supabase.instance.client;
   final picker = ImagePicker();
+  XFile? _selectedCover;
   final caption = TextEditingController();
   bool loading = true;
   bool uploading = false;
@@ -54,7 +55,7 @@ class _ShortsScreenState extends State<ShortsScreen> {
           .toList();
 
       final publicRows = await db.from('short_video_items')
-          .select('id,owner_user_id,caption,created_at,status,mux_playback_id,media_assets!short_video_items_media_asset_id_fkey(storage_path)')
+          .select('id,owner_user_id,caption,created_at,status,mux_playback_id,thumbnail_path,media_assets!short_video_items_media_asset_id_fkey(storage_path)')
           .eq('status', 'ready')
           .eq('visibility', 'public')
           .order('created_at', ascending: false)
@@ -73,7 +74,7 @@ class _ShortsScreenState extends State<ShortsScreen> {
       final myRows = uid == null
           ? <Map<String, dynamic>>[]
           : await db.from('short_video_items')
-              .select('id,owner_user_id,caption,created_at,status,mux_playback_id,processing_error,visibility')
+              .select('id,owner_user_id,caption,created_at,status,mux_playback_id,thumbnail_path,processing_error,visibility')
               .eq('owner_user_id', uid)
               .order('created_at', ascending: false)
               .limit(20);
@@ -100,12 +101,15 @@ class _ShortsScreenState extends State<ShortsScreen> {
     if (uploading) return;
     setState(() { uploading = true; error = null; });
     String? shortId;
+    String? thumbnailPath;
     try {
       final selectedFile = await picker.pickVideo(
         source: ImageSource.gallery,
         maxDuration: const Duration(seconds: 180),
       );
       if (selectedFile == null || !mounted) return;
+      _selectedCover = await picker.pickImage(source: ImageSource.gallery, imageQuality: 88, maxWidth: 1600);
+      if (!mounted) return;
       var file = selectedFile;
       if (!kIsWeb) {
         final editedPath = await editVideoForPublish(context, selectedFile.path);
@@ -147,6 +151,21 @@ class _ShortsScreenState extends State<ShortsScreen> {
       final muxUploadId = response.data['uid'].toString();
       final ext = file.name.toLowerCase().endsWith('.mov') ? 'mov' : 'mp4';
       final mime = ext == 'mov' ? 'video/quicktime' : 'video/mp4';
+      if (_selectedCover != null) {
+        final coverBytes = await _selectedCover!.readAsBytes();
+        if (coverBytes.isEmpty || coverBytes.length > 10 * 1024 * 1024) {
+          throw Exception('Choose a Short cover image smaller than 10 MB.');
+        }
+        final coverExt = _selectedCover!.name.toLowerCase().endsWith('.png') ? 'png' : 'jpg';
+        thumbnailPath = '$uid/short-thumbnails/${DateTime.now().microsecondsSinceEpoch}.$coverExt';
+        await db.storage.from('nexora-media').uploadBinary(
+          thumbnailPath!, coverBytes,
+          fileOptions: FileOptions(
+            contentType: coverExt == 'png' ? 'image/png' : 'image/jpeg',
+            upsert: false,
+          ),
+        );
+      }
       final media = await db.from('media_assets').insert({
         'owner_user_id': uid,
         'storage_path': 'mux-stream/$muxUploadId',
@@ -162,6 +181,7 @@ class _ShortsScreenState extends State<ShortsScreen> {
         'status': 'processing',
         'visibility': shortVisibility,
         'mux_upload_id': muxUploadId,
+        'thumbnail_path': thumbnailPath,
       }).select('id').single();
       shortId = short['id'].toString();
       if (mounted) setState(() { uploadFileName = file.name; uploadProgress = 0; uploadStage = 'Uploading video'; });
@@ -179,6 +199,7 @@ class _ShortsScreenState extends State<ShortsScreen> {
       );
       if (mounted) setState(() { uploadProgress = 1; uploadStage = 'Upload complete · waiting for video processing'; });
       caption.clear();
+      _selectedCover = null;
       shortVisibility = 'public';
       await load();
       if (mounted) {
@@ -187,6 +208,9 @@ class _ShortsScreenState extends State<ShortsScreen> {
         ));
       }
     } catch (e) {
+      if (thumbnailPath != null) {
+        try { await db.storage.from('nexora-media').remove([thumbnailPath]); } catch (_) {}
+      }
       if (shortId != null) {
         try {
           final message = e.toString();
@@ -300,7 +324,7 @@ class _ShortsScreenState extends State<ShortsScreen> {
                     : canPreview ? 'Uploaded · waiting for moderation'
                     : 'Uploaded · processing video';
                 return ListTile(
-                  leading: const CircleAvatar(child: Icon(Icons.video_file_outlined)),
+                  leading: _shortCover(item['thumbnail_path']?.toString(), size: 48),
                   title: Text((item['caption'] ?? 'NEXORA Short').toString(), maxLines: 1, overflow: TextOverflow.ellipsis),
                   subtitle: Text(status),
                   trailing: canPreview
@@ -326,6 +350,25 @@ class _ShortsScreenState extends State<ShortsScreen> {
             )),
         ]),
       )),
+    );
+  }
+
+  Widget _shortCover(String? path, {double size = 48}) {
+    if (path == null || path.isEmpty) {
+      return SizedBox(width: size, height: size,
+        child: const ColoredBox(color: Colors.black12,
+          child: Icon(Icons.video_file_outlined)));
+    }
+    return FutureBuilder<String>(
+      future: db.storage.from('nexora-media').createSignedUrl(path, 900),
+      builder: (_, snapshot) => SizedBox(
+        width: size, height: size,
+        child: snapshot.hasData
+          ? Image.network(snapshot.data!, fit: BoxFit.cover,
+              errorBuilder: (_, __, ___) => const Icon(Icons.broken_image_outlined))
+          : const ColoredBox(color: Colors.black12,
+              child: Center(child: CircularProgressIndicator(strokeWidth: 2))),
+      ),
     );
   }
 
