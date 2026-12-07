@@ -2194,6 +2194,15 @@ class _ConversationScreenState extends State<ConversationScreen> {
   }
 
 
+  String _messageTime(dynamic value) {
+    final parsed = DateTime.tryParse(value?.toString() ?? '');
+    if (parsed == null) return '';
+    final local = parsed.toLocal();
+    final hour = (local.hour % 12 == 0 ? 12 : local.hour % 12).toString();
+    final minute = local.minute.toString().padLeft(2, '0');
+    return '$hour:$minute';
+  }
+
   Widget _messageBubble(Map<String, dynamic> item) {
     final mine = item['sender_user_id']?.toString() == db.auth.currentUser?.id;
     final type = item['message_type']?.toString() ?? 'text';
@@ -2246,7 +2255,7 @@ class _ConversationScreenState extends State<ConversationScreen> {
               Text(body, style: const TextStyle(fontSize: 15)),
             const SizedBox(height: 3),
             Row(mainAxisSize: MainAxisSize.min, children: [
-              Text(_date(item['created_at']), style: Theme.of(context).textTheme.labelSmall),
+              Text(_messageTime(item['created_at']), style: Theme.of(context).textTheme.labelSmall),
               PopupMenuButton<String>(
                 tooltip: 'Message actions',
                 padding: EdgeInsets.zero,
