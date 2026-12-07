@@ -32,6 +32,32 @@ class OnlineGamesService {
     return result.toString();
   }
 
+  Future<Map<String, dynamic>?> duelSession(String challengeId) async {
+    final row = await _db.from('game_sessions')
+        .select('id,challenge_id,player_x,player_o,board,current_turn,status,winner_user_id,move_count,updated_at')
+        .eq('challenge_id', challengeId)
+        .maybeSingle();
+    return row == null ? null : Map<String, dynamic>.from(row);
+  }
+
+  Stream<List<Map<String, dynamic>>> watchDuelSession(String challengeId) {
+    return _db.from('game_sessions')
+        .stream(primaryKey: ['id'])
+        .eq('challenge_id', challengeId)
+        .map((rows) => rows.map((row) => Map<String, dynamic>.from(row)).toList());
+  }
+
+  Future<Map<String, dynamic>> makeDuelMove({
+    required String sessionId,
+    required int cell,
+  }) async {
+    final result = await _db.rpc('make_duel_move', params: {
+      'p_session_id': sessionId,
+      'p_cell': cell,
+    });
+    return Map<String, dynamic>.from(result as Map);
+  }
+
   Future<String> submitSoloScore({
     required String gameKey,
     required int score,
