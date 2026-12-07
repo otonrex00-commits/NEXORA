@@ -264,11 +264,11 @@ void main() {
     await tester.pumpWidget(const MaterialApp(home: ArcadeScreen()));
     expect(find.text('NEXORA ARCADE'), findsOneWidget);
     expect(find.text('DUEL'), findsOneWidget);
-    expect(find.text('NEXORA MATCH'), findsOneWidget);
+    expect(find.text('NEXORA MATCH'), findsNWidgets(2));
     expect(find.text('BLAST'), findsOneWidget);
     expect(find.text('WORDS'), findsOneWidget);
 
-    await tester.tap(find.text('NEXORA MATCH'));
+    await tester.tap(find.text('NEXORA MATCH').last);
     await tester.pumpAndSettle();
     expect(find.text('Level 1 · Match 3 or more tiles'), findsOneWidget);
     expect(find.text('MOVES LEFT'), findsOneWidget);
