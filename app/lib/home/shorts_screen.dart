@@ -456,6 +456,7 @@ class _ShortVideoPageState extends State<_ShortVideoPage> with WidgetsBindingObs
   String? error;
   String? creatorName;
   String? creatorHandle;
+  String? thumbnailUrl;
   bool pausedByLifecycle = false;
 
   String get id => widget.item['id'].toString();
@@ -488,6 +489,12 @@ class _ShortVideoPageState extends State<_ShortVideoPage> with WidgetsBindingObs
 
   Future<void> load() async {
     try {
+      final thumbnailPath = widget.item['thumbnail_path']?.toString();
+      if (thumbnailPath != null && thumbnailPath.isNotEmpty) {
+        try {
+          thumbnailUrl = await db.storage.from('nexora-media').createSignedUrl(thumbnailPath, 3600);
+        } catch (_) {}
+      }
       final asset = widget.item['media_assets'] as Map<String, dynamic>?;
       String url;
       final muxPlaybackId = widget.item['mux_playback_id']?.toString();
@@ -668,6 +675,9 @@ class _ShortVideoPageState extends State<_ShortVideoPage> with WidgetsBindingObs
     final controller=player;
     return Stack(fit:StackFit.expand,children:[
       Container(color:Colors.black),
+      if(controller==null&&thumbnailUrl!=null)
+        Positioned.fill(child: Image.network(thumbnailUrl!,fit:BoxFit.cover,
+          errorBuilder:(_,__,___)=>const SizedBox.shrink())),
       if(controller!=null&&controller.value.isInitialized)
         GestureDetector(onTap:()=>setState(()=>controller.value.isPlaying?controller.pause():controller.play()),
           child:Center(child:AspectRatio(aspectRatio:controller.value.aspectRatio,child:VideoPlayer(controller)))),
