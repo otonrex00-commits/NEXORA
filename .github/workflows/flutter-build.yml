@@ -13,7 +13,7 @@ on:
       - 'supabase/functions/**'
       - '.github/workflows/flutter-build.yml'
   push:
-    branches: [main, stability-security-hardening]
+    branches: [main, stability-security-hardening, scale-readiness-audit]
     paths:
       - 'app/**'
       - 'supabase/functions/**'
