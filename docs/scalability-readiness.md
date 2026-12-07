@@ -24,6 +24,19 @@ Keep one primary relational database initially. Split services or introduce anot
 5. The bootstrap Edge Function uses the service-role key only after validating the caller's Supabase session. Keep every service-role operation narrowly scoped to the authenticated user's ID and never expose the service-role key to clients.
 6. The current CI run associated with the hardening commit is successful for the configured checks. CI builds and widget tests do not establish real-device reliability or production-scale capacity.
 
+## Additional query and realtime findings
+
+A focused read of the Flutter query paths found several bounded reads and a few paths that need redesign before high-volume use:
+
+- Pulse feed reads cap public and follower post queries at 40 each, then merge in memory and retain 40. Story reads cap at 30. These are bounded, but there is no cursor-based next-page flow in this screen yet.
+- Stream video reads cap each visibility query at 40. The current follow list is fetched without a limit and is then used in an `IN` filter; this needs a bounded/follow-graph-aware query strategy as account graphs grow.
+- Conversation inbox reads cap at 50. The live message stream is ordered but has no visible history window or cursor boundary, so a long-lived conversation can grow the realtime payload and client memory without bound.
+- Comment streams are also ordered without a visible limit or pagination boundary.
+- Message reactions and read receipts are fetched from nested per-message `FutureBuilder` queries, creating an N+1 request pattern as message history grows.
+- Conversation member lookup and post-comment count reads are not visibly bounded in the inspected paths.
+
+Do not add a superficial `.limit()` to a live message stream as the final fix: implement an initial newest-message page, cursor-based older-history loading, and a realtime subscription that only merges new/changed rows into the bounded in-memory window. Batch reaction/receipt reads per visible message page. Apply the same cursor approach to comments and feed continuation.
+
 ## Architecture rules
 
 - Supabase Postgres remains the source of truth for users, identities, relationships, posts, messages, entitlements, and wallet ledger records.
@@ -58,7 +71,7 @@ Keep one primary relational database initially. Split services or introduce anot
 
 ### Phase 2 — Prepare application paths for growth
 
-- Verify cursor pagination and bounded result sizes across every feed and message list.
+- Verify cursor pagination and bounded result sizes across every feed and message list. Prioritize the unbounded message/comment realtime streams, unbounded follow-list reads, and per-message reaction/receipt N+1 reads identified above.
 - Add server-side rate limits, per-user upload quotas, storage limits, and abuse controls. The upload endpoint still needs a durable quota/rate-limit implementation before public launch; CORS is not an abuse-control mechanism.
 - Add idempotency keys to payments, wallet ledger mutations, and retryable creation workflows.
 - Add webhook event deduplication, replay visibility, and dead-letter handling.
