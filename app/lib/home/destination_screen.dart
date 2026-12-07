@@ -113,6 +113,7 @@ class _DestinationScreenState extends State<DestinationScreen> {
   String? error;
   List<Map<String, dynamic>> rows = [];
   final Set<String> followedIds = {};
+  final Set<String> pendingFollowRequestIds = {};
   final composer = TextEditingController();
   final ImagePicker _picker = ImagePicker();
   XFile? _postImage;
@@ -436,17 +437,28 @@ class _DestinationScreenState extends State<DestinationScreen> {
 
   Future<void> toggleFollow(String targetUserId) async {
     final me = db.auth.currentUser!.id;
-    if (targetUserId == me) return;
+    if (targetUserId == me || pendingFollowRequestIds.contains(targetUserId)) return;
     try {
       if (followedIds.contains(targetUserId)) {
         await db.from('follows').delete()
           .eq('follower_user_id', me).eq('followed_user_id', targetUserId);
         followedIds.remove(targetUserId);
       } else {
-        await db.from('follows').insert({
-          'follower_user_id': me, 'followed_user_id': targetUserId,
-        });
-        followedIds.add(targetUserId);
+        final profile = await db.from('profiles').select('account_private')
+          .eq('id', targetUserId).maybeSingle();
+        if (profile?['account_private'] == true) {
+          await db.from('follow_requests').insert({
+            'requester_user_id': me,
+            'target_user_id': targetUserId,
+            'status': 'pending',
+          });
+          pendingFollowRequestIds.add(targetUserId);
+        } else {
+          await db.from('follows').insert({
+            'follower_user_id': me, 'followed_user_id': targetUserId,
+          });
+          followedIds.add(targetUserId);
+        }
       }
       if (mounted) setState(() {});
     } catch (e) {
@@ -816,7 +828,7 @@ class _DestinationScreenState extends State<DestinationScreen> {
               if (row['author_user_id'] != db.auth.currentUser!.id) ...[
                 TextButton(
                   onPressed: () => toggleFollow(row['author_user_id'].toString()),
-                  child: Text(followedIds.contains(row['author_user_id'].toString()) ? 'Following' : 'Follow'),
+                  child: Text(followedIds.contains(row['author_user_id'].toString()) ? 'Following' : pendingFollowRequestIds.contains(row['author_user_id'].toString()) ? 'Requested' : 'Follow'),
                 ),
                 PopupMenuButton<String>(
                   tooltip: 'Member actions',
