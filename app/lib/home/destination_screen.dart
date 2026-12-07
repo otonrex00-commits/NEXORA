@@ -2200,6 +2200,7 @@ class _ConversationScreenState extends State<ConversationScreen> {
               builder: (context, stats) {
                 final reactionCounts = <String, Map<String, int>>{};
                 final seenMessageIds = <String>{};
+                const glyphs = {'like':'👍','love':'❤️','laugh':'😂','wow':'😮','sad':'😢','celebrate':'🎉'};
                 if (stats.hasData) {
                   for (final row in List<Map<String, dynamic>>.from(stats.data![0])) {
                     final messageId = row['message_id'].toString();
@@ -2324,7 +2325,7 @@ class _ConversationScreenState extends State<ConversationScreen> {
                           child: Wrap(spacing: 4, children: (reactionCounts[item['id'].toString()]!).entries.map((entry) =>
                             Chip(
                               visualDensity: VisualDensity.compact,
-                              label: Text('${const {'like':'👍','love':'❤️','laugh':'😂','wow':'😮','sad':'😢','celebrate':'🎉'}[entry.key] ?? '👍'} ${entry.value}',
+                              label: Text('${glyphs[entry.key] ?? '👍'} ${entry.value}',
                                 style: const TextStyle(fontSize: 11)),
                             )).toList()),
                         ),
