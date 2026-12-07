@@ -37,9 +37,13 @@ class _ArcadeScreenState extends State<ArcadeScreen> {
     _challengeScoreSubmitted = true;
     try {
       final result = await OnlineGamesService().submitScore(challengeId: id, score: score);
-      if (mounted) setState(() => _challengeMessage = result == 'completed'
-          ? 'Challenge completed. Your rewards are synced.'
-          : 'Score saved. Waiting for your friend to finish.');
+      if (mounted) {
+        final message = result == 'completed'
+            ? 'Challenge completed. Your rewards are synced.'
+            : 'Score saved. Waiting for your friend to finish.';
+        setState(() => _challengeMessage = message);
+        ScaffoldMessenger.of(context).showSnackBar(SnackBar(content: Text(message)));
+      }
     } catch (e) {
       _challengeScoreSubmitted = false;
       if (mounted) setState(() => _challengeMessage = 'Score could not sync: $e');
