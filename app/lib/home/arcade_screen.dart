@@ -1,11 +1,13 @@
 import 'dart:math';
 import 'package:material_ui/material_ui.dart';
+import '../services/online_games_service.dart';
 
 enum _Mode { hub, duel, match, blast, words }
 
 class ArcadeScreen extends StatefulWidget {
-  const ArcadeScreen({super.key, this.initialGame});
+  const ArcadeScreen({super.key, this.initialGame, this.challengeId});
   final String? initialGame;
+  final String? challengeId;
   @override
   State<ArcadeScreen> createState() => _ArcadeScreenState();
 }
@@ -29,6 +31,21 @@ class _ArcadeScreenState extends State<ArcadeScreen> {
   final Random _random = Random();
   _Mode _mode = _Mode.hub;
 
+  Future<void> _submitChallengeScore(int score) async {
+    final id = widget.challengeId;
+    if (id == null || _challengeScoreSubmitted) return;
+    _challengeScoreSubmitted = true;
+    try {
+      final result = await OnlineGamesService().submitScore(challengeId: id, score: score);
+      if (mounted) setState(() => _challengeMessage = result == 'completed'
+          ? 'Challenge completed. Your rewards are synced.'
+          : 'Score saved. Waiting for your friend to finish.');
+    } catch (e) {
+      _challengeScoreSubmitted = false;
+      if (mounted) setState(() => _challengeMessage = 'Score could not sync: $e');
+    }
+  }
+
   // Tic-tac-toe
   List<String?> _cells = List<String?>.filled(9, null);
   String _turn = 'X';
@@ -44,7 +61,9 @@ class _ArcadeScreenState extends State<ArcadeScreen> {
   int _blastScore = 0, _blastMoves = 18;
 
   // Word game
-  int _wordIndex = 0, _wordScore = 0, _wordStreak = 0;
+  int _wordIndex = 0, _wordScore = 0, _wordStreak = 0, _wordRoundsPlayed = 0;
+  bool _challengeScoreSubmitted = false;
+  String? _challengeMessage;
   String? _wordFeedback;
 
   @override
@@ -118,6 +137,7 @@ class _ArcadeScreenState extends State<ArcadeScreen> {
         }
       }
     });
+    if (_winner != null) _submitChallengeScore(_winner == 'X' ? 1 : 0);
   }
 
   int? _bestMove() {
@@ -240,6 +260,7 @@ class _ArcadeScreenState extends State<ArcadeScreen> {
       }
       _matchLevel = (_matchScore ~/ 500) + 1;
     });
+    if (_matchMoves == 0) _submitChallengeScore(_matchScore);
   }
 
   void _resetMatch() {
@@ -284,6 +305,7 @@ class _ArcadeScreenState extends State<ArcadeScreen> {
       for (final cell in group) { _blast[cell] = -1; }
       _drop(_blast);
     });
+    if (_blastMoves == 0) _submitChallengeScore(_blastScore);
   }
 
   void _resetBlast() {
@@ -306,11 +328,13 @@ class _ArcadeScreenState extends State<ArcadeScreen> {
         _wordFeedback = 'Not quite. The answer was ' + answer + '.';
       }
       _wordIndex = (_wordIndex + 1) % _words.length;
+      _wordRoundsPlayed++;
     });
+    if (_wordRoundsPlayed >= 5) _submitChallengeScore(_wordScore);
   }
 
   void _resetWords() => setState(() {
-    _wordIndex = 0; _wordScore = 0; _wordStreak = 0; _wordFeedback = null;
+    _wordIndex = 0; _wordScore = 0; _wordStreak = 0; _wordRoundsPlayed = 0; _wordFeedback = null;
   });
 
   @override
@@ -349,6 +373,9 @@ class _ArcadeScreenState extends State<ArcadeScreen> {
     return ListView(
       padding: const EdgeInsets.all(20),
       children: [
+        if (widget.challengeId != null && _challengeMessage != null)
+          Card(child: Padding(padding: const EdgeInsets.all(12),
+            child: Text(_challengeMessage!))),
         Text('Play. Compete. Improve.',
           style: Theme.of(context).textTheme.headlineSmall?.copyWith(fontWeight: FontWeight.w800)),
         const SizedBox(height: 6),
