@@ -1772,6 +1772,7 @@ class _ConversationScreenState extends State<ConversationScreen> {
       if (friendIds.isEmpty) throw Exception('No mutual friends from this chat are available.');
       final profiles = List<Map<String, dynamic>>.from(await db.from('profiles')
           .select('id,username,display_name').inFilter('id', friendIds));
+      if (profiles.isEmpty) throw Exception('Friend profiles are not available right now.');
       if (!mounted) return;
       String friendId = friendIds.first;
       String gameKey = 'nexora_match';
