@@ -3,7 +3,7 @@ name: NEXORA Flutter builds
 concurrency:
   group: nexora-flutter-${{ github.ref }}-${{ github.event_name }}
   cancel-in-progress: true
-# Re-run Android and iOS verification for the current auth and moderation changes
+# Validate online game challenges, synced rewards, and the existing Nexora app targets
 on:
   workflow_dispatch:
   pull_request:
