@@ -469,8 +469,17 @@ class _ShortVideoPageState extends State<_ShortVideoPage> with WidgetsBindingObs
       final controller = VideoPlayerController.networkUrl(Uri.parse(url));
       await controller.initialize();
       await controller.setLooping(true);
-      final profile = await db.from('profiles').select('display_name,username,account_private').eq('id', ownerId).maybeSingle();
       final uid = db.auth.currentUser!.id;
+      if (uid != ownerId) {
+        await db.from('short_video_views').upsert({
+          'short_video_id': id,
+          'viewer_user_id': uid,
+          'watched_seconds': 0,
+          'last_position_seconds': 0,
+          'updated_at': DateTime.now().toUtc().toIso8601String(),
+        }, onConflict: 'short_video_id,viewer_user_id');
+      }
+      final profile = await db.from('profiles').select('display_name,username,account_private').eq('id', ownerId).maybeSingle();
       final likeRows = await db.from('video_engagement').select('id')
         .eq('video_kind','short').eq('video_id',id).eq('reaction','like');
       final commentRows = await db.from('video_comments').select('id')
