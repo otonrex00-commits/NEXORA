@@ -1,10 +1,13 @@
 import 'dart:math';
 import 'package:material_ui/material_ui.dart';
+import '../services/online_games_service.dart';
 
 enum _Mode { hub, duel, match, blast, words }
 
 class ArcadeScreen extends StatefulWidget {
-  const ArcadeScreen({super.key});
+  const ArcadeScreen({super.key, this.initialGame, this.challengeId});
+  final String? initialGame;
+  final String? challengeId;
   @override
   State<ArcadeScreen> createState() => _ArcadeScreenState();
 }
@@ -28,6 +31,37 @@ class _ArcadeScreenState extends State<ArcadeScreen> {
   final Random _random = Random();
   _Mode _mode = _Mode.hub;
 
+  String get _gameKey => switch (_mode) {
+    _Mode.duel => 'duel',
+    _Mode.match => 'nexora_match',
+    _Mode.blast => 'blast',
+    _Mode.words => 'words',
+    _Mode.hub => 'nexora_match',
+  };
+
+  Future<void> _submitChallengeScore(int score) async {
+    if (_challengeScoreSubmitted) return;
+    _challengeScoreSubmitted = true;
+    try {
+      final service = OnlineGamesService();
+      final result = widget.challengeId == null
+          ? await service.submitSoloScore(gameKey: _gameKey, score: score)
+          : await service.submitScore(challengeId: widget.challengeId!, score: score);
+      if (mounted) {
+        final message = widget.challengeId == null
+            ? 'Your score is synced to your Nexora account.'
+            : result == 'completed'
+                ? 'Challenge completed. Your rewards are synced.'
+                : 'Score saved. Waiting for your friend to finish.';
+        setState(() => _challengeMessage = message);
+        ScaffoldMessenger.of(context).showSnackBar(SnackBar(content: Text(message)));
+      }
+    } catch (e) {
+      _challengeScoreSubmitted = false;
+      if (mounted) setState(() => _challengeMessage = 'Score could not sync: $e');
+    }
+  }
+
   // Tic-tac-toe
   List<String?> _cells = List<String?>.filled(9, null);
   String _turn = 'X';
@@ -43,12 +77,21 @@ class _ArcadeScreenState extends State<ArcadeScreen> {
   int _blastScore = 0, _blastMoves = 18;
 
   // Word game
-  int _wordIndex = 0, _wordScore = 0, _wordStreak = 0;
+  int _wordIndex = 0, _wordScore = 0, _wordStreak = 0, _wordRoundsPlayed = 0;
+  bool _challengeScoreSubmitted = false;
+  String? _challengeMessage;
   String? _wordFeedback;
 
   @override
   void initState() {
     super.initState();
+    _mode = switch (widget.initialGame) {
+      'duel' => _Mode.duel,
+      'nexora_match' => _Mode.match,
+      'blast' => _Mode.blast,
+      'words' => _Mode.words,
+      _ => _Mode.hub,
+    };
     _match = _newBoard();
     _blast = _newBoard();
   }
@@ -72,6 +115,7 @@ class _ArcadeScreenState extends State<ArcadeScreen> {
   };
 
   void _open(_Mode mode) => setState(() {
+    if (widget.challengeId == null) _challengeScoreSubmitted = false;
     _mode = mode;
     if (mode == _Mode.duel) _resetDuelBoard();
     if (mode == _Mode.match) _resetMatch();
@@ -110,6 +154,7 @@ class _ArcadeScreenState extends State<ArcadeScreen> {
         }
       }
     });
+    if (_winner != null) _submitChallengeScore(_winner == 'X' ? 3 : (_winner == 'draw' ? 1 : 0));
   }
 
   int? _bestMove() {
@@ -143,6 +188,7 @@ class _ArcadeScreenState extends State<ArcadeScreen> {
   }
 
   void _resetDuelBoard() {
+    if (widget.challengeId == null) _challengeScoreSubmitted = false;
     _cells = List<String?>.filled(9, null);
     _turn = 'X';
     _winner = null;
@@ -232,9 +278,11 @@ class _ArcadeScreenState extends State<ArcadeScreen> {
       }
       _matchLevel = (_matchScore ~/ 500) + 1;
     });
+    if (_matchMoves == 0) _submitChallengeScore(_matchScore);
   }
 
   void _resetMatch() {
+    if (widget.challengeId == null) _challengeScoreSubmitted = false;
     _match = _newBoard();
     _selected = null;
     _matchScore = 0;
@@ -276,9 +324,11 @@ class _ArcadeScreenState extends State<ArcadeScreen> {
       for (final cell in group) { _blast[cell] = -1; }
       _drop(_blast);
     });
+    if (_blastMoves == 0) _submitChallengeScore(_blastScore);
   }
 
   void _resetBlast() {
+    if (widget.challengeId == null) _challengeScoreSubmitted = false;
     _blast = _newBoard();
     _blastScore = 0;
     _blastMoves = 18;
@@ -298,11 +348,14 @@ class _ArcadeScreenState extends State<ArcadeScreen> {
         _wordFeedback = 'Not quite. The answer was ' + answer + '.';
       }
       _wordIndex = (_wordIndex + 1) % _words.length;
+      _wordRoundsPlayed++;
     });
+    if (_wordRoundsPlayed >= 5) _submitChallengeScore(_wordScore);
   }
 
   void _resetWords() => setState(() {
-    _wordIndex = 0; _wordScore = 0; _wordStreak = 0; _wordFeedback = null;
+    if (widget.challengeId == null) _challengeScoreSubmitted = false;
+    _wordIndex = 0; _wordScore = 0; _wordStreak = 0; _wordRoundsPlayed = 0; _wordFeedback = null;
   });
 
   @override
@@ -341,11 +394,16 @@ class _ArcadeScreenState extends State<ArcadeScreen> {
     return ListView(
       padding: const EdgeInsets.all(20),
       children: [
+        if (widget.challengeId != null && _challengeMessage != null)
+          Card(child: Padding(padding: const EdgeInsets.all(12),
+            child: Text(_challengeMessage!))),
         Text('Play. Compete. Improve.',
           style: Theme.of(context).textTheme.headlineSmall?.copyWith(fontWeight: FontWeight.w800)),
         const SizedBox(height: 6),
         Text('Quick games for a break, a challenge or a little practice.',
           style: TextStyle(color: muted)),
+        const SizedBox(height: 18),
+        const _OnlineGamesDashboard(),
         const SizedBox(height: 18),
         _gameCard(Icons.grid_3x3, 'DUEL', 'Tic-tac-toe against the computer or another person on this device.', () => _open(_Mode.duel)),
         _gameCard(Icons.extension_outlined, 'NEXORA MATCH', 'Swap adjacent tiles, clear matches and build your score.', () => _open(_Mode.match)),
@@ -380,7 +438,89 @@ class _ArcadeScreenState extends State<ArcadeScreen> {
     ),
   );
 
+  Future<void> _playOnlineDuelMove(String sessionId, int cell) async {
+    try {
+      await OnlineGamesService().makeDuelMove(sessionId: sessionId, cell: cell);
+    } catch (e) {
+      if (mounted) ScaffoldMessenger.of(context).showSnackBar(
+        SnackBar(content: Text(e.toString())));
+    }
+  }
+
+  Widget _onlineDuel() {
+    final userId = OnlineGamesService().currentUserId;
+    return StreamBuilder<List<Map<String, dynamic>>>(
+      stream: OnlineGamesService().watchDuelSession(widget.challengeId!),
+      builder: (context, snapshot) {
+        if (snapshot.hasError) return Center(child: Text('Live DUEL unavailable: ${snapshot.error}'));
+        if (!snapshot.hasData) return const Center(child: CircularProgressIndicator());
+        if (snapshot.data!.isEmpty) return const Center(
+          child: Padding(padding: EdgeInsets.all(24),
+            child: Text('Waiting for your friend to accept the DUEL invitation.')));
+        final session = snapshot.data!.first;
+        final board = List<int>.from(session['board'] as List);
+        final playerX = session['player_x'].toString();
+        final turn = session['current_turn'].toString();
+        final status = session['status'].toString();
+        final winner = session['winner_user_id']?.toString();
+        final isX = userId == playerX;
+        final myTurn = turn == userId;
+        final isDraw = status == 'completed' && winner == null;
+        final colors = Theme.of(context).colorScheme;
+        final lines = _lines;
+        return ListView(padding: const EdgeInsets.all(20), children: [
+          const Text('LIVE FRIEND DUEL', style: TextStyle(fontWeight: FontWeight.w800, letterSpacing: 1)),
+          const SizedBox(height: 8),
+          Text(status == 'completed'
+              ? (isDraw ? 'The game is a draw' : winner == userId ? 'You won' : 'Your friend won')
+              : myTurn ? 'Your turn' : 'Waiting for your friend',
+            textAlign: TextAlign.center,
+            style: Theme.of(context).textTheme.titleLarge?.copyWith(fontWeight: FontWeight.w800)),
+          const SizedBox(height: 8),
+          Text('You are Player ${isX ? 'X' : 'O'} · ${session['move_count']}/9 moves',
+            textAlign: TextAlign.center),
+          const SizedBox(height: 16),
+          GridView.builder(
+            shrinkWrap: true,
+            physics: const NeverScrollableScrollPhysics(),
+            gridDelegate: const SliverGridDelegateWithFixedCrossAxisCount(
+              crossAxisCount: 3, crossAxisSpacing: 8, mainAxisSpacing: 8),
+            itemCount: 9,
+            itemBuilder: (context, index) {
+              final mark = board[index] == 1 ? 'X' : board[index] == 2 ? 'O' : '';
+              final winning = winner != null && mark.isNotEmpty &&
+                lines.any((line) => line.contains(index) &&
+                  line.every((cell) => board[cell] == board[index]));
+              return FilledButton(
+                style: FilledButton.styleFrom(
+                  backgroundColor: winning ? colors.primaryContainer : colors.surfaceContainerHighest,
+                  foregroundColor: mark == 'X' ? colors.primary : colors.secondary,
+                  shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(14)),
+                ),
+                onPressed: status == 'active' && myTurn && board[index] == 0
+                    ? () => _playOnlineDuelMove(session['id'].toString(), index)
+                    : null,
+                child: Text(mark, style: const TextStyle(fontSize: 42, fontWeight: FontWeight.w800)),
+              );
+            },
+          ),
+          const SizedBox(height: 12),
+          Text('Moves sync live between both players. The server validates turns, records verified results and syncs rewards.',
+            textAlign: TextAlign.center,
+            style: Theme.of(context).textTheme.bodySmall),
+          if (status == 'completed')
+            FilledButton.icon(
+              onPressed: () => Navigator.of(context).pop(),
+              icon: const Icon(Icons.check),
+              label: const Text('Return to chat'),
+            ),
+        ]);
+      },
+    );
+  }
+
   Widget _duel() {
+    if (widget.challengeId != null) return _onlineDuel();
     final colors = Theme.of(context).colorScheme;
     final status = _winner == null
       ? (_turn == 'X' ? 'Your turn' : (_computer ? 'Computer turn' : "Player O's turn"))
@@ -536,4 +676,136 @@ class _ArcadeScreenState extends State<ArcadeScreen> {
     Text(label, style: TextStyle(color: Theme.of(context).colorScheme.onSurfaceVariant)),
     Text('$value', style: Theme.of(context).textTheme.titleLarge?.copyWith(fontWeight: FontWeight.w800)),
   ]);
+}
+
+
+class _OnlineGamesDashboard extends StatefulWidget {
+  const _OnlineGamesDashboard();
+
+  @override
+  State<_OnlineGamesDashboard> createState() => _OnlineGamesDashboardState();
+}
+
+class _OnlineGamesDashboardState extends State<_OnlineGamesDashboard> {
+  String _game = 'nexora_match';
+  String _scope = 'global';
+  bool _loading = true;
+  String? _error;
+  List<Map<String, dynamic>> _leaders = [];
+  int _rewardPoints = 0;
+
+  @override
+  void initState() {
+    super.initState();
+    _load();
+  }
+
+  Future<void> _load() async {
+    setState(() { _loading = true; _error = null; });
+    try {
+      final service = OnlineGamesService();
+      final results = await Future.wait<dynamic>([
+        service.leaderboard(gameKey: _game, scope: _scope, limit: 10),
+        service.rewardBalance(),
+      ]);
+      if (!mounted) return;
+      setState(() {
+        _leaders = List<Map<String, dynamic>>.from(results[0] as List);
+        _rewardPoints = results[1] as int;
+        _loading = false;
+      });
+    } catch (e) {
+      if (!mounted) return;
+      setState(() { _error = e.toString(); _loading = false; });
+    }
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    return Card(
+      child: Padding(
+        padding: const EdgeInsets.all(16),
+        child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
+          Row(children: [
+            const Expanded(child: Text('ONLINE GAMES', style: TextStyle(fontWeight: FontWeight.w800))),
+            IconButton(
+              tooltip: 'Refresh leaderboard',
+              onPressed: _loading ? null : _load,
+              icon: const Icon(Icons.refresh),
+            ),
+          ]),
+          Row(children: [
+            Expanded(child: DropdownButtonFormField<String>(
+              value: _game,
+              isExpanded: true,
+              decoration: const InputDecoration(labelText: 'Game'),
+              items: const [
+                DropdownMenuItem(value: 'duel', child: Text('DUEL')),
+                DropdownMenuItem(value: 'nexora_match', child: Text('NEXORA MATCH')),
+                DropdownMenuItem(value: 'blast', child: Text('BLAST')),
+                DropdownMenuItem(value: 'words', child: Text('WORDS')),
+              ],
+              onChanged: (value) {
+                if (value == null) return;
+                setState(() => _game = value);
+                _load();
+              },
+            )),
+            const SizedBox(width: 8),
+            Expanded(child: DropdownButtonFormField<String>(
+              value: _scope,
+              decoration: const InputDecoration(labelText: 'Ranking'),
+              items: const [
+                DropdownMenuItem(value: 'global', child: Text('Global')),
+                DropdownMenuItem(value: 'friends', child: Text('Friends')),
+              ],
+              onChanged: (value) {
+                if (value == null) return;
+                setState(() => _scope = value);
+                _load();
+              },
+            )),
+          ]),
+          const SizedBox(height: 12),
+          Row(children: [
+            const Icon(Icons.stars_outlined),
+            const SizedBox(width: 8),
+            Text('Synced reward points: $_rewardPoints',
+              style: const TextStyle(fontWeight: FontWeight.w700)),
+          ]),
+          const SizedBox(height: 10),
+          if (_loading)
+            const Center(child: Padding(
+              padding: EdgeInsets.all(12),
+              child: CircularProgressIndicator(),
+            ))
+          else if (_error != null)
+            Text('Online games are unavailable: $_error',
+              style: TextStyle(color: Theme.of(context).colorScheme.error))
+          else if (_leaders.isEmpty)
+            const Text('No scores have been synced yet.')
+          else
+            ..._leaders.asMap().entries.map((entry) {
+              final row = entry.value;
+              final name = row['display_name']?.toString().trim().isNotEmpty == true
+                  ? row['display_name'].toString()
+                  : '@${row['username'] ?? 'player'}';
+              final provisional = row['score_is_provisional'] == true;
+              return ListTile(
+                dense: true,
+                contentPadding: EdgeInsets.zero,
+                leading: CircleAvatar(child: Text('${entry.key + 1}')),
+                title: Text(name, maxLines: 1, overflow: TextOverflow.ellipsis),
+                subtitle: Text(provisional ? 'Provisional score' : 'Verified score'),
+                trailing: Text('${row['total_score'] ?? 0}',
+                  style: const TextStyle(fontWeight: FontWeight.w800)),
+              );
+            }),
+          const SizedBox(height: 4),
+          Text('Challenge scores are provisional until server-side gameplay verification is available.',
+            style: Theme.of(context).textTheme.bodySmall),
+        ]),
+      ),
+    );
+  }
 }
