@@ -701,7 +701,7 @@ class _OnlineGamesDashboardState extends State<_OnlineGamesDashboard> {
             Text('Online games are unavailable: $_error',
               style: TextStyle(color: Theme.of(context).colorScheme.error))
           else if (_leaders.isEmpty)
-            const Text('No completed friend challenges yet.')
+            const Text('No scores have been synced yet.')
           else
             ..._leaders.asMap().entries.map((entry) {
               final row = entry.value;
