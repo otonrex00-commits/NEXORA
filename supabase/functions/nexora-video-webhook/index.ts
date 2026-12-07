@@ -69,7 +69,7 @@ Deno.serve(async (req: Request) => {
         duration_seconds: Number.isFinite(duration) ? Math.max(0, Math.round(duration)) : null,
         processed_at: now,
         processing_error: null,
-        status: "processing",
+        status: "ready",
       };
       const { data: fullVideo, error: fullError } = await supabase.from("video_library_items")
         .update(update).eq("mux_asset_id", assetId).select("id").maybeSingle();
@@ -84,6 +84,7 @@ Deno.serve(async (req: Request) => {
             mux_playback_id: playbackId,
             duration_seconds: Number.isFinite(duration) ? Math.max(0, Math.round(duration)) : null,
             processing_error: null,
+            status: "ready",
           })
           .eq("mux_asset_id", assetId).select("id").maybeSingle();
         if (shortError) throw shortError;

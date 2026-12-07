@@ -1,4 +1,5 @@
 import 'package:material_ui/material_ui.dart';
+import 'nexora_keyboard.dart';
 import 'package:supabase_flutter/supabase_flutter.dart';
 import 'public_profile_screen.dart';
 
@@ -62,7 +63,7 @@ class _NexoraSearchScreenState extends State<NexoraSearchScreen> {
   Widget build(BuildContext context) => Scaffold(
     appBar: AppBar(title: const Text('Search NEXORA')),
     body: Column(children: [
-      Padding(padding: const EdgeInsets.fromLTRB(16, 12, 16, 8), child: TextField(
+      Padding(padding: const EdgeInsets.fromLTRB(16, 12, 16, 8), child: NexoraInputField(
         controller: controller, autofocus: true, textInputAction: TextInputAction.search,
         onSubmitted: search, onChanged: (value) { if (value.length >= 2) search(value); },
         decoration: InputDecoration(

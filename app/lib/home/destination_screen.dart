@@ -1,7 +1,6 @@
 import 'dart:async';
 import 'dart:typed_data';
 
-import 'package:flutter/foundation.dart' show defaultTargetPlatform, TargetPlatform;
 import 'package:image_picker/image_picker.dart';
 import 'package:just_audio/just_audio.dart';
 import 'package:material_ui/material_ui.dart';
@@ -56,7 +55,7 @@ Future<void> reportNexoraContent(
             onChanged: (value) => refresh(() => reason = value ?? 'other'),
           ),
           const SizedBox(height: 12),
-          TextField(
+          NexoraInputField(
             controller: details,
             minLines: 2,
             maxLines: 4,
@@ -753,7 +752,7 @@ class _DestinationScreenState extends State<DestinationScreen> {
     child: Padding(
       padding: const EdgeInsets.all(14),
       child: Column(children: [
-        TextField(controller: composer, minLines: 1, maxLines: 4,
+        NexoraInputField(controller: composer, minLines: 1, maxLines: 4,
           decoration: InputDecoration(hintText: hint, border: InputBorder.none)),
         if (_postImage != null) ...[
           const SizedBox(height: 8),
@@ -1282,8 +1281,6 @@ class _ConversationScreenState extends State<ConversationScreen> {
   bool recording = false;
   bool _viewOnceAttachment = false;
   Map<String, dynamic>? _replyTo;
-  bool _showNexoraKeyboard = false;
-  bool get _useNexoraKeyboard => defaultTargetPlatform == TargetPlatform.android || defaultTargetPlatform == TargetPlatform.iOS;
   String? error;
   final Set<String> _receiptedMessageIds = {};
   final AudioRecorder recorder = AudioRecorder();
@@ -1439,7 +1436,7 @@ class _ConversationScreenState extends State<ConversationScreen> {
       context: context,
       builder: (ctx) => AlertDialog(
         title: const Text('Add people to group'),
-        content: TextField(
+        content: NexoraInputField(
           controller: controller,
           minLines: 1,
           maxLines: 4,
@@ -1522,7 +1519,7 @@ class _ConversationScreenState extends State<ConversationScreen> {
     final controller = TextEditingController(text: item['body'].toString());
     final edited = await showDialog<String>(context: context, builder: (ctx) => AlertDialog(
       title: const Text('Edit message'),
-      content: TextField(controller: controller, autofocus: true, minLines: 1, maxLines: 5),
+      content: NexoraInputField(controller: controller, autofocus: true, minLines: 1, maxLines: 5),
       actions: [
         TextButton(onPressed: () => Navigator.pop(ctx), child: const Text('Cancel')),
         FilledButton(onPressed: () => Navigator.pop(ctx, controller.text.trim()), child: const Text('Save')),
@@ -1750,7 +1747,8 @@ class _ConversationScreenState extends State<ConversationScreen> {
   }
 
   void _setReply(Map<String, dynamic> item) {
-    setState(() { _replyTo = item; _showNexoraKeyboard = true; });
+    setState(() => _replyTo = item);
+    NexoraKeyboardManager.show(NexoraKeyboardTarget(controller: message));
   }
 
   Future<void> _showAttachmentMenu() async {
@@ -2020,10 +2018,8 @@ class _ConversationScreenState extends State<ConversationScreen> {
               icon: const Icon(Icons.add),
             ),
             const SizedBox(width: 6),
-            Expanded(child: TextField(
+            Expanded(child: NexoraInputField(
               controller: message,
-              readOnly: _useNexoraKeyboard,
-              onTap: _useNexoraKeyboard ? () => setState(() => _showNexoraKeyboard = true) : null,
               minLines: 1,
               maxLines: 4,
               decoration: const InputDecoration(hintText: 'Write a message', border: OutlineInputBorder()),
@@ -2038,8 +2034,6 @@ class _ConversationScreenState extends State<ConversationScreen> {
             const SizedBox(width: 4),
             IconButton.filled(onPressed: sending ? null : send, icon: const Icon(Icons.send)),
           ]))),
-        if (_useNexoraKeyboard && _showNexoraKeyboard)
-          NexoraKeyboard(controller: message, onDone: () => setState(() => _showNexoraKeyboard = false)),
       ]),
     );
   }
@@ -2369,7 +2363,7 @@ class _PostCommentsScreenState extends State<PostCommentsScreen> {
         })),
       if (error != null) Padding(padding: const EdgeInsets.all(8), child: Text(error!, style: const TextStyle(color: Colors.redAccent))),
       SafeArea(top: false, child: Padding(padding: const EdgeInsets.all(12), child: Row(children: [
-        Expanded(child: TextField(controller: input, decoration: const InputDecoration(hintText: 'Write a comment', border: OutlineInputBorder()))),
+        Expanded(child: NexoraInputField(controller: input, decoration: const InputDecoration(hintText: 'Write a comment', border: OutlineInputBorder()))),
         const SizedBox(width: 8),
         IconButton.filled(onPressed: sending ? null : send, icon: const Icon(Icons.send)),
       ]))),

@@ -1,5 +1,6 @@
 import 'package:material_ui/material_ui.dart';
 import 'package:supabase_flutter/supabase_flutter.dart';
+import '../home/nexora_keyboard.dart';
 
 class PhoneAuthScreen extends StatefulWidget {
   const PhoneAuthScreen({super.key});
@@ -47,6 +48,7 @@ class _PhoneAuthScreenState extends State<PhoneAuthScreen> {
 
   Future<void> submitCredentials() async {
     FocusScope.of(context).unfocus();
+    NexoraKeyboardManager.hide();
     setState(() {
       busy = true;
       errorText = null;
@@ -80,11 +82,6 @@ class _PhoneAuthScreenState extends State<PhoneAuthScreen> {
         } else {
           await Supabase.instance.client.functions.invoke('nexora-bootstrap');
         }
-      } else if (value.toLowerCase() == 'autonre') {
-        await auth.signInWithPassword(
-          email: 'autonre@nexora-admin.invalid',
-          password: password.text,
-        );
       } else {
         if (value.contains('@')) {
           await auth.signInWithPassword(
@@ -159,7 +156,7 @@ class _PhoneAuthScreenState extends State<PhoneAuthScreen> {
                     style: theme.textTheme.headlineSmall,
                   ),
                   const SizedBox(height: 22),
-                  TextField(
+                  NexoraInputField(
                     controller: identifier,
                     keyboardType: TextInputType.emailAddress,
                     textInputAction: TextInputAction.next,
@@ -175,7 +172,7 @@ class _PhoneAuthScreenState extends State<PhoneAuthScreen> {
                     ),
                   ),
                   const SizedBox(height: 14),
-                  TextField(
+                  NexoraInputField(
                     controller: password,
                     obscureText: obscurePassword,
                     textInputAction: TextInputAction.done,

@@ -1,4 +1,5 @@
 import 'package:material_ui/material_ui.dart';
+import 'nexora_keyboard.dart';
 import 'package:image_picker/image_picker.dart';
 import 'package:supabase_flutter/supabase_flutter.dart';
 import 'public_profile_screen.dart';
@@ -202,11 +203,11 @@ class _ProfileScreenState extends State<ProfileScreen> {
         ),
       ])),
       const SizedBox(height: 20),
-      TextField(controller: displayName, decoration: const InputDecoration(labelText: 'Display name', border: OutlineInputBorder())),
+      NexoraInputField(controller: displayName, decoration: const InputDecoration(labelText: 'Display name', border: OutlineInputBorder())),
       const SizedBox(height: 12),
-      TextField(controller: username, decoration: const InputDecoration(labelText: 'Username', prefixText: '@', border: OutlineInputBorder())),
+      NexoraInputField(controller: username, decoration: const InputDecoration(labelText: 'Username', prefixText: '@', border: OutlineInputBorder())),
       const SizedBox(height: 12),
-      TextField(controller: bio, minLines: 3, maxLines: 4, maxLength: 160,
+      NexoraInputField(controller: bio, minLines: 3, maxLines: 4, maxLength: 160,
         decoration: const InputDecoration(labelText: 'Bio', border: OutlineInputBorder())),
       const SizedBox(height: 14),
       FilledButton(onPressed: saving ? null : save, child: Text(saving ? 'Saving...' : 'Save profile')),

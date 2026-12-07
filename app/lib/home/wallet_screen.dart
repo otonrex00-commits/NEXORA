@@ -1,4 +1,5 @@
 import 'dart:convert';
+import 'nexora_keyboard.dart';
 
 import 'package:flutter/services.dart';
 import 'package:http/http.dart' as http;
@@ -306,7 +307,7 @@ class _WalletScreenState extends State<WalletScreen> {
                   style: Theme.of(context).textTheme.bodyMedium),
                 const SizedBox(height: 24),
                 if (isSetup) ...[
-                  TextField(
+                  NexoraInputField(
                     controller: _password,
                     obscureText: !_showPassword,
                     autofillHints: const [AutofillHints.newPassword],
@@ -320,7 +321,7 @@ class _WalletScreenState extends State<WalletScreen> {
                     ),
                   ),
                   const SizedBox(height: 14),
-                  TextField(
+                  NexoraInputField(
                     controller: _confirmPassword,
                     obscureText: true,
                     decoration: const InputDecoration(labelText: 'Confirm wallet password'),
@@ -348,7 +349,7 @@ class _WalletScreenState extends State<WalletScreen> {
                     child: Text(_savingPassword ? 'Securing wallet…' : 'Create wallet password'),
                   ),
                 ] else ...[
-                  TextField(
+                  NexoraInputField(
                     controller: _unlockPassword,
                     obscureText: true,
                     autofillHints: const [AutofillHints.password],

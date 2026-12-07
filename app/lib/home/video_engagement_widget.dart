@@ -1,4 +1,5 @@
 import 'package:material_ui/material_ui.dart';
+import 'nexora_keyboard.dart';
 import 'package:supabase_flutter/supabase_flutter.dart';
 
 class VideoEngagementWidget extends StatefulWidget {
@@ -128,7 +129,7 @@ class _VideoEngagementWidgetState extends State<VideoEngagementWidget> {
                   subtitle: Text(item['body'].toString()),
                 )).toList())),
             Row(children: [
-              Expanded(child: TextField(controller: composer, minLines: 1, maxLines: 3,
+              Expanded(child: NexoraInputField(controller: composer, minLines: 1, maxLines: 3,
                 decoration: const InputDecoration(hintText: 'Write a comment...', border: OutlineInputBorder()))),
               const SizedBox(width: 8),
               IconButton.filled(onPressed: () async {

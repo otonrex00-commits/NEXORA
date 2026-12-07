@@ -1,15 +1,22 @@
 name: NEXORA Flutter builds
 
 concurrency:
-  group: nexora-flutter-${{ github.ref }}
+  group: nexora-flutter-${{ github.ref }}-${{ github.event_name }}
   cancel-in-progress: true
 # Re-run Android and iOS verification for the current auth and moderation changes
 on:
   workflow_dispatch:
-  push:
-    branches: [main]
+  pull_request:
+    branches: [main, stability-security-hardening]
     paths:
       - 'app/**'
+      - 'supabase/functions/**'
+      - '.github/workflows/flutter-build.yml'
+  push:
+    branches: [main, stability-security-hardening, games-upgrade]
+    paths:
+      - 'app/**'
+      - 'supabase/functions/**'
       - '.github/workflows/flutter-build.yml'
 
 jobs:
@@ -236,3 +243,13 @@ jobs:
         with:
           name: nexora-web-build
           path: app/build/web/
+
+  edge-functions:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: denoland/setup-deno@v2
+        with:
+          deno-version: v2.x
+      - name: Type-check Supabase Edge Functions
+        run: deno check supabase/functions/*/index.ts

@@ -1,4 +1,5 @@
 import 'dart:convert';
+import 'nexora_keyboard.dart';
 import 'package:flutter/foundation.dart' show kIsWeb;
 import 'package:material_ui/material_ui.dart';
 import 'package:image_picker/image_picker.dart';
@@ -215,7 +216,7 @@ class _ShortsScreenState extends State<ShortsScreen> {
               mainAxisSize: MainAxisSize.min,
               crossAxisAlignment: CrossAxisAlignment.start,
               children: [
-                TextField(
+                NexoraInputField(
                   controller: caption,
                   minLines: 2,
                   maxLines: 4,
@@ -546,7 +547,7 @@ class _ShortVideoPageState extends State<_ShortVideoPage> with WidgetsBindingObs
             title:const Text('NEXORA member'),subtitle:Text(row['body'].toString()),
           )).toList())),
           Row(children:[
-            Expanded(child:TextField(controller:composer,minLines:1,maxLines:3,decoration:const InputDecoration(hintText:'Add a comment',border:OutlineInputBorder()))),
+            Expanded(child:NexoraInputField(controller:composer,minLines:1,maxLines:3,decoration:const InputDecoration(hintText:'Add a comment',border:OutlineInputBorder()))),
             IconButton.filled(onPressed:()async{
               final body=composer.text.trim(); if(body.isEmpty)return;
               try{

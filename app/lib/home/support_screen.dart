@@ -1,4 +1,5 @@
 import 'package:material_ui/material_ui.dart';
+import 'nexora_keyboard.dart';
 import 'package:supabase_flutter/supabase_flutter.dart';
 
 class SupportScreen extends StatefulWidget {
@@ -56,7 +57,7 @@ class _SupportScreenState extends State<SupportScreen> {
       context: context,
       builder: (ctx) => AlertDialog(
         title: const Text('Reply to support'),
-        content: TextField(
+        content: NexoraInputField(
           controller: controller,
           minLines: 3,
           maxLines: 6,
@@ -144,11 +145,11 @@ class _SupportScreenState extends State<SupportScreen> {
           onChanged: (value) => setState(() => category = value ?? 'general'),
         ),
         const SizedBox(height: 12),
-        TextField(controller: subject, maxLength: 160,
+        NexoraInputField(controller: subject, maxLength: 160,
           decoration: const InputDecoration(labelText: 'Subject',
             border: OutlineInputBorder())),
         const SizedBox(height: 12),
-        TextField(controller: description, minLines: 4, maxLines: 8,
+        NexoraInputField(controller: description, minLines: 4, maxLines: 8,
           maxLength: 10000,
           decoration: const InputDecoration(labelText: 'Describe the issue',
             alignLabelWithHint: true, border: OutlineInputBorder())),

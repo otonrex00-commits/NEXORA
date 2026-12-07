@@ -1,4 +1,5 @@
 import 'package:material_ui/material_ui.dart';
+import 'nexora_keyboard.dart';
 import 'package:supabase_flutter/supabase_flutter.dart';
 
 class EventsScreen extends StatefulWidget {
@@ -95,9 +96,9 @@ class _EventsScreenState extends State<EventsScreen> {
       const Divider(height: 32),
       const Text('Create an event', style: TextStyle(fontSize: 17, fontWeight: FontWeight.w700)),
       const SizedBox(height: 12),
-      TextField(controller: title, decoration: const InputDecoration(labelText: 'Event title', border: OutlineInputBorder())),
+      NexoraInputField(controller: title, decoration: const InputDecoration(labelText: 'Event title', border: OutlineInputBorder())),
       const SizedBox(height: 10),
-      TextField(controller: description, minLines: 2, maxLines: 4, decoration: const InputDecoration(labelText: 'Description', border: OutlineInputBorder())),
+      NexoraInputField(controller: description, minLines: 2, maxLines: 4, decoration: const InputDecoration(labelText: 'Description', border: OutlineInputBorder())),
       const SizedBox(height: 10),
       OutlinedButton.icon(onPressed: chooseDate, icon: const Icon(Icons.calendar_month), label: Text(dateLabel(startsAt))),
       const SizedBox(height: 10),
