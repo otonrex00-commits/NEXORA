@@ -167,7 +167,7 @@ class _ProfilePrivacyScreenState extends State<ProfilePrivacyScreen> {
           ], selected: {feed}, onSelectionChanged: (v) => setState(() => feed = v.first),
         ),
         const SizedBox(height: 6),
-        Text('For You currently uses the public feed until personalized ranking is enabled.',
+        Text('For You ranks recent posts using engagement and recency, with a boost for accounts you follow. Latest stays chronological.',
           style: TextStyle(fontSize: 12, color: Theme.of(context).colorScheme.onSurfaceVariant)),
         const SizedBox(height: 24),
         const Text('Pinned posts', style: TextStyle(fontSize: 19, fontWeight: FontWeight.w800)),
