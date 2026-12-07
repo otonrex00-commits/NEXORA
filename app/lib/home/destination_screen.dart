@@ -1,3 +1,4 @@
+import 'dart:convert';
 import 'dart:async';
 import 'dart:typed_data';
 
@@ -1751,6 +1752,124 @@ class _ConversationScreenState extends State<ConversationScreen> {
     NexoraKeyboardManager.show(NexoraKeyboardTarget(controller: message));
   }
 
+  Future<void> _startChatGameChallenge() async {
+    final me = db.auth.currentUser!.id;
+    try {
+      final members = await db.from('conversation_members').select('user_id')
+          .eq('conversation_id', widget.conversationId);
+      final memberIds = List<Map<String, dynamic>>.from(members)
+          .map((r) => r['user_id'].toString()).where((id) => id != me).toSet().toList();
+      if (memberIds.isEmpty) throw Exception('There are no other people in this chat.');
+      final outgoing = await db.from('follows').select('followed_user_id')
+          .eq('follower_user_id', me).inFilter('followed_user_id', memberIds);
+      final followed = List<Map<String, dynamic>>.from(outgoing)
+          .map((r) => r['followed_user_id'].toString()).toList();
+      if (followed.isEmpty) throw Exception('You can challenge mutual friends in this chat only.');
+      final incoming = await db.from('follows').select('follower_user_id')
+          .eq('followed_user_id', me).inFilter('follower_user_id', followed);
+      final friendIds = List<Map<String, dynamic>>.from(incoming)
+          .map((r) => r['follower_user_id'].toString()).toList();
+      if (friendIds.isEmpty) throw Exception('No mutual friends from this chat are available.');
+      final profiles = List<Map<String, dynamic>>.from(await db.from('profiles')
+          .select('id,username,display_name').inFilter('id', friendIds));
+      if (!mounted) return;
+      String friendId = friendIds.first;
+      String gameKey = 'nexora_match';
+      final send = await showDialog<bool>(context: context, builder: (ctx) =>
+        StatefulBuilder(builder: (ctx, refresh) => AlertDialog(
+          title: const Text('Challenge a friend'),
+          content: Column(mainAxisSize: MainAxisSize.min, children: [
+            DropdownButtonFormField<String>(
+              value: friendId,
+              decoration: const InputDecoration(labelText: 'Friend'),
+              items: profiles.map((p) => DropdownMenuItem<String>(
+                value: p['id'].toString(),
+                child: Text((p['display_name']?.toString().trim().isNotEmpty == true)
+                  ? p['display_name'].toString() : '@${p['username']}'),
+              )).toList(),
+              onChanged: (v) => refresh(() => friendId = v ?? friendId),
+            ),
+            const SizedBox(height: 12),
+            DropdownButtonFormField<String>(
+              value: gameKey,
+              decoration: const InputDecoration(labelText: 'Game'),
+              items: const [
+                DropdownMenuItem(value: 'duel', child: Text('DUEL')),
+                DropdownMenuItem(value: 'nexora_match', child: Text('NEXORA MATCH')),
+                DropdownMenuItem(value: 'blast', child: Text('BLAST')),
+                DropdownMenuItem(value: 'words', child: Text('WORDS')),
+              ],
+              onChanged: (v) => refresh(() => gameKey = v ?? gameKey),
+            ),
+          ]),
+          actions: [
+            TextButton(onPressed: () => Navigator.pop(ctx, false), child: const Text('Cancel')),
+            FilledButton(onPressed: () => Navigator.pop(ctx, true), child: const Text('Send challenge')),
+          ],
+        )));
+      if (send != true) return;
+      await db.rpc('create_game_challenge', params: {
+        'p_opponent_user_id': friendId,
+        'p_game_key': gameKey,
+        'p_conversation_id': widget.conversationId,
+      });
+      if (mounted) ScaffoldMessenger.of(context).showSnackBar(
+        const SnackBar(content: Text('Game challenge sent in this chat.')));
+    } catch (e) {
+      if (mounted) setState(() => error = e.toString());
+    }
+  }
+
+  Future<void> _respondToChatChallenge(String id, bool accept) async {
+    try {
+      await db.rpc('respond_game_challenge', params: {
+        'p_challenge_id': id, 'p_accept': accept,
+      });
+      if (!mounted) return;
+      ScaffoldMessenger.of(context).showSnackBar(SnackBar(
+        content: Text(accept ? 'Challenge accepted. Open Arcade to play.' : 'Challenge declined.')));
+      if (accept) Navigator.of(context).push(MaterialPageRoute<void>(
+        builder: (_) => const ArcadeScreen()));
+    } catch (e) {
+      if (mounted) ScaffoldMessenger.of(context).showSnackBar(
+        SnackBar(content: Text('Unable to respond: $e')));
+    }
+  }
+
+  Widget _gameInviteMessage(Map<String, dynamic> item, bool mine) {
+    Map<String, dynamic> data = {};
+    try {
+      final decoded = jsonDecode(item['body'].toString());
+      if (decoded is Map) data = Map<String, dynamic>.from(decoded);
+    } catch (_) {}
+    final id = data['challenge_id']?.toString();
+    final game = switch (data['game_key']?.toString()) {
+      'duel' => 'DUEL',
+      'nexora_match' => 'NEXORA MATCH',
+      'blast' => 'BLAST',
+      'words' => 'WORDS',
+      _ => 'NEXORA game',
+    };
+    return Card(margin: EdgeInsets.zero, child: Padding(
+      padding: const EdgeInsets.all(12),
+      child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
+        const Row(children: [Icon(Icons.sports_esports_outlined), SizedBox(width: 8),
+          Text('GAME CHALLENGE', style: TextStyle(fontWeight: FontWeight.w800))]),
+        const SizedBox(height: 6),
+        Text('$game · ${mine ? 'You sent a challenge' : 'You have been challenged'}'),
+        if (!mine && id != null) ...[
+          const SizedBox(height: 8),
+          Wrap(spacing: 8, children: [
+            OutlinedButton(onPressed: () => _respondToChatChallenge(id, false),
+              child: const Text('Decline')),
+            FilledButton(onPressed: () => _respondToChatChallenge(id, true),
+              child: const Text('Accept')),
+          ]),
+        ] else if (mine) const Text('Waiting for your friend to respond.'),
+      ]),
+    ));
+  }
+
   Future<void> _showAttachmentMenu() async {
     await showModalBottomSheet<void>(
       context: context,
@@ -1760,6 +1879,15 @@ class _ConversationScreenState extends State<ConversationScreen> {
           child: Column(
             mainAxisSize: MainAxisSize.min,
             children: [
+              ListTile(
+                leading: const Icon(Icons.sports_esports_outlined),
+                title: const Text('Challenge a friend'),
+                subtitle: const Text('Invite a mutual friend in this conversation'),
+                onTap: () {
+                  Navigator.pop(sheetContext);
+                  _startChatGameChallenge();
+                },
+              ),
               ListTile(
                 leading: const Icon(Icons.photo_library_outlined),
                 title: const Text('Photos and videos'),
@@ -1934,7 +2062,9 @@ class _ConversationScreenState extends State<ConversationScreen> {
                     decoration: BoxDecoration(color: mine ? const Color(0xFF332A1C) : const Color(0xFF171717),
                       borderRadius: BorderRadius.circular(16)),
                     child: Column(crossAxisAlignment: CrossAxisAlignment.end, mainAxisSize: MainAxisSize.min, children: [
-                      if (item['view_once'] == true)
+                      if (item['message_type'] == 'game_invite')
+                        _gameInviteMessage(item, mine)
+                      else if (item['view_once'] == true)
                         TextButton.icon(
                           onPressed: mine ? null : () => _openViewOnce(item),
                           icon: const Icon(Icons.visibility_off_outlined),
