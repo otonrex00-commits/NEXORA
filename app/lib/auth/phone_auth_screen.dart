@@ -1,6 +1,5 @@
 import 'package:material_ui/material_ui.dart';
 import 'package:supabase_flutter/supabase_flutter.dart';
-import 'package:flutter/foundation.dart' show defaultTargetPlatform, TargetPlatform;
 import '../home/nexora_keyboard.dart';
 
 class PhoneAuthScreen extends StatefulWidget {
@@ -45,16 +44,6 @@ class _PhoneAuthScreenState extends State<PhoneAuthScreen> {
     // A number without a country prefix is treated as Nigerian; users abroad
     // can enter their full international number with the leading +.
     return '+234$localDigits';
-  }
-
-  void _openNexoraKeyboard(TextEditingController controller) {
-    FocusScope.of(context).unfocus();
-    NexoraKeyboardManager.show(NexoraKeyboardTarget(controller: controller));
-  }
-
-  void _closeNexoraKeyboard() {
-    FocusScope.of(context).unfocus();
-    NexoraKeyboardManager.hide();
   }
 
   Future<void> submitCredentials() async {
