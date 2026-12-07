@@ -77,6 +77,7 @@ as $$
 declare
   v_user uuid := auth.uid();
   v_challenge uuid;
+  v_recent_count integer;
 begin
   if v_user is null then raise exception 'Authentication required'; end if;
   if p_opponent_user_id is null or p_opponent_user_id = v_user then raise exception 'Choose another player'; end if;
@@ -96,6 +97,18 @@ begin
     where (b.blocker_user_id = v_user and b.blocked_user_id = p_opponent_user_id)
        or (b.blocker_user_id = p_opponent_user_id and b.blocked_user_id = v_user)
   ) then raise exception 'Challenges are unavailable for this account relationship'; end if;
+  select count(*) into v_recent_count
+    from public.game_challenges
+    where challenger_user_id = v_user
+      and created_at > now() - interval '1 hour';
+  if v_recent_count >= 20 then raise exception 'Challenge limit reached. Try again later'; end if;
+  if exists (
+    select 1 from public.game_challenges
+    where challenger_user_id = v_user
+      and challenged_user_id = p_opponent_user_id
+      and status = 'pending'
+      and created_at > now() - interval '15 minutes'
+  ) then raise exception 'A recent challenge to this friend is still pending'; end if;
   if p_conversation_id is not null and not (
     exists(select 1 from public.conversation_members m where m.conversation_id = p_conversation_id and m.user_id = v_user)
     and exists(select 1 from public.conversation_members m where m.conversation_id = p_conversation_id and m.user_id = p_opponent_user_id)
@@ -176,8 +189,13 @@ begin
     update public.game_challenges set status = 'completed', completed_at = now()
       where id = p_challenge_id;
     insert into public.game_reward_ledger(user_id, challenge_id, reward_key, points)
-      select user_id, p_challenge_id, 'challenge_participation', 25
-      from public.game_scores where challenge_id = p_challenge_id
+      select gs.user_id, p_challenge_id, 'challenge_participation', 25
+      from public.game_scores gs
+      where gs.challenge_id = p_challenge_id
+        and (select coalesce(sum(r.points), 0)
+             from public.game_reward_ledger r
+             where r.user_id = gs.user_id
+               and r.created_at >= date_trunc('day', now())) < 250
       on conflict do nothing;
   end if;
   return case when v_count = 2 then 'completed' else 'score_recorded' end;
