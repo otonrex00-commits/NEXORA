@@ -5,6 +5,7 @@ import 'package:material_ui/material_ui.dart' show Colors, Image, MaterialApp, T
 import 'package:flutter_test/flutter_test.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 import 'package:nexora/main.dart';
+import 'package:nexora/home/arcade_screen.dart';
 import 'package:nexora/auth/phone_auth_screen.dart';
 import 'package:nexora/home/crypto_wallet_screen.dart';
 import 'package:nexora/home/nexora_keyboard.dart';
@@ -254,3 +255,57 @@ void main() {
   });
 
 }
+
+
+  testWidgets('arcade hub opens each playable game mode', (tester) async {
+    await tester.view.setPhysicalSize(const Size(900, 1600));
+    await tester.view.setDevicePixelRatio(1);
+    addTearDown(tester.view.resetPhysicalSize);
+    addTearDown(tester.view.resetDevicePixelRatio);
+
+    await tester.pumpWidget(const MaterialApp(home: ArcadeScreen()));
+    expect(find.text('NEXORA ARCADE'), findsOneWidget);
+    expect(find.text('DUEL'), findsOneWidget);
+    expect(find.text('NEXORA MATCH'), findsOneWidget);
+    expect(find.text('BLAST'), findsOneWidget);
+    expect(find.text('WORDS'), findsOneWidget);
+
+    await tester.tap(find.text('NEXORA MATCH'));
+    await tester.pumpAndSettle();
+    expect(find.text('Level 1 · Match 3 or more tiles'), findsOneWidget);
+    expect(find.text('MOVES LEFT'), findsOneWidget);
+
+    await tester.tap(find.byTooltip('Back to games'));
+    await tester.pumpAndSettle();
+    await tester.tap(find.text('BLAST'));
+    await tester.pumpAndSettle();
+    expect(find.text('Pop connected groups of 3 or more'), findsOneWidget);
+
+    await tester.tap(find.byTooltip('Back to games'));
+    await tester.pumpAndSettle();
+    await tester.tap(find.text('WORDS'));
+    await tester.pumpAndSettle();
+    expect(find.text('UNSCRAMBLE THE WORD'), findsOneWidget);
+    await tester.tap(find.text('REX'));
+    await tester.pumpAndSettle();
+    expect(find.textContaining('Correct'), findsOneWidget);
+  });
+
+  testWidgets('Duel switches between computer and local two-player modes',
+      (tester) async {
+    await tester.view.setPhysicalSize(const Size(900, 1600));
+    await tester.view.setDevicePixelRatio(1);
+    addTearDown(tester.view.resetPhysicalSize);
+    addTearDown(tester.view.resetDevicePixelRatio);
+
+    await tester.pumpWidget(const MaterialApp(home: ArcadeScreen()));
+    await tester.tap(find.text('DUEL'));
+    await tester.pumpAndSettle();
+    expect(find.text('Play computer'), findsOneWidget);
+    expect(find.text('Two players'), findsOneWidget);
+    expect(find.text('Your turn'), findsOneWidget);
+
+    await tester.tap(find.text('Two players'));
+    await tester.pumpAndSettle();
+    expect(find.text('Player X'), findsOneWidget);
+  });
