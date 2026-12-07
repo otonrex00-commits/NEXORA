@@ -2189,7 +2189,28 @@ class _ConversationScreenState extends State<ConversationScreen> {
             final hasMore = _hasMoreHistory && (latest.length == 100 || _olderMessages.isNotEmpty);
             unawaited(markMessagesRead(items));
             if (items.isEmpty) return const Center(child: Text('Start the conversation.'));
-            return ListView.builder(
+            final messageIds = items.map((item) => item['id'].toString()).toList();
+            final statsFuture = Future.wait<dynamic>([
+              db.from('message_reactions').select('message_id,reaction').inFilter('message_id', messageIds),
+              db.from('message_receipts').select('message_id,read_at')
+                .inFilter('message_id', messageIds).not('read_at', 'is', null),
+            ]);
+            return FutureBuilder<List<dynamic>>(
+              future: statsFuture,
+              builder: (context, stats) {
+                final reactionCounts = <String, Map<String, int>>{};
+                final seenMessageIds = <String>{};
+                if (stats.hasData) {
+                  for (final row in List<Map<String, dynamic>>.from(stats.data![0])) {
+                    final messageId = row['message_id'].toString();
+                    final reaction = row['reaction'].toString();
+                    final counts = reactionCounts.putIfAbsent(messageId, () => <String, int>{});
+                    counts[reaction] = (counts[reaction] ?? 0) + 1;
+                  }
+                  seenMessageIds.addAll(List<Map<String, dynamic>>.from(stats.data![1])
+                    .map((row) => row['message_id'].toString()));
+                }
+                return ListView.builder(
               reverse: true,
               padding: const EdgeInsets.all(16),
               itemCount: items.length + (hasMore ? 1 : 0),
@@ -2297,16 +2318,28 @@ class _ConversationScreenState extends State<ConversationScreen> {
                         Text((item['body'] ?? '').toString()),
                       if (item['edited_at'] != null)
                         Text('Edited', style: TextStyle(fontSize: 11, color: Theme.of(context).colorScheme.onSurfaceVariant, fontWeight: FontWeight.w600)),
-                      FutureBuilder<List<Map<String, dynamic>>>(future: db.from('message_reactions').select('reaction').eq('message_id', item['id'].toString()), builder: (_, snap) {
-                        if (!snap.hasData || snap.data!.isEmpty) return const SizedBox.shrink();
-                        final counts = <String,int>{}; for (final row in snap.data!) { final key=row['reaction'].toString(); counts[key]=(counts[key]??0)+1; }
-                        const glyphs={'like':'👍','love':'❤️','laugh':'😂','wow':'😮','sad':'😢','celebrate':'🎉'};
-                        return Padding(padding: const EdgeInsets.only(top: 6), child: Wrap(spacing: 4, children: counts.entries.map((e) => Chip(visualDensity: VisualDensity.compact, label: Text('${glyphs[e.key]??'👍'} ${e.value}', style: const TextStyle(fontSize: 11)))).toList()));
-                      }),
-                      if (mine) FutureBuilder<List<Map<String, dynamic>>>(future: db.from('message_receipts').select('read_at').eq('message_id', item['id'].toString()).not('read_at','is',null), builder: (_, snap) => Padding(padding: const EdgeInsets.only(top: 4), child: Text(snap.hasData && snap.data!.isNotEmpty ? 'Seen' : 'Sent', style: TextStyle(fontSize: 10, color: Theme.of(context).colorScheme.onSurfaceVariant, fontWeight: FontWeight.w600)))), 
+                      if ((reactionCounts[item['id'].toString()] ?? {}).isNotEmpty)
+                        Padding(
+                          padding: const EdgeInsets.only(top: 6),
+                          child: Wrap(spacing: 4, children: (reactionCounts[item['id'].toString()]!).entries.map((entry) =>
+                            Chip(
+                              visualDensity: VisualDensity.compact,
+                              label: Text('${const {'like':'👍','love':'❤️','laugh':'😂','wow':'😮','sad':'😢','celebrate':'🎉'}[entry.key] ?? '👍'} ${entry.value}',
+                                style: const TextStyle(fontSize: 11)),
+                            )).toList()),
+                        ),
+                      if (mine)
+                        Padding(
+                          padding: const EdgeInsets.only(top: 4),
+                          child: Text(seenMessageIds.contains(item['id'].toString()) ? 'Seen' : 'Sent',
+                            style: TextStyle(fontSize: 10, color: Theme.of(context).colorScheme.onSurfaceVariant,
+                              fontWeight: FontWeight.w600)),
+                        ),
                     ]))),
                 );
-              });
+              );
+              },
+            );
           })),
         if (error != null) Padding(padding: const EdgeInsets.symmetric(horizontal: 12), child: Text(error!, style: const TextStyle(color: Colors.redAccent))),
         if (_replyTo != null)
