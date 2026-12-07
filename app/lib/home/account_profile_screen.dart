@@ -28,6 +28,7 @@ class _AccountProfileScreenState extends State<AccountProfileScreen> {
   List<Map<String, dynamic>> privatePosts = [];
   List<Map<String, dynamic>> savedPosts = [];
   String? avatarUrl;
+  String? coverUrl;
   final Set<String> verifiedScopes = {};
   int followers = 0, following = 0, likes = 0, postCount = 0, videoSubscribers = 0;
   bool loading = true;
@@ -42,8 +43,12 @@ class _AccountProfileScreenState extends State<AccountProfileScreen> {
     try {
       final uid = db.auth.currentUser!.id;
       profile = Map<String, dynamic>.from(await db.from('profiles')
-        .select('id,username,display_name,bio,avatar_path')
+        .select('id,username,display_name,bio,avatar_path,cover_path')
         .eq('id', uid).single());
+      final coverPath = profile?['cover_path']?.toString();
+      coverUrl = coverPath == null || coverPath.isEmpty
+        ? null
+        : await db.storage.from('nexora-media').createSignedUrl(coverPath, 3600);
       final badgeRows = await db.from('creator_verification_badges')
         .select('scope').eq('user_id', uid);
       verifiedScopes
@@ -159,6 +164,26 @@ class _AccountProfileScreenState extends State<AccountProfileScreen> {
             Padding(
               padding: const EdgeInsets.fromLTRB(20, 20, 20, 16),
               child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
+                if (coverUrl != null)
+                  ClipRRect(
+                    borderRadius: BorderRadius.circular(16),
+                    child: Image.network(
+                      coverUrl!, width: double.infinity, height: 150, fit: BoxFit.cover,
+                      errorBuilder: (_, __, ___) => const SizedBox.shrink(),
+                    ),
+                  )
+                else
+                  Container(
+                    height: 112, width: double.infinity,
+                    decoration: BoxDecoration(
+                      color: Theme.of(context).colorScheme.surfaceContainerHighest,
+                      borderRadius: BorderRadius.circular(16),
+                      border: Border.all(color: Theme.of(context).colorScheme.outlineVariant),
+                    ),
+                    child: Center(child: Text('Add a cover photo from Edit profile',
+                      style: TextStyle(color: Theme.of(context).colorScheme.onSurfaceVariant))),
+                  ),
+                const SizedBox(height: 18),
                 Row(crossAxisAlignment: CrossAxisAlignment.center, children: [
                   CircleAvatar(radius: 48, backgroundImage: avatarUrl == null ? null : NetworkImage(avatarUrl!),
                     child: avatarUrl == null ? const Icon(Icons.person_outline, size: 42) : null),
@@ -167,6 +192,7 @@ class _AccountProfileScreenState extends State<AccountProfileScreen> {
                     _stat('Following', following),
                     _stat('Followers', followers),
                     _stat('Likes', likes),
+                    _stat('Subscribers', videoSubscribers),
                   ])),
                 ]),
                 const SizedBox(height: 14),
@@ -186,7 +212,7 @@ class _AccountProfileScreenState extends State<AccountProfileScreen> {
                   const SizedBox(height: 8), Text(profile!['bio'].toString()),
                 ],
                 const SizedBox(height: 8),
-                Text('$postCount posts · $videoSubscribers video subscribers', style: TextStyle(color: Theme.of(context).colorScheme.onSurfaceVariant, fontSize: 13)),
+                Text('$postCount posts', style: TextStyle(color: Theme.of(context).colorScheme.onSurfaceVariant, fontSize: 13)),
                 const SizedBox(height: 14),
                 Row(children: [
                   Expanded(child: OutlinedButton.icon(
