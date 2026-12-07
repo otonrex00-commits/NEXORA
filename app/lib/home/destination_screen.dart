@@ -168,6 +168,14 @@ class _DestinationScreenState extends State<DestinationScreen> {
             ..clear()
             ..addAll(List<Map<String, dynamic>>.from(following)
               .map((item) => item['followed_user_id'].toString()));
+          final pendingFollowRequests = await db.from('follow_requests')
+              .select('target_user_id')
+              .eq('requester_user_id', uid)
+              .eq('status', 'pending');
+          pendingFollowRequestIds
+            ..clear()
+            ..addAll(List<Map<String, dynamic>>.from(pendingFollowRequests)
+              .map((item) => item['target_user_id'].toString()));
           if (feedPreference == 'following' && followedIds.isEmpty) {
             rows = [];
           } else {
@@ -187,11 +195,45 @@ class _DestinationScreenState extends State<DestinationScreen> {
                     .inFilter('author_user_id', followedIds.toList())
                     .order('created_at', ascending: false)
                     .limit(40);
-            final combinedPosts = <Map<String, dynamic>>[
-              ...List<Map<String, dynamic>>.from(publicPosts),
-              ...List<Map<String, dynamic>>.from(followerPosts),
-            ]..sort((a, b) => DateTime.parse(b['created_at'].toString())
-                .compareTo(DateTime.parse(a['created_at'].toString())));
+            final combinedById = <String, Map<String, dynamic>>{
+              for (final post in [
+                ...List<Map<String, dynamic>>.from(publicPosts),
+                ...List<Map<String, dynamic>>.from(followerPosts),
+              ]) post['id'].toString(): post,
+            };
+            final combinedPosts = combinedById.values.toList();
+            if (feedPreference == 'for_you' && combinedPosts.isNotEmpty) {
+              final postIds = combinedPosts.map((post) => post['id'].toString()).toList();
+              final engagement = await Future.wait([
+                db.from('post_reactions').select('post_id').inFilter('post_id', postIds),
+                db.from('post_comments').select('post_id').inFilter('post_id', postIds),
+              ]);
+              final scores = <String, double>{for (final id in postIds) id: 0};
+              for (final reaction in List<Map<String, dynamic>>.from(engagement[0])) {
+                final id = reaction['post_id'].toString();
+                scores[id] = (scores[id] ?? 0) + 2;
+              }
+              for (final comment in List<Map<String, dynamic>>.from(engagement[1])) {
+                final id = comment['post_id'].toString();
+                scores[id] = (scores[id] ?? 0) + 3;
+              }
+              final now = DateTime.now().toUtc();
+              for (final post in combinedPosts) {
+                final id = post['id'].toString();
+                final created = DateTime.tryParse(post['created_at'].toString())?.toUtc();
+                final ageHours = created == null
+                    ? 48.0
+                    : now.difference(created).inMinutes / 60;
+                final recency = (48 - ageHours).clamp(0.0, 48.0) / 12;
+                final followedBoost = followedIds.contains(post['author_user_id'].toString()) ? 2.0 : 0.0;
+                scores[id] = (scores[id] ?? 0) + recency + followedBoost;
+              }
+              combinedPosts.sort((a, b) => (scores[b['id'].toString()] ?? 0)
+                  .compareTo(scores[a['id'].toString()] ?? 0));
+            } else {
+              combinedPosts.sort((a, b) => DateTime.parse(b['created_at'].toString())
+                  .compareTo(DateTime.parse(a['created_at'].toString())));
+            }
             rows = combinedPosts.take(40).toList();
           }
           final storyData = await db.from('stories').select('id,author_user_id,media_path,caption,expires_at,created_at').gt('expires_at', DateTime.now().toUtc().toIso8601String()).order('created_at', ascending: false).limit(30);
