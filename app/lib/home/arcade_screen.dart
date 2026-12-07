@@ -736,7 +736,7 @@ class _OnlineGamesDashboardState extends State<_OnlineGamesDashboard> {
           ]),
           Row(children: [
             Expanded(child: DropdownButtonFormField<String>(
-              value: _game,
+              initialValue: _game,
               isExpanded: true,
               decoration: const InputDecoration(labelText: 'Game'),
               items: const [
@@ -753,7 +753,7 @@ class _OnlineGamesDashboardState extends State<_OnlineGamesDashboard> {
             )),
             const SizedBox(width: 8),
             Expanded(child: DropdownButtonFormField<String>(
-              value: _scope,
+              initialValue: _scope,
               decoration: const InputDecoration(labelText: 'Ranking'),
               items: const [
                 DropdownMenuItem(value: 'global', child: Text('Global')),
