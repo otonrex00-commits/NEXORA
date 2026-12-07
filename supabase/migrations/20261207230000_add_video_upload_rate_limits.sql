@@ -26,7 +26,7 @@ declare
 begin
   if p_owner_user_id is null or p_file_size_bytes is null
      or p_file_size_bytes < 1
-     or p_file_size_bytes > 50 * 1024 * 1024 * 1024 then
+     or p_file_size_bytes > 50::bigint * 1024 * 1024 * 1024 then
     raise exception 'Invalid upload reservation';
   end if;
 
@@ -50,7 +50,7 @@ begin
   if v_day_count >= 30 then
     raise exception 'Daily upload limit reached. Try again tomorrow.';
   end if;
-  if v_day_bytes + p_file_size_bytes > 100 * 1024 * 1024 * 1024 then
+  if v_day_bytes + p_file_size_bytes > 100::bigint * 1024 * 1024 * 1024 then
     raise exception 'Daily upload size limit reached. Try again tomorrow.';
   end if;
 
