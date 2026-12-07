@@ -82,6 +82,18 @@ begin
       select count(*) from public.video_library_items v
       where v.owner_user_id = v_user_id
     ),
+    'short_video_count', (
+      select count(*) from public.short_video_items s
+      where s.owner_user_id = v_user_id
+    ),
+    'video_reaction_count', (
+      select count(*) from public.video_engagement e
+      where e.user_id <> v_user_id and e.video_id in (
+        select v.id from public.video_library_items v where v.owner_user_id = v_user_id
+        union all
+        select s.id from public.short_video_items s where s.owner_user_id = v_user_id
+      )
+    ),
     'video_view_count', (
       (select count(*) from public.video_views vv
         join public.video_library_items v on v.id = vv.video_id
