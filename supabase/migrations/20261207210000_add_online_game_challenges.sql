@@ -1,0 +1,205 @@
+create schema if not exists private;
+
+create table if not exists public.game_challenges (
+  id uuid primary key default gen_random_uuid(),
+  game_key text not null check (game_key in ('duel','nexora_match','blast','words')),
+  challenger_user_id uuid not null references auth.users(id) on delete cascade,
+  challenged_user_id uuid not null references auth.users(id) on delete cascade,
+  conversation_id uuid references public.conversations(id) on delete set null,
+  status text not null default 'pending' check (status in ('pending','accepted','declined','completed','expired','cancelled')),
+  expires_at timestamptz not null default (now() + interval '48 hours'),
+  created_at timestamptz not null default now(),
+  responded_at timestamptz,
+  completed_at timestamptz,
+  check (challenger_user_id <> challenged_user_id)
+);
+create index if not exists game_challenges_challenger_created_idx on public.game_challenges(challenger_user_id, created_at desc);
+create index if not exists game_challenges_challenged_status_idx on public.game_challenges(challenged_user_id, status, created_at desc);
+
+create table if not exists public.game_scores (
+  id uuid primary key default gen_random_uuid(),
+  challenge_id uuid not null references public.game_challenges(id) on delete cascade,
+  user_id uuid not null references auth.users(id) on delete cascade,
+  game_key text not null check (game_key in ('duel','nexora_match','blast','words')),
+  score integer not null check (score >= 0 and score <= 10000000),
+  score_status text not null default 'provisional' check (score_status in ('provisional','verified','rejected')),
+  submitted_at timestamptz not null default now(),
+  unique(challenge_id, user_id)
+);
+create index if not exists game_scores_leaderboard_idx on public.game_scores(game_key, score_status, score desc, submitted_at desc);
+create index if not exists game_scores_user_idx on public.game_scores(user_id, submitted_at desc);
+
+create table if not exists public.game_reward_ledger (
+  id uuid primary key default gen_random_uuid(),
+  user_id uuid not null references auth.users(id) on delete cascade,
+  challenge_id uuid references public.game_challenges(id) on delete set null,
+  reward_key text not null,
+  points integer not null check (points > 0 and points <= 1000),
+  created_at timestamptz not null default now(),
+  unique(user_id, challenge_id, reward_key)
+);
+create index if not exists game_reward_ledger_user_created_idx on public.game_reward_ledger(user_id, created_at desc);
+
+alter table public.game_challenges enable row level security;
+alter table public.game_scores enable row level security;
+alter table public.game_reward_ledger enable row level security;
+
+drop policy if exists game_challenges_participant_read on public.game_challenges;
+create policy game_challenges_participant_read on public.game_challenges
+for select to authenticated
+using ((select auth.uid()) in (challenger_user_id, challenged_user_id));
+
+drop policy if exists game_scores_participant_read on public.game_scores;
+create policy game_scores_participant_read on public.game_scores
+for select to authenticated
+using (exists (
+  select 1 from public.game_challenges c
+  where c.id = challenge_id
+    and (select auth.uid()) in (c.challenger_user_id, c.challenged_user_id)
+));
+
+drop policy if exists game_rewards_owner_read on public.game_reward_ledger;
+create policy game_rewards_owner_read on public.game_reward_ledger
+for select to authenticated using ((select auth.uid()) = user_id);
+
+revoke all on public.game_challenges, public.game_scores, public.game_reward_ledger from anon, authenticated;
+grant select on public.game_challenges, public.game_scores, public.game_reward_ledger to authenticated;
+
+create or replace function public.create_game_challenge(
+  p_opponent_user_id uuid,
+  p_game_key text,
+  p_conversation_id uuid default null
+) returns uuid
+language plpgsql
+security definer
+set search_path = ''
+as $$
+declare
+  v_user uuid := auth.uid();
+  v_challenge uuid;
+begin
+  if v_user is null then raise exception 'Authentication required'; end if;
+  if p_opponent_user_id is null or p_opponent_user_id = v_user then raise exception 'Choose another player'; end if;
+  if p_game_key not in ('duel','nexora_match','blast','words') then raise exception 'Unsupported game'; end if;
+  if not exists (
+    select 1 from public.follows f1
+    join public.follows f2 on f2.follower_user_id = f1.followed_user_id
+      and f2.followed_user_id = f1.follower_user_id
+    where f1.follower_user_id = v_user and f1.followed_user_id = p_opponent_user_id
+  ) then raise exception 'Challenges are limited to mutual friends'; end if;
+  if p_conversation_id is not null and not (
+    exists(select 1 from public.conversation_members m where m.conversation_id = p_conversation_id and m.user_id = v_user)
+    and exists(select 1 from public.conversation_members m where m.conversation_id = p_conversation_id and m.user_id = p_opponent_user_id)
+  ) then raise exception 'Both players must belong to the selected chat'; end if;
+
+  insert into public.game_challenges(game_key, challenger_user_id, challenged_user_id, conversation_id)
+  values (p_game_key, v_user, p_opponent_user_id, p_conversation_id)
+  returning id into v_challenge;
+
+  if p_conversation_id is not null then
+    insert into public.messages(conversation_id, sender_user_id, message_type, body)
+    values (
+      p_conversation_id, v_user, 'game_invite',
+      jsonb_build_object('challenge_id', v_challenge, 'game_key', p_game_key, 'status', 'pending')::text
+    );
+  end if;
+  return v_challenge;
+end;
+$$;
+
+create or replace function public.respond_game_challenge(
+  p_challenge_id uuid,
+  p_accept boolean
+) returns text
+language plpgsql
+security definer
+set search_path = ''
+as $$
+declare
+  v_user uuid := auth.uid();
+  v_status text;
+begin
+  if v_user is null then raise exception 'Authentication required'; end if;
+  update public.game_challenges
+    set status = case when p_accept then 'accepted' else 'declined' end,
+        responded_at = now()
+    where id = p_challenge_id
+      and challenged_user_id = v_user
+      and status = 'pending'
+      and expires_at > now()
+    returning status into v_status;
+  if v_status is null then raise exception 'Challenge unavailable or already answered'; end if;
+  return v_status;
+end;
+$$;
+
+create or replace function public.submit_game_score(
+  p_challenge_id uuid,
+  p_score integer
+) returns text
+language plpgsql
+security definer
+set search_path = ''
+as $$
+declare
+  v_user uuid := auth.uid();
+  v_game text;
+  v_status text;
+  v_count integer;
+begin
+  if v_user is null then raise exception 'Authentication required'; end if;
+  if p_score is null or p_score < 0 or p_score > 10000000 then raise exception 'Invalid score'; end if;
+  select game_key, status into v_game, v_status
+    from public.game_challenges
+    where id = p_challenge_id
+      and v_user in (challenger_user_id, challenged_user_id)
+      and expires_at > now()
+    for update;
+  if v_game is null or v_status <> 'accepted' then raise exception 'Challenge is not active'; end if;
+
+  insert into public.game_scores(challenge_id, user_id, game_key, score)
+  values (p_challenge_id, v_user, v_game, p_score)
+  on conflict (challenge_id, user_id) do nothing;
+  if not found then raise exception 'A score was already submitted for this challenge'; end if;
+
+  select count(*) into v_count from public.game_scores where challenge_id = p_challenge_id;
+  if v_count = 2 then
+    update public.game_challenges set status = 'completed', completed_at = now()
+      where id = p_challenge_id;
+    insert into public.game_reward_ledger(user_id, challenge_id, reward_key, points)
+      select user_id, p_challenge_id, 'challenge_participation', 25
+      from public.game_scores where challenge_id = p_challenge_id
+      on conflict do nothing;
+    insert into public.game_reward_ledger(user_id, challenge_id, reward_key, points)
+      select user_id, p_challenge_id, 'challenge_winner', 50
+      from public.game_scores
+      where challenge_id = p_challenge_id
+      order by score desc, submitted_at asc
+      limit 1
+      on conflict do nothing;
+  end if;
+  return case when v_count = 2 then 'completed' else 'score_recorded' end;
+end;
+$$;
+
+revoke all on function public.create_game_challenge(uuid,text,uuid) from public, anon;
+revoke all on function public.respond_game_challenge(uuid,boolean) from public, anon;
+revoke all on function public.submit_game_score(uuid,integer) from public, anon;
+grant execute on function public.create_game_challenge(uuid,text,uuid) to authenticated;
+grant execute on function public.respond_game_challenge(uuid,boolean) to authenticated;
+grant execute on function public.submit_game_score(uuid,integer) to authenticated;
+
+create or replace view public.game_leaderboard
+with (security_invoker = true)
+as
+select game_key, user_id, sum(score)::bigint as total_score,
+       count(*)::bigint as completed_challenges,
+       max(submitted_at) as last_played_at
+from public.game_scores
+where score_status = 'verified'
+group by game_key, user_id;
+grant select on public.game_leaderboard to authenticated;
+
+alter table public.messages drop constraint if exists messages_message_type_check;
+alter table public.messages add constraint messages_message_type_check
+check (message_type = any (array['text','image','video','audio','file','system','game_invite']::text[]));
