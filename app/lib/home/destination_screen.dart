@@ -1,7 +1,6 @@
 import 'dart:async';
 import 'dart:typed_data';
 
-import 'package:flutter/foundation.dart' show defaultTargetPlatform, TargetPlatform;
 import 'package:image_picker/image_picker.dart';
 import 'package:just_audio/just_audio.dart';
 import 'package:material_ui/material_ui.dart';
@@ -1282,8 +1281,6 @@ class _ConversationScreenState extends State<ConversationScreen> {
   bool recording = false;
   bool _viewOnceAttachment = false;
   Map<String, dynamic>? _replyTo;
-  bool _showNexoraKeyboard = false;
-  bool get _useNexoraKeyboard => defaultTargetPlatform == TargetPlatform.android || defaultTargetPlatform == TargetPlatform.iOS;
   String? error;
   final Set<String> _receiptedMessageIds = {};
   final AudioRecorder recorder = AudioRecorder();
@@ -2020,10 +2017,8 @@ class _ConversationScreenState extends State<ConversationScreen> {
               icon: const Icon(Icons.add),
             ),
             const SizedBox(width: 6),
-            Expanded(child: TextField(
+            Expanded(child: NexoraInputField(
               controller: message,
-              readOnly: _useNexoraKeyboard,
-              onTap: _useNexoraKeyboard ? () => setState(() => _showNexoraKeyboard = true) : null,
               minLines: 1,
               maxLines: 4,
               decoration: const InputDecoration(hintText: 'Write a message', border: OutlineInputBorder()),
@@ -2038,8 +2033,6 @@ class _ConversationScreenState extends State<ConversationScreen> {
             const SizedBox(width: 4),
             IconButton.filled(onPressed: sending ? null : send, icon: const Icon(Icons.send)),
           ]))),
-        if (_useNexoraKeyboard && _showNexoraKeyboard)
-          NexoraKeyboard(controller: message, onDone: () => setState(() => _showNexoraKeyboard = false)),
       ]),
     );
   }
