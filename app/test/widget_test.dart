@@ -96,7 +96,15 @@ void main() {
     debugDefaultTargetPlatformOverride = TargetPlatform.android;
     addTearDown(() => debugDefaultTargetPlatformOverride = null);
 
-    await tester.pumpWidget(const MaterialApp(home: PhoneAuthScreen()));
+    await tester.pumpWidget(const MaterialApp(
+      home: Stack(
+        fit: StackFit.expand,
+        children: [
+          PhoneAuthScreen(),
+          NexoraKeyboardOverlay(),
+        ],
+      ),
+    ));
     await tester.tap(find.byType(TextField).first);
     await tester.pumpAndSettle();
 
