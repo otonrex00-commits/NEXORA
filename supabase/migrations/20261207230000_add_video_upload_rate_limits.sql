@@ -32,6 +32,10 @@ begin
 
   perform pg_advisory_xact_lock(hashtextextended(p_owner_user_id::text, 741));
 
+  delete from public.video_upload_reservations
+  where owner_user_id = p_owner_user_id
+    and created_at < now() - interval '30 days';
+
   select count(*) into v_hour_count
   from public.video_upload_reservations
   where owner_user_id = p_owner_user_id
