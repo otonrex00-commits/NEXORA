@@ -471,13 +471,17 @@ class _ShortVideoPageState extends State<_ShortVideoPage> with WidgetsBindingObs
       await controller.setLooping(true);
       final uid = db.auth.currentUser!.id;
       if (uid != ownerId) {
-        await db.from('short_video_views').upsert({
-          'short_video_id': id,
-          'viewer_user_id': uid,
-          'watched_seconds': 0,
-          'last_position_seconds': 0,
-          'updated_at': DateTime.now().toUtc().toIso8601String(),
-        }, onConflict: 'short_video_id,viewer_user_id');
+        try {
+          await db.from('short_video_views').upsert({
+            'short_video_id': id,
+            'viewer_user_id': uid,
+            'watched_seconds': 0,
+            'last_position_seconds': 0,
+            'updated_at': DateTime.now().toUtc().toIso8601String(),
+          }, onConflict: 'short_video_id,viewer_user_id');
+        } catch (_) {
+          // Analytics tracking must never prevent the video from playing.
+        }
       }
       final profile = await db.from('profiles').select('display_name,username,account_private').eq('id', ownerId).maybeSingle();
       final likeRows = await db.from('video_engagement').select('id')
