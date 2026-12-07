@@ -467,12 +467,6 @@ class _ArcadeScreenState extends State<ArcadeScreen> {
         final isX = userId == playerX;
         final myTurn = turn == userId;
         final isDraw = status == 'completed' && winner == null;
-        if (status == 'completed' && !_challengeScoreSubmitted) {
-          WidgetsBinding.instance.addPostFrameCallback((_) {
-            if (!mounted || _challengeScoreSubmitted) return;
-            _submitChallengeScore(isDraw ? 1 : (winner == userId ? 3 : 0));
-          });
-        }
         final colors = Theme.of(context).colorScheme;
         final lines = _lines;
         return ListView(padding: const EdgeInsets.all(20), children: [
@@ -512,7 +506,7 @@ class _ArcadeScreenState extends State<ArcadeScreen> {
             },
           ),
           const SizedBox(height: 12),
-          Text('Moves sync live between both players. The server checks whose turn it is and prevents occupied-square moves.',
+          Text('Moves sync live between both players. The server validates turns, records verified results and syncs rewards.',
             textAlign: TextAlign.center,
             style: Theme.of(context).textTheme.bodySmall),
           if (status == 'completed')
