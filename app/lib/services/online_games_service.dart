@@ -8,6 +8,8 @@ class OnlineGamesService {
 
   final SupabaseClient _db;
 
+  String? get currentUserId => _db.auth.currentUser?.id;
+
   Future<String> createChallenge({
     required String opponentUserId,
     required String gameKey,
