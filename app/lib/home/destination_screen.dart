@@ -2055,13 +2055,13 @@ class _ConversationScreenState extends State<ConversationScreen> {
                           title: const Text('Reply'),
                           onTap: () { Navigator.pop(ctx); _setReply(item); },
                         ),
-                        if (mine && item['media_path'] == null)
+                        if (mine && item['media_path'] == null && item['message_type'] != 'game_invite')
                           ListTile(
                             leading: const Icon(Icons.edit_outlined),
                             title: const Text('Edit message'),
                             onTap: () { Navigator.pop(ctx); editMessage(item); },
                           ),
-                        if (mine)
+                        if (mine && item['message_type'] != 'game_invite')
                           ListTile(
                             leading: const Icon(Icons.delete_outline),
                             title: const Text('Delete message'),
