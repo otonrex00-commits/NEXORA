@@ -7,8 +7,19 @@ import { createClient } from "https://esm.sh/@supabase/supabase-js@2";
 const allowedOrigins = new Set(
   (Deno.env.get("NEXORA_WEB_ORIGINS") ?? "")
     .split(",")
-    .map((value) => value.trim().replace(/\/$/, ""))
-    .filter(Boolean),
+    .map((value) => value.trim())
+    .flatMap((value) => {
+      try {
+        const url = new URL(value);
+        const configuredOrigin = value.replace(/\/$/, "");
+        return (url.protocol === "https:" || url.protocol === "http:") &&
+            url.origin === configuredOrigin
+          ? [url.origin]
+          : [];
+      } catch {
+        return [];
+      }
+    }),
 );
 
 const corsHeaders = (origin: string | null): HeadersInit => {
@@ -60,7 +71,6 @@ Deno.serve(async (req: Request) => {
 
     const body = await req.json();
     const title = String(body.title ?? "").trim();
-    const videoKind = body.videoKind === "short" ? "short" : "full";
     const fileSize = Number(body.fileSize);
     if (title.length < 1 || title.length > 180) return json({ error: "Enter a video title (1–180 characters)." }, 400, origin);
     if (!Number.isSafeInteger(fileSize) || fileSize < 1 || fileSize > 50 * 1024 * 1024 * 1024) {
