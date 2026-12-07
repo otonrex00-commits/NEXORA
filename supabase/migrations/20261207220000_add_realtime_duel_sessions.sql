@@ -75,6 +75,7 @@ declare
   v_board integer[];
   v_mark integer;
   v_winner integer;
+  v_reward_user uuid;
   v_line integer[];
   v_lines integer[][] := array[
     array[1,2,3],array[4,5,6],array[7,8,9],
@@ -115,6 +116,31 @@ begin
     where id = p_session_id
     returning * into v_session;
   if v_session.status = 'completed' then
+    -- Trusted DUEL results are calculated from the server-owned board.
+    insert into public.game_scores(challenge_id, user_id, game_key, score, score_status)
+    values
+      (v_session.challenge_id, v_session.player_x, 'duel',
+        case when v_session.winner_user_id = v_session.player_x then 3
+             when v_session.winner_user_id is null then 1 else 0 end, 'verified'),
+      (v_session.challenge_id, v_session.player_o, 'duel',
+        case when v_session.winner_user_id = v_session.player_o then 3
+             when v_session.winner_user_id is null then 1 else 0 end, 'verified')
+    on conflict (challenge_id, user_id) do nothing;
+
+    for v_reward_user in
+      select unnest(array[v_session.player_x, v_session.player_o])
+    loop
+      perform pg_advisory_xact_lock(hashtextextended(v_reward_user::text, 3));
+      if (select coalesce(sum(r.points), 0)
+          from public.game_reward_ledger r
+          where r.user_id = v_reward_user
+            and r.created_at >= date_trunc('day', now())) <= 225 then
+        insert into public.game_reward_ledger(user_id, challenge_id, reward_key, points)
+        values (v_reward_user, v_session.challenge_id, 'challenge_participation', 25)
+        on conflict do nothing;
+      end if;
+    end loop;
+
     update public.game_challenges
       set status = 'completed', completed_at = now()
       where id = v_session.challenge_id and status = 'accepted';
