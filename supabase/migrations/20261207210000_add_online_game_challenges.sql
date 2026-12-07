@@ -238,8 +238,9 @@ begin
            sum(gs.score)::bigint, count(*)::bigint, max(gs.submitted_at),
            bool_or(gs.score_status <> 'verified')
     from public.game_scores gs
+    join public.game_challenges c on c.id = gs.challenge_id and c.status = 'completed'
     join public.profiles p on p.id = gs.user_id
-    where gs.game_key = p_game_key
+    where gs.game_key = p_game_key and gs.score_status in ('provisional','verified')
       and (p_scope = 'friends' and (
         p.id = v_user or exists (
           select 1 from public.follows a
