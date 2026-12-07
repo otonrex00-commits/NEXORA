@@ -2178,9 +2178,6 @@ class _ConversationScreenState extends State<ConversationScreen> {
               ]),
             ] else if (status == 'pending') ...[
               const Text('Waiting for your friend to respond.'),
-            ] else if (status == 'accepted' && resolvedGame == 'duel') ...[
-              const SizedBox(height: 10),
-              _InlineDuelBoard(challengeId: id),
             ] else if (status == 'accepted') ...[
               const Text('Your challenge is accepted. Continue in Arcade.'),
               TextButton.icon(
@@ -2196,10 +2193,36 @@ class _ConversationScreenState extends State<ConversationScreen> {
     );
   }
 
+}
+
+class ChatVideoPlayer extends StatefulWidget {
+  const ChatVideoPlayer({super.key, required this.url});
+  final String url;
+
+  @override
+  State<ChatVideoPlayer> createState() => _ChatVideoPlayerState();
+}
+
+class _ChatVideoPlayerState extends State<ChatVideoPlayer> {
+  VideoPlayerController? _controller;
+  String? _error;
+
+  @override
+  void initState() {
+    super.initState();
+    _load();
+  }
+
+  @override
+  void didUpdateWidget(covariant ChatVideoPlayer oldWidget) {
+    super.didUpdateWidget(oldWidget);
+    if (oldWidget.url != widget.url) _load();
+  }
+
   Future<void> _load() async {
     final previous = _controller;
-    previous?.removeListener(_syncPlaybackState);
     _controller = null;
+    previous?.removeListener(_syncPlaybackState);
     await previous?.dispose();
     try {
       final next = VideoPlayerController.networkUrl(Uri.parse(widget.url));
@@ -2211,12 +2234,15 @@ class _ConversationScreenState extends State<ConversationScreen> {
       next.addListener(_syncPlaybackState);
       setState(() {
         _controller = next;
-        _isPlaying = next.value.isPlaying;
         _error = null;
       });
     } catch (_) {
       if (mounted) setState(() => _error = 'Video preview unavailable');
     }
+  }
+
+  void _syncPlaybackState() {
+    if (mounted) setState(() {});
   }
 
   @override
@@ -2230,50 +2256,30 @@ class _ConversationScreenState extends State<ConversationScreen> {
   Widget build(BuildContext context) {
     final controller = _controller;
     if (_error != null) {
-      return SizedBox(
-        width: 220,
-        height: 120,
-        child: Center(child: Text(_error!, style: Theme.of(context).textTheme.bodySmall)),
-      );
+      return Center(child: Text(_error!, style: const TextStyle(color: Colors.white)));
     }
     if (controller == null || !controller.value.isInitialized) {
-      return const SizedBox(
-        width: 220,
-        height: 140,
-        child: Center(child: CircularProgressIndicator(strokeWidth: 2)),
-      );
+      return const Center(child: CircularProgressIndicator());
     }
     final ratio = controller.value.aspectRatio > 0 ? controller.value.aspectRatio : 16 / 9;
-    return ConstrainedBox(
-      constraints: const BoxConstraints(maxWidth: 260, maxHeight: 260),
-      child: AspectRatio(
-        aspectRatio: ratio,
-        child: ClipRRect(
-          borderRadius: BorderRadius.circular(10),
+    return Center(
+      child: ConstrainedBox(
+        constraints: const BoxConstraints(maxWidth: 900, maxHeight: 900),
+        child: AspectRatio(
+          aspectRatio: ratio,
           child: Stack(fit: StackFit.expand, children: [
             VideoPlayer(controller),
-            ColoredBox(
-              color: controller.value.isPlaying ? Colors.transparent : Colors.black26,
-              child: Center(
-                child: IconButton.filled(
-                  tooltip: controller.value.isPlaying ? 'Pause video' : 'Play video',
-                  onPressed: () => setState(() {
-                    controller.value.isPlaying ? controller.pause() : controller.play();
-                  }),
-                  icon: Icon(
-                    controller.value.isPlaying ? Icons.pause : Icons.play_arrow,
-                    size: 30,
-                  ),
-                ),
+            Center(
+              child: IconButton.filled(
+                tooltip: controller.value.isPlaying ? 'Pause video' : 'Play video',
+                onPressed: () => controller.value.isPlaying ? controller.pause() : controller.play(),
+                icon: Icon(controller.value.isPlaying ? Icons.pause : Icons.play_arrow, size: 36),
               ),
             ),
             Positioned(
-              left: 8,
-              right: 8,
-              bottom: 6,
+              left: 12, right: 12, bottom: 8,
               child: VideoProgressIndicator(
-                controller,
-                allowScrubbing: true,
+                controller, allowScrubbing: true,
                 colors: const VideoProgressColors(
                   playedColor: Colors.white,
                   bufferedColor: Colors.white38,
