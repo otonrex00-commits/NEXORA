@@ -16,14 +16,8 @@ class _PhoneAuthScreenState extends State<PhoneAuthScreen> {
   bool registering = false;
   bool busy = false;
   bool obscurePassword = true;
-  bool keyboardVisible = false;
-  TextEditingController? activeKeyboardController;
   String? errorText;
   String? noticeText;
-
-  bool get _usesNexoraKeyboard =>
-      defaultTargetPlatform == TargetPlatform.iOS ||
-      defaultTargetPlatform == TargetPlatform.android;
 
   @override
   void dispose() {
@@ -55,18 +49,12 @@ class _PhoneAuthScreenState extends State<PhoneAuthScreen> {
 
   void _openNexoraKeyboard(TextEditingController controller) {
     FocusScope.of(context).unfocus();
-    setState(() {
-      activeKeyboardController = controller;
-      keyboardVisible = true;
-    });
+    NexoraKeyboardManager.show(NexoraKeyboardTarget(controller: controller));
   }
 
   void _closeNexoraKeyboard() {
     FocusScope.of(context).unfocus();
-    setState(() {
-      keyboardVisible = false;
-      activeKeyboardController = null;
-    });
+    NexoraKeyboardManager.hide();
   }
 
   Future<void> submitCredentials() async {
@@ -180,12 +168,8 @@ class _PhoneAuthScreenState extends State<PhoneAuthScreen> {
                     style: theme.textTheme.headlineSmall,
                   ),
                   const SizedBox(height: 22),
-                  TextField(
+                  NexoraInputField(
                     controller: identifier,
-                    readOnly: _usesNexoraKeyboard,
-                    onTap: _usesNexoraKeyboard
-                        ? () => _openNexoraKeyboard(identifier)
-                        : null,
                     keyboardType: TextInputType.emailAddress,
                     textInputAction: TextInputAction.next,
                     autocorrect: false,
@@ -200,12 +184,8 @@ class _PhoneAuthScreenState extends State<PhoneAuthScreen> {
                     ),
                   ),
                   const SizedBox(height: 14),
-                  TextField(
+                  NexoraInputField(
                     controller: password,
-                    readOnly: _usesNexoraKeyboard,
-                    onTap: _usesNexoraKeyboard
-                        ? () => _openNexoraKeyboard(password)
-                        : null,
                     obscureText: obscurePassword,
                     textInputAction: TextInputAction.done,
                     autofillHints: registering
@@ -270,15 +250,6 @@ class _PhoneAuthScreenState extends State<PhoneAuthScreen> {
                       errorText!,
                       textAlign: TextAlign.center,
                       style: const TextStyle(color: Colors.redAccent),
-                    ),
-                  ],
-                  if (_usesNexoraKeyboard &&
-                      keyboardVisible &&
-                      activeKeyboardController != null) ...[
-                    const SizedBox(height: 16),
-                    NexoraKeyboard(
-                      controller: activeKeyboardController!,
-                      onDone: _closeNexoraKeyboard,
                     ),
                   ],
                 ],
