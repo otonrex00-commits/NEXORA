@@ -2,23 +2,30 @@ import "jsr:@supabase/functions-js/edge-runtime.d.ts";
 import { createClient } from "https://esm.sh/@supabase/supabase-js@2";
 
 // Browser access is restricted to exact configured origins. Native clients omit Origin.
-const allowedOrigins = new Set(
-  (Deno.env.get("NEXORA_WEB_ORIGINS") ?? "")
-    .split(",")
-    .map((value) => value.trim())
-    .flatMap((value) => {
-      try {
-        const url = new URL(value);
-        const configuredOrigin = value.replace(/\/$/, "");
-        return (url.protocol === "https:" || url.protocol === "http:") &&
-            url.origin === configuredOrigin
-          ? [url.origin]
-          : [];
-      } catch {
-        return [];
-      }
-    }),
-);
+const defaultAllowedOrigins = [
+  "https://nexora-ten-sandy.vercel.app",
+  "https://nexora-rhexzy1.vercel.app",
+  "https://nexora-git-main-rhexzy1.vercel.app",
+  "https://nexora-preview-ten.vercel.app",
+  "https://nexora-preview-rhexzy1.vercel.app",
+  "https://nexora-preview-git-main-rhexzy1.vercel.app",
+];
+const configuredOrigins = (Deno.env.get("NEXORA_WEB_ORIGINS") ?? "")
+  .split(",")
+  .map((value) => value.trim())
+  .flatMap((value) => {
+    try {
+      const url = new URL(value);
+      const configuredOrigin = value.replace(/\/$/, "");
+      return (url.protocol === "https:" || url.protocol === "http:") &&
+          url.origin === configuredOrigin
+        ? [url.origin]
+        : [];
+    } catch {
+      return [];
+    }
+  });
+const allowedOrigins = new Set([...defaultAllowedOrigins, ...configuredOrigins]);
 const corsHeaders = (origin: string | null): HeadersInit => {
   const headers: Record<string, string> = {
     "Access-Control-Allow-Headers": "authorization, apikey, content-type, x-client-info",
