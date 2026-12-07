@@ -2036,7 +2036,7 @@ class _ConversationScreenState extends State<ConversationScreen> {
           title: const Text('Challenge a friend'),
           content: Column(mainAxisSize: MainAxisSize.min, children: [
             DropdownButtonFormField<String>(
-              value: friendId,
+              initialValue: friendId,
               decoration: const InputDecoration(labelText: 'Friend'),
               items: profiles.map((p) => DropdownMenuItem<String>(
                 value: p['id'].toString(),
@@ -2047,7 +2047,7 @@ class _ConversationScreenState extends State<ConversationScreen> {
             ),
             const SizedBox(height: 12),
             DropdownButtonFormField<String>(
-              value: gameKey,
+              initialValue: gameKey,
               decoration: const InputDecoration(labelText: 'Game'),
               items: const [
                 DropdownMenuItem(value: 'duel', child: Text('DUEL')),
@@ -2200,6 +2200,11 @@ class _ConversationScreenState extends State<ConversationScreen> {
       appBar: AppBar(
         title: Text(widget.title),
         actions: [
+          IconButton(
+            tooltip: 'Challenge a friend',
+            onPressed: _startChatGameChallenge,
+            icon: const Icon(Icons.sports_esports_outlined),
+          ),
           IconButton(
             tooltip: 'Conversation members',
             onPressed: showMembers,
