@@ -382,6 +382,8 @@ class _ArcadeScreenState extends State<ArcadeScreen> {
         Text('Quick games for a break, a challenge or a little practice.',
           style: TextStyle(color: muted)),
         const SizedBox(height: 18),
+        const _OnlineGamesDashboard(),
+        const SizedBox(height: 18),
         _gameCard(Icons.grid_3x3, 'DUEL', 'Tic-tac-toe against the computer or another person on this device.', () => _open(_Mode.duel)),
         _gameCard(Icons.extension_outlined, 'NEXORA MATCH', 'Swap adjacent tiles, clear matches and build your score.', () => _open(_Mode.match)),
         _gameCard(Icons.bubble_chart_outlined, 'BLAST', 'Pop connected groups of three or more matching tiles.', () => _open(_Mode.blast)),
@@ -571,4 +573,138 @@ class _ArcadeScreenState extends State<ArcadeScreen> {
     Text(label, style: TextStyle(color: Theme.of(context).colorScheme.onSurfaceVariant)),
     Text('$value', style: Theme.of(context).textTheme.titleLarge?.copyWith(fontWeight: FontWeight.w800)),
   ]);
+}
+
+
+class _OnlineGamesDashboard extends StatefulWidget {
+  const _OnlineGamesDashboard();
+
+  @override
+  State<_OnlineGamesDashboard> createState() => _OnlineGamesDashboardState();
+}
+
+class _OnlineGamesDashboardState extends State<_OnlineGamesDashboard> {
+  String _game = 'nexora_match';
+  String _scope = 'global';
+  bool _loading = true;
+  String? _error;
+  List<Map<String, dynamic>> _leaders = [];
+  int _rewardPoints = 0;
+
+  @override
+  void initState() {
+    super.initState();
+    _load();
+  }
+
+  Future<void> _load() async {
+    setState(() { _loading = true; _error = null; });
+    try {
+      final service = OnlineGamesService();
+      final results = await Future.wait([
+        service.leaderboard(gameKey: _game, scope: _scope, limit: 10),
+        service.myRewards(),
+      ]);
+      final rewards = List<Map<String, dynamic>>.from(results[1] as List);
+      if (!mounted) return;
+      setState(() {
+        _leaders = List<Map<String, dynamic>>.from(results[0] as List);
+        _rewardPoints = rewards.fold<int>(0, (sum, row) =>
+          sum + ((row['points'] as num?)?.toInt() ?? 0));
+        _loading = false;
+      });
+    } catch (e) {
+      if (!mounted) return;
+      setState(() { _error = e.toString(); _loading = false; });
+    }
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    return Card(
+      child: Padding(
+        padding: const EdgeInsets.all(16),
+        child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
+          Row(children: [
+            const Expanded(child: Text('ONLINE GAMES', style: TextStyle(fontWeight: FontWeight.w800))),
+            IconButton(
+              tooltip: 'Refresh leaderboard',
+              onPressed: _loading ? null : _load,
+              icon: const Icon(Icons.refresh),
+            ),
+          ]),
+          Row(children: [
+            Expanded(child: DropdownButtonFormField<String>(
+              value: _game,
+              isExpanded: true,
+              decoration: const InputDecoration(labelText: 'Game'),
+              items: const [
+                DropdownMenuItem(value: 'duel', child: Text('DUEL')),
+                DropdownMenuItem(value: 'nexora_match', child: Text('NEXORA MATCH')),
+                DropdownMenuItem(value: 'blast', child: Text('BLAST')),
+                DropdownMenuItem(value: 'words', child: Text('WORDS')),
+              ],
+              onChanged: (value) {
+                if (value == null) return;
+                setState(() => _game = value);
+                _load();
+              },
+            )),
+            const SizedBox(width: 8),
+            Expanded(child: DropdownButtonFormField<String>(
+              value: _scope,
+              decoration: const InputDecoration(labelText: 'Ranking'),
+              items: const [
+                DropdownMenuItem(value: 'global', child: Text('Global')),
+                DropdownMenuItem(value: 'friends', child: Text('Friends')),
+              ],
+              onChanged: (value) {
+                if (value == null) return;
+                setState(() => _scope = value);
+                _load();
+              },
+            )),
+          ]),
+          const SizedBox(height: 12),
+          Row(children: [
+            const Icon(Icons.stars_outlined),
+            const SizedBox(width: 8),
+            Text('Synced reward points: $_rewardPoints',
+              style: const TextStyle(fontWeight: FontWeight.w700)),
+          ]),
+          const SizedBox(height: 10),
+          if (_loading)
+            const Center(child: Padding(
+              padding: EdgeInsets.all(12),
+              child: CircularProgressIndicator(),
+            ))
+          else if (_error != null)
+            Text('Online games are unavailable: $_error',
+              style: TextStyle(color: Theme.of(context).colorScheme.error))
+          else if (_leaders.isEmpty)
+            const Text('No completed friend challenges yet.')
+          else
+            ..._leaders.asMap().entries.map((entry) {
+              final row = entry.value;
+              final name = row['display_name']?.toString().trim().isNotEmpty == true
+                  ? row['display_name'].toString()
+                  : '@${row['username'] ?? 'player'}';
+              final provisional = row['score_is_provisional'] == true;
+              return ListTile(
+                dense: true,
+                contentPadding: EdgeInsets.zero,
+                leading: CircleAvatar(child: Text('${entry.key + 1}')),
+                title: Text(name, maxLines: 1, overflow: TextOverflow.ellipsis),
+                subtitle: Text(provisional ? 'Provisional score' : 'Verified score'),
+                trailing: Text('${row['total_score'] ?? 0}',
+                  style: const TextStyle(fontWeight: FontWeight.w800)),
+              );
+            }),
+          const SizedBox(height: 4),
+          Text('Challenge scores are provisional until server-side gameplay verification is available.',
+            style: Theme.of(context).textTheme.bodySmall),
+        ]),
+      ),
+    );
+  }
 }
