@@ -56,6 +56,11 @@ class OnlineGamesService {
     return List<Map<String, dynamic>>.from(rows as List);
   }
 
+  Future<int> rewardBalance() async {
+    final result = await _db.rpc('get_my_game_reward_balance');
+    return (result as num).toInt();
+  }
+
   Future<List<Map<String, dynamic>>> myRewards({int limit = 100}) async {
     final userId = _db.auth.currentUser?.id;
     if (userId == null) throw StateError('Sign in to view your game rewards.');
