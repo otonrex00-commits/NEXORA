@@ -408,7 +408,7 @@ class _ShortVideoPage extends StatefulWidget {
 class _ShortVideoPageState extends State<_ShortVideoPage> with WidgetsBindingObserver {
   final db = Supabase.instance.client;
   VideoPlayerController? player;
-  bool liked = false, following = false, downloading = false;
+  bool liked = false, following = false, requestSent = false, privateAccount = false, downloading = false;
   int likes = 0, comments = 0;
   String? error;
   String? creatorName;
@@ -469,7 +469,7 @@ class _ShortVideoPageState extends State<_ShortVideoPage> with WidgetsBindingObs
       final controller = VideoPlayerController.networkUrl(Uri.parse(url));
       await controller.initialize();
       await controller.setLooping(true);
-      final profile = await db.from('profiles').select('display_name,username').eq('id', ownerId).maybeSingle();
+      final profile = await db.from('profiles').select('display_name,username,account_private').eq('id', ownerId).maybeSingle();
       final uid = db.auth.currentUser!.id;
       final likeRows = await db.from('video_engagement').select('id')
         .eq('video_kind','short').eq('video_id',id).eq('reaction','like');
@@ -479,6 +479,11 @@ class _ShortVideoPageState extends State<_ShortVideoPage> with WidgetsBindingObs
         .eq('video_kind','short').eq('video_id',id).eq('user_id',uid).maybeSingle();
       final ownFollow = await db.from('follows').select('followed_user_id')
         .eq('follower_user_id',uid).eq('followed_user_id',ownerId).maybeSingle();
+      final isPrivate = profile?['account_private'] == true;
+      final pendingRequest = isPrivate && ownFollow == null
+          ? await db.from('follow_requests').select('id').eq('requester_user_id', uid)
+              .eq('target_user_id', ownerId).eq('status', 'pending').maybeSingle()
+          : null;
       if (!mounted) { await controller.dispose(); return; }
       setState(() {
         player = controller;
@@ -486,6 +491,8 @@ class _ShortVideoPageState extends State<_ShortVideoPage> with WidgetsBindingObs
         comments = List<Map<String,dynamic>>.from(commentRows).length;
         liked = ownReaction?['reaction'] == 'like';
         following = ownFollow != null;
+        privateAccount = isPrivate;
+        requestSent = pendingRequest != null;
         creatorName = (profile?['display_name'] ?? 'NEXORA creator').toString();
         creatorHandle = profile?['username']?.toString();
       });
@@ -512,12 +519,20 @@ class _ShortVideoPageState extends State<_ShortVideoPage> with WidgetsBindingObs
 
   Future<void> toggleFollow() async {
     final uid = db.auth.currentUser!.id;
-    if (uid == ownerId) return;
+    if (uid == ownerId || requestSent) return;
     final before = following;
     setState(() => following = !before);
     try {
       if (before) {
         await db.from('follows').delete().eq('follower_user_id',uid).eq('followed_user_id',ownerId);
+      } else if (privateAccount) {
+        await db.from('follow_requests').insert({
+          'requester_user_id': uid,
+          'target_user_id': ownerId,
+          'status': 'pending',
+        });
+        if (mounted) setState(() { following = false; requestSent = true; });
+        return;
       } else {
         await db.from('follows').insert({'follower_user_id':uid,'followed_user_id':ownerId});
       }
@@ -612,7 +627,7 @@ class _ShortVideoPageState extends State<_ShortVideoPage> with WidgetsBindingObs
         _action(Icons.favorite,liked?'$likes':'$likes',toggleLike,liked?const Color(0xFFE56C88):Colors.white),
         _action(Icons.mode_comment_outlined,'$comments',openComments,Colors.white),
         _action(Icons.share_outlined,'Share',share,Colors.white),
-        _action(following?Icons.person:Icons.person_add_alt_1,following?'Following':'Follow',toggleFollow,Colors.white),
+        _action(following?Icons.person:Icons.person_add_alt_1,following?'Following':requestSent?'Requested':privateAccount?'Request':'Follow',toggleFollow,Colors.white),
         _action(Icons.download_outlined,downloading?'Saving':'Download',download,Colors.white),
         _action(Icons.flag_outlined,'Report',()=>reportNexoraContent(context,targetType:'short',targetId:id),Colors.white),
       ])),
