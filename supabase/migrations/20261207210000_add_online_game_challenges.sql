@@ -209,6 +209,20 @@ grant execute on function public.create_game_challenge(uuid,text,uuid) to authen
 grant execute on function public.respond_game_challenge(uuid,boolean) to authenticated;
 grant execute on function public.submit_game_score(uuid,integer) to authenticated;
 
+create or replace function public.get_my_game_reward_balance()
+returns bigint
+language sql
+stable
+security definer
+set search_path = ''
+as $
+  select coalesce(sum(points), 0)::bigint
+  from public.game_reward_ledger
+  where user_id = auth.uid();
+$;
+revoke all on function public.get_my_game_reward_balance() from public, anon;
+grant execute on function public.get_my_game_reward_balance() to authenticated;
+
 create or replace function public.get_game_leaderboard(
   p_game_key text,
   p_scope text default 'global',
