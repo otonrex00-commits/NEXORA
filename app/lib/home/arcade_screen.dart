@@ -136,7 +136,8 @@ class _ArcadeScreenState extends State<ArcadeScreen> {
       _cells[i] = computerTurn ? 'O' : 'X';
       final score = _minimax(!computerTurn, depth + 1);
       _cells[i] = null;
-      best = computerTurn ? max(best, score) : min(best, score);
+      final candidate = computerTurn ? max(best, score) : min(best, score);
+      best = candidate.toInt();
     }
     return best;
   }
