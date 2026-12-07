@@ -1747,7 +1747,8 @@ class _ConversationScreenState extends State<ConversationScreen> {
   }
 
   void _setReply(Map<String, dynamic> item) {
-    setState(() { _replyTo = item; _showNexoraKeyboard = true; });
+    setState(() => _replyTo = item);
+    NexoraKeyboardManager.show(NexoraKeyboardTarget(controller: message));
   }
 
   Future<void> _showAttachmentMenu() async {
