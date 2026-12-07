@@ -81,13 +81,13 @@ class _PublicProfileScreenState extends State<PublicProfileScreen> {
         final relation = await db.from('follows').select('follower_user_id')
           .eq('follower_user_id', me).eq('followed_user_id', widget.userId).maybeSingle();
         following = relation != null;
-        if (following) {
-          final presence = await db.from('user_presence').select('last_seen_at')
-            .eq('user_id', widget.userId).maybeSingle();
-          final lastSeen = DateTime.tryParse(presence?['last_seen_at']?.toString() ?? '');
-          isOnline = lastSeen != null &&
-              DateTime.now().toUtc().difference(lastSeen).inSeconds <= 120;
-        }
+        final presence = await db.from('user_presence').select('last_seen_at')
+          .eq('user_id', widget.userId).maybeSingle();
+        final lastSeen = DateTime.tryParse(presence?['last_seen_at']?.toString() ?? '');
+        final presenceAge = lastSeen == null
+            ? null
+            : DateTime.now().toUtc().difference(lastSeen).inSeconds;
+        isOnline = presenceAge != null && presenceAge >= 0 && presenceAge <= 120;
         if (privateAccount && !following) {
           final request = await db.from('follow_requests').select('status')
             .eq('requester_user_id', me).eq('target_user_id', widget.userId).maybeSingle();
