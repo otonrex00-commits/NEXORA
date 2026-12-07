@@ -18,7 +18,7 @@ create index if not exists game_challenges_challenged_status_idx on public.game_
 
 create table if not exists public.game_scores (
   id uuid primary key default gen_random_uuid(),
-  challenge_id uuid not null references public.game_challenges(id) on delete cascade,
+  challenge_id uuid references public.game_challenges(id) on delete cascade,
   user_id uuid not null references auth.users(id) on delete cascade,
   game_key text not null check (game_key in ('duel','nexora_match','blast','words')),
   score integer not null check (score >= 0 and score <= 10000000),
@@ -209,6 +209,34 @@ grant execute on function public.create_game_challenge(uuid,text,uuid) to authen
 grant execute on function public.respond_game_challenge(uuid,boolean) to authenticated;
 grant execute on function public.submit_game_score(uuid,integer) to authenticated;
 
+create or replace function public.submit_solo_game_score(
+  p_game_key text,
+  p_score integer
+) returns text
+language plpgsql
+security definer
+set search_path = ''
+as $
+declare
+  v_user uuid := auth.uid();
+  v_recent_count integer;
+begin
+  if v_user is null then raise exception 'Authentication required'; end if;
+  if p_game_key not in ('duel','nexora_match','blast','words') then raise exception 'Unsupported game'; end if;
+  if p_score is null or p_score < 0 or p_score > 10000000 then raise exception 'Invalid score'; end if;
+  select count(*) into v_recent_count
+    from public.game_scores
+    where user_id = v_user and challenge_id is null
+      and submitted_at > now() - interval '1 hour';
+  if v_recent_count >= 20 then raise exception 'Score submission limit reached. Try again later'; end if;
+  insert into public.game_scores(challenge_id, user_id, game_key, score, score_status)
+    values (null, v_user, p_game_key, p_score, 'provisional');
+  return 'score_recorded';
+end;
+$;
+revoke all on function public.submit_solo_game_score(text,integer) from public, anon;
+grant execute on function public.submit_solo_game_score(text,integer) to authenticated;
+
 create or replace function public.get_my_game_reward_balance()
 returns bigint
 language sql
@@ -233,7 +261,7 @@ create or replace function public.get_game_leaderboard(
   display_name text,
   avatar_path text,
   total_score bigint,
-  completed_challenges bigint,
+  games_played bigint,
   last_played_at timestamptz,
   score_is_provisional boolean
 )
@@ -252,9 +280,11 @@ begin
            sum(gs.score)::bigint, count(*)::bigint, max(gs.submitted_at),
            bool_or(gs.score_status <> 'verified')
     from public.game_scores gs
-    join public.game_challenges c on c.id = gs.challenge_id and c.status = 'completed'
+    left join public.game_challenges c on c.id = gs.challenge_id
     join public.profiles p on p.id = gs.user_id
-    where gs.game_key = p_game_key and gs.score_status in ('provisional','verified')
+    where gs.game_key = p_game_key
+      and (gs.challenge_id is null or c.status = 'completed')
+      and gs.score_status in ('provisional','verified')
       and (p_scope = 'friends' and (
         p.id = v_user or exists (
           select 1 from public.follows a
