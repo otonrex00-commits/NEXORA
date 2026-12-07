@@ -1718,6 +1718,142 @@ class _ConversationScreenState extends State<ConversationScreen> {
     }
   }
 
+  Future<void> send() async {
+    final body = message.text.trim();
+    if (body.isEmpty || sending) return;
+    final userId = db.auth.currentUser?.id;
+    if (userId == null) {
+      setState(() => error = 'Sign in again before sending a message.');
+      return;
+    }
+    setState(() { sending = true; error = null; });
+    try {
+      await db.from('messages').insert({
+        'conversation_id': widget.conversationId,
+        'sender_user_id': userId,
+        'message_type': 'text',
+        'body': body,
+        'reply_to_message_id': _replyTo?['id'],
+      });
+      message.clear();
+      if (mounted) setState(() => _replyTo = null);
+      NexoraKeyboardManager.hide();
+    } catch (e) {
+      if (mounted) setState(() => error = 'Message was not sent: $e');
+    } finally {
+      if (mounted) setState(() => sending = false);
+    }
+  }
+
+  Future<void> _showAttachmentMenu() async {
+    final choice = await showModalBottomSheet<String>(
+      context: context,
+      showDragHandle: true,
+      builder: (sheetContext) => StatefulBuilder(
+        builder: (sheetContext, updateSheet) => SafeArea(
+          child: Column(mainAxisSize: MainAxisSize.min, children: [
+            CheckboxListTile(
+              value: _viewOnceAttachment,
+              title: const Text('View once'),
+              subtitle: const Text('The recipient can open this media once.'),
+              onChanged: (value) {
+                setState(() => _viewOnceAttachment = value ?? false);
+                updateSheet(() {});
+              },
+            ),
+            ListTile(
+              leading: const Icon(Icons.photo_outlined),
+              title: const Text('Choose photo'),
+              onTap: () => Navigator.pop(sheetContext, 'photo_gallery'),
+            ),
+            ListTile(
+              leading: const Icon(Icons.videocam_outlined),
+              title: const Text('Choose video'),
+              onTap: () => Navigator.pop(sheetContext, 'video_gallery'),
+            ),
+            ListTile(
+              leading: const Icon(Icons.camera_alt_outlined),
+              title: const Text('Take photo'),
+              onTap: () => Navigator.pop(sheetContext, 'photo_camera'),
+            ),
+            ListTile(
+              leading: const Icon(Icons.video_camera_back_outlined),
+              title: const Text('Record video'),
+              onTap: () => Navigator.pop(sheetContext, 'video_camera'),
+            ),
+          ]),
+        ),
+      ),
+    );
+    if (choice == null) return;
+    final video = choice.startsWith('video');
+    final source = choice.endsWith('camera') ? ImageSource.camera : ImageSource.gallery;
+    await _pickAndSendMedia(video: video, source: source);
+  }
+
+  Future<void> _pickAndSendMedia({
+    required bool video,
+    required ImageSource source,
+  }) async {
+    if (sending) return;
+    String? uploadedPath;
+    try {
+      final picker = ImagePicker();
+      final file = video
+          ? await picker.pickVideo(source: source, maxDuration: const Duration(minutes: 5))
+          : await picker.pickImage(source: source, imageQuality: 88, maxWidth: 1800);
+      if (file == null) return;
+      setState(() { sending = true; error = null; });
+      final userId = db.auth.currentUser?.id;
+      if (userId == null) throw Exception('Sign in again before sharing media.');
+      final bytes = await file.readAsBytes();
+      if (bytes.isEmpty || bytes.length > 50 * 1024 * 1024) {
+        throw Exception('Chat media must be smaller than 50 MB.');
+      }
+      final extension = file.name.contains('.')
+          ? file.name.split('.').last.toLowerCase()
+          : (video ? 'mp4' : 'jpg');
+      final contentType = switch (extension) {
+        'png' => 'image/png',
+        'webp' => 'image/webp',
+        'gif' => 'image/gif',
+        'heic' => 'image/heic',
+        'heif' => 'image/heif',
+        'mov' => 'video/quicktime',
+        'webm' => video ? 'video/webm' : 'image/webp',
+        '3gp' => 'video/3gpp',
+        _ => video ? 'video/mp4' : 'image/jpeg',
+      };
+      final safeExtension = extension.replaceAll(RegExp(r'[^a-z0-9]'), '');
+      uploadedPath = '$userId/chat/${widget.conversationId}/${DateTime.now().microsecondsSinceEpoch}.$safeExtension';
+      await db.storage.from('nexora-media').uploadBinary(
+        uploadedPath,
+        bytes,
+        fileOptions: FileOptions(contentType: contentType, upsert: false),
+      );
+      await db.from('messages').insert({
+        'conversation_id': widget.conversationId,
+        'sender_user_id': userId,
+        'message_type': video ? 'video' : 'image',
+        'body': video ? 'Video' : 'Photo',
+        'media_path': uploadedPath,
+        'view_once': _viewOnceAttachment,
+        'reply_to_message_id': _replyTo?['id'],
+      });
+      if (mounted) setState(() {
+        _viewOnceAttachment = false;
+        _replyTo = null;
+      });
+    } catch (e) {
+      if (uploadedPath != null) {
+        try { await db.storage.from('nexora-media').remove([uploadedPath]); } catch (_) {}
+      }
+      if (mounted) setState(() => error = 'Media was not sent: $e');
+    } finally {
+      if (mounted) setState(() => sending = false);
+    }
+  }
+
   Future<void> _openViewOnce(Map<String, dynamic> item) async {
     final messageId = item['id'].toString();
     final me = db.auth.currentUser!.id;
