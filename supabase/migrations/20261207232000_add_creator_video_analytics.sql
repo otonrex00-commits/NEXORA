@@ -74,9 +74,20 @@ begin
       where p.author_user_id = v_user_id
     ),
     'comment_count', (
-      select count(*) from public.post_comments c
-      join public.posts p on p.id = c.post_id
-      where p.author_user_id = v_user_id
+      (select count(*) from public.post_comments c
+        join public.posts p on p.id = c.post_id
+        where p.author_user_id = v_user_id)
+      +
+      (select count(*) from public.video_comments c
+        where
+          (c.video_kind = 'full' and c.video_id in (
+            select v.id from public.video_library_items v where v.owner_user_id = v_user_id
+          ))
+          or
+          (c.video_kind = 'short' and c.video_id in (
+            select s.id from public.short_video_items s where s.owner_user_id = v_user_id
+          ))
+      )
     ),
     'video_count', (
       select count(*) from public.video_library_items v
@@ -87,17 +98,14 @@ begin
       where s.owner_user_id = v_user_id
     ),
     'video_reaction_count', (
-      select count(*) from public.video_engagement e
-      where e.user_id <> v_user_id
-        and (
-          (e.video_kind = 'full' and e.video_id in (
-            select v.id from public.video_library_items v where v.owner_user_id = v_user_id
-          ))
-          or
-          (e.video_kind = 'short' and e.video_id in (
-            select s.id from public.short_video_items s where s.owner_user_id = v_user_id
-          ))
-        )
+      (select count(*) from public.video_reactions r
+        join public.video_library_items v on v.id = r.video_id
+        where v.owner_user_id = v_user_id and r.user_id <> v_user_id)
+      +
+      (select count(*) from public.video_engagement e
+        join public.short_video_items s on s.id = e.video_id
+        where e.video_kind = 'short' and s.owner_user_id = v_user_id
+          and e.user_id <> v_user_id)
     ),
     'video_view_count', (
       (select count(*) from public.video_views vv
