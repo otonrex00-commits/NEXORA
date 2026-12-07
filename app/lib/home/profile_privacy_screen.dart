@@ -1,6 +1,7 @@
 import 'package:material_ui/material_ui.dart';
 import 'package:image_picker/image_picker.dart';
 import 'package:supabase_flutter/supabase_flutter.dart';
+import '../services/online_presence_service.dart';
 
 class ProfilePrivacyScreen extends StatefulWidget {
   const ProfilePrivacyScreen({super.key});
@@ -64,6 +65,7 @@ class _ProfilePrivacyScreenState extends State<ProfilePrivacyScreen> {
         'pinned_post_ids': pinned.toList(),
         'updated_at': DateTime.now().toUtc().toIso8601String(),
       }, onConflict: 'user_id');
+      await OnlinePresenceService.instance.refresh();
       await db.from('profiles').update({
         'cover_path': coverPath, 'profile_theme': theme, 'account_private': privateAccount,
         'pinned_post_ids': pinned.toList(),
