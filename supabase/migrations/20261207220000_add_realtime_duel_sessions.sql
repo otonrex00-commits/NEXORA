@@ -162,6 +162,14 @@ begin
   ) then
     alter publication supabase_realtime add table public.game_sessions;
   end if;
+  if not exists (
+    select 1 from pg_publication_tables
+    where pubname = 'supabase_realtime'
+      and schemaname = 'public'
+      and tablename = 'game_challenges'
+  ) then
+    alter publication supabase_realtime add table public.game_challenges;
+  end if;
 exception when undefined_object then
   raise notice 'supabase_realtime publication unavailable; enable it before using live DUEL updates';
 end;
