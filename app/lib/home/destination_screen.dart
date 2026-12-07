@@ -1339,7 +1339,6 @@ class _ConversationScreenState extends State<ConversationScreen> {
   String? error;
   final Set<String> _receiptedMessageIds = {};
   final List<Map<String, dynamic>> _olderMessages = [];
-  List<Map<String, dynamic>> _previousLatestMessages = [];
   bool _loadingOlderMessages = false;
   bool _hasMoreHistory = true;
   final AudioRecorder recorder = AudioRecorder();
