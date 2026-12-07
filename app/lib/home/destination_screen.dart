@@ -1849,7 +1849,7 @@ class _ConversationScreenState extends State<ConversationScreen> {
         ),
       ),
     );
-    if (choice == null) return;
+    if (choice == null || !mounted) return;
     final video = choice.startsWith('video');
     final source = choice.endsWith('camera') ? ImageSource.camera : ImageSource.gallery;
     await _pickAndSendMedia(video: video, source: source);
@@ -1866,7 +1866,7 @@ class _ConversationScreenState extends State<ConversationScreen> {
       final file = video
           ? await picker.pickVideo(source: source, maxDuration: const Duration(minutes: 5))
           : await picker.pickImage(source: source, imageQuality: 88, maxWidth: 1800);
-      if (file == null) return;
+      if (file == null || !mounted) return;
       setState(() { sending = true; error = null; });
       final userId = db.auth.currentUser?.id;
       if (userId == null) throw Exception('Sign in again before sharing media.');
@@ -1888,7 +1888,8 @@ class _ConversationScreenState extends State<ConversationScreen> {
         '3gp' => 'video/3gpp',
         _ => video ? 'video/mp4' : 'image/jpeg',
       };
-      final safeExtension = extension.replaceAll(RegExp(r'[^a-z0-9]'), '');
+      final cleanedExtension = extension.replaceAll(RegExp(r'[^a-z0-9]'), '');
+      final safeExtension = cleanedExtension.isEmpty ? (video ? 'mp4' : 'jpg') : cleanedExtension;
       uploadedPath = '$userId/chat/${widget.conversationId}/${DateTime.now().microsecondsSinceEpoch}.$safeExtension';
       await db.storage.from('nexora-media').uploadBinary(
         uploadedPath,
