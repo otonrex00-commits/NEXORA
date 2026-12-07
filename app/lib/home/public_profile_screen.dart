@@ -255,7 +255,6 @@ class _PublicProfileScreenState extends State<PublicProfileScreen> {
                       Text('Online', style: TextStyle(fontSize: 12, fontWeight: FontWeight.w700)),
                     ]),
                   ),
-                Text('$videoSubscribers video subscribers', style: TextStyle(color: Theme.of(context).colorScheme.onSurfaceVariant, fontSize: 12)),
                 if ((profile?['bio'] ?? '').toString().isNotEmpty) ...[
                   const SizedBox(height: 10),
                   Text(profile!['bio'].toString(), textAlign: TextAlign.center),
@@ -267,6 +266,8 @@ class _PublicProfileScreenState extends State<PublicProfileScreen> {
                   _stat('Followers', followers),
                   const SizedBox(width: 28),
                   _stat('Following', followingCount),
+                  const SizedBox(width: 28),
+                  _stat('Subscribers', videoSubscribers),
                 ]),
                 if (!isMe) ...[
                   const SizedBox(height: 18),
