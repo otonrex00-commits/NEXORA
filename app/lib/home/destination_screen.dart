@@ -1339,6 +1339,7 @@ class _ConversationScreenState extends State<ConversationScreen> {
   String? error;
   final Set<String> _receiptedMessageIds = {};
   final List<Map<String, dynamic>> _olderMessages = [];
+  List<Map<String, dynamic>> _previousLatestMessages = [];
   bool _loadingOlderMessages = false;
   bool _hasMoreHistory = true;
   final AudioRecorder recorder = AudioRecorder();
@@ -1576,25 +1577,51 @@ class _ConversationScreenState extends State<ConversationScreen> {
   }
 
   Future<void> markMessagesRead(List<Map<String, dynamic>> items) async {
-    final me = db.auth.currentUser!.id;
-    final preferences = await db.from('user_preferences').select('read_receipts_enabled')
-      .eq('user_id', me).maybeSingle();
-    if (preferences?['read_receipts_enabled'] == false) return;
-    final pending = items.where((item) => item['sender_user_id'] != me && !_receiptedMessageIds.contains(item['id'].toString())).toList();
-    if (pending.isEmpty) return;
-    final now = DateTime.now().toUtc().toIso8601String();
-    final rows = pending.map((item) => {'message_id': item['id'], 'user_id': me, 'delivered_at': now, 'read_at': now}).toList();
-    _receiptedMessageIds.addAll(pending.map((item) => item['id'].toString()));
-    try { await db.from('message_receipts').upsert(rows, onConflict: 'message_id,user_id'); }
-    catch (_) { _receiptedMessageIds.removeAll(pending.map((item) => item['id'].toString())); }
+    final me = db.auth.currentUser?.id;
+    if (me == null) return;
+    try {
+      final preferences = await db.from('user_preferences').select('read_receipts_enabled')
+        .eq('user_id', me).maybeSingle();
+      if (preferences?['read_receipts_enabled'] == false) return;
+      final pending = items.where((item) => item['sender_user_id'] != me &&
+        !_receiptedMessageIds.contains(item['id'].toString())).toList();
+      if (pending.isEmpty) return;
+      final now = DateTime.now().toUtc().toIso8601String();
+      final rows = pending.map((item) => {
+        'message_id': item['id'], 'user_id': me, 'delivered_at': now, 'read_at': now,
+      }).toList();
+      _receiptedMessageIds.addAll(pending.map((item) => item['id'].toString()));
+      try {
+        await db.from('message_receipts').upsert(rows, onConflict: 'message_id,user_id');
+      } catch (_) {
+        _receiptedMessageIds.removeAll(pending.map((item) => item['id'].toString()));
+      }
+    } catch (_) {
+      // Read receipts are best-effort; never let them interrupt message rendering.
+    }
   }
 
   Future<void> reactToMessage(Map<String, dynamic> item, String reaction) async {
-    final me = db.auth.currentUser!.id;
-    final existing = await db.from('message_reactions').select('reaction').eq('message_id', item['id'].toString()).eq('user_id', me).eq('reaction', reaction).maybeSingle();
-    if (existing == null) { await db.from('message_reactions').insert({'message_id': item['id'], 'user_id': me, 'reaction': reaction}); }
-    else { await db.from('message_reactions').delete().eq('message_id', item['id'].toString()).eq('user_id', me).eq('reaction', reaction); }
-    if (mounted) setState(() {});
+    final me = db.auth.currentUser?.id;
+    if (me == null) return;
+    try {
+      final existing = await db.from('message_reactions').select('reaction')
+        .eq('message_id', item['id'].toString()).eq('user_id', me)
+        .eq('reaction', reaction).maybeSingle();
+      if (existing == null) {
+        await db.from('message_reactions').insert({
+          'message_id': item['id'], 'user_id': me, 'reaction': reaction,
+        });
+      } else {
+        await db.from('message_reactions').delete()
+          .eq('message_id', item['id'].toString()).eq('user_id', me)
+          .eq('reaction', reaction);
+      }
+      if (mounted) setState(() {});
+    } catch (e) {
+      if (mounted) ScaffoldMessenger.of(context).showSnackBar(
+        SnackBar(content: Text('Reaction could not be saved: $e')));
+    }
   }
 
   Future<void> editMessage(Map<String, dynamic> item) async {
@@ -2179,6 +2206,24 @@ class _ConversationScreenState extends State<ConversationScreen> {
             if (snapshot.hasError) return Center(child: Text('Unable to load messages: ${snapshot.error}'));
             if (!snapshot.hasData) return const Center(child: CircularProgressIndicator());
             final latest = snapshot.data!;
+            if (_previousLatestMessages.length == 100 && latest.length == 100) {
+              final currentIds = latest.map((row) => row['id'].toString()).toSet();
+              final rolledOff = _previousLatestMessages
+                  .where((row) => !currentIds.contains(row['id'].toString())).toList();
+              if (rolledOff.isNotEmpty) {
+                WidgetsBinding.instance.addPostFrameCallback((_) {
+                  if (!mounted) return;
+                  setState(() {
+                    final existing = _olderMessages.map((row) => row['id'].toString()).toSet();
+                    _olderMessages.addAll(rolledOff.where((row) =>
+                        !existing.contains(row['id'].toString())));
+                    _olderMessages.sort((a, b) => DateTime.parse(b['created_at'].toString())
+                        .compareTo(DateTime.parse(a['created_at'].toString())));
+                  });
+                });
+              }
+            }
+            _previousLatestMessages = List<Map<String, dynamic>>.from(latest);
             final byId = <String, Map<String, dynamic>>{
               for (final item in _olderMessages) item['id'].toString(): item,
               for (final item in latest) item['id'].toString(): item,
