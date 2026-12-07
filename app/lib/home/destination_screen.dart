@@ -1346,6 +1346,16 @@ class _ConversationScreenState extends State<ConversationScreen> {
   StreamSubscription<Uint8List>? voiceSubscription;
   Completer<void>? voiceStreamDone;
   final BytesBuilder voiceBuffer = BytesBuilder();
+  late final Stream<List<Map<String, dynamic>>> _messageStream;
+
+  @override
+  void initState() {
+    super.initState();
+    _messageStream = db.from('messages').stream(primaryKey: ['id'])
+      .eq('conversation_id', widget.conversationId)
+      .order('created_at', ascending: false)
+      .limit(100);
+  }
 
   @override
   void dispose() {
@@ -2185,9 +2195,6 @@ class _ConversationScreenState extends State<ConversationScreen> {
   }
   @override
   Widget build(BuildContext context) {
-    final stream = db.from('messages').stream(primaryKey: ['id'])
-      .eq('conversation_id', widget.conversationId)
-      .order('created_at', ascending: false).limit(100);
     return Scaffold(
       appBar: AppBar(
         title: Text(widget.title),
@@ -2201,7 +2208,7 @@ class _ConversationScreenState extends State<ConversationScreen> {
       ),
       body: Column(children: [
         Expanded(child: StreamBuilder<List<Map<String, dynamic>>>(
-          stream: stream,
+          stream: _messageStream,
           builder: (context, snapshot) {
             if (snapshot.hasError) return Center(child: Text('Unable to load messages: ${snapshot.error}'));
             if (!snapshot.hasData) return const Center(child: CircularProgressIndicator());
