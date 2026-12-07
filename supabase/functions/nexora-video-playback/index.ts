@@ -9,6 +9,7 @@ const defaultAllowedOrigins = [
   "https://nexora-preview-ten.vercel.app",
   "https://nexora-preview-rhexzy1.vercel.app",
   "https://nexora-preview-git-main-rhexzy1.vercel.app",
+  "https://nexora-preview-git-app-functionality-audit-rhexzy1.vercel.app",
 ];
 const configuredOrigins = (Deno.env.get("NEXORA_WEB_ORIGINS") ?? "")
   .split(",")
