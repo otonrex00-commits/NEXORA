@@ -1861,6 +1861,7 @@ class _ConversationScreenState extends State<ConversationScreen> {
       if (decoded is Map) data = Map<String, dynamic>.from(decoded);
     } catch (_) {}
     final id = data['challenge_id']?.toString();
+    final isTarget = data['challenged_user_id']?.toString() == db.auth.currentUser?.id;
     final game = switch (data['game_key']?.toString()) {
       'duel' => 'DUEL',
       'nexora_match' => 'NEXORA MATCH',
@@ -1875,7 +1876,7 @@ class _ConversationScreenState extends State<ConversationScreen> {
           Text('GAME CHALLENGE', style: TextStyle(fontWeight: FontWeight.w800))]),
         const SizedBox(height: 6),
         Text('$game · ${mine ? 'You sent a challenge' : 'You have been challenged'}'),
-        if (!mine && id != null) ...[
+        if (!mine && isTarget && id != null) ...[
           const SizedBox(height: 8),
           Wrap(spacing: 8, children: [
             OutlinedButton(onPressed: () => _respondToChatChallenge(id, false, data['game_key']?.toString() ?? 'nexora_match'),
@@ -1889,7 +1890,7 @@ class _ConversationScreenState extends State<ConversationScreen> {
             onPressed: () => _checkAndOpenChallenge(id, data['game_key']?.toString() ?? 'nexora_match'),
             child: const Text('Check status / Play'),
           ),
-        ],
+        ] else if (!mine) const Text('A friend in this chat was invited to play.'),
       ]),
     ));
   }
