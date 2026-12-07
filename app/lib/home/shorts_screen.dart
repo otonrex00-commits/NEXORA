@@ -159,7 +159,7 @@ class _ShortsScreenState extends State<ShortsScreen> {
         final coverExt = _selectedCover!.name.toLowerCase().endsWith('.png') ? 'png' : 'jpg';
         thumbnailPath = '$uid/short-thumbnails/${DateTime.now().microsecondsSinceEpoch}.$coverExt';
         await db.storage.from('nexora-media').uploadBinary(
-          thumbnailPath!, coverBytes,
+          thumbnailPath, coverBytes,
           fileOptions: FileOptions(
             contentType: coverExt == 'png' ? 'image/png' : 'image/jpeg',
             upsert: false,
