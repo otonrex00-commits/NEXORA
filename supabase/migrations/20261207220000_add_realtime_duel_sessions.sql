@@ -1,3 +1,41 @@
+
+-- Accepted DUEL invitations automatically create a shared live session.
+create or replace function public.respond_game_challenge(
+  p_challenge_id uuid,
+  p_accept boolean
+) returns text
+language plpgsql
+security definer
+set search_path = ''
+as $
+declare
+  v_user uuid := auth.uid();
+  v_challenge public.game_challenges;
+begin
+  if v_user is null then raise exception 'Authentication required'; end if;
+  update public.game_challenges
+    set status = case when p_accept then 'accepted' else 'declined' end,
+        responded_at = now()
+    where id = p_challenge_id
+      and challenged_user_id = v_user
+      and status = 'pending'
+      and expires_at > now()
+    returning * into v_challenge;
+  if not found then raise exception 'Challenge unavailable or already answered'; end if;
+  if p_accept and v_challenge.game_key = 'duel' then
+    insert into public.game_sessions(
+      challenge_id, player_x, player_o, current_turn
+    ) values (
+      v_challenge.id, v_challenge.challenger_user_id,
+      v_challenge.challenged_user_id, v_challenge.challenger_user_id
+    ) on conflict (challenge_id) do nothing;
+  end if;
+  return v_challenge.status;
+end;
+$;
+revoke all on function public.respond_game_challenge(uuid,boolean) from public, anon;
+grant execute on function public.respond_game_challenge(uuid,boolean) to authenticated;
+
 -- Real-time turn-based DUEL sessions. The challenge remains the invitation record.
 create table if not exists public.game_sessions (
   id uuid primary key default gen_random_uuid(),
