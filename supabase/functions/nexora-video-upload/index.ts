@@ -4,23 +4,30 @@ import { createClient } from "https://esm.sh/@supabase/supabase-js@2";
 // Set NEXORA_WEB_ORIGINS to a comma-separated list of exact HTTPS origins.
 // Example: https://nexora.example,https://staging.nexora.example
 // Native clients normally omit Origin and continue to use bearer-token auth.
-const allowedOrigins = new Set(
-  (Deno.env.get("NEXORA_WEB_ORIGINS") ?? "")
-    .split(",")
-    .map((value) => value.trim())
-    .flatMap((value) => {
-      try {
-        const url = new URL(value);
-        const configuredOrigin = value.replace(/\/$/, "");
-        return (url.protocol === "https:" || url.protocol === "http:") &&
-            url.origin === configuredOrigin
-          ? [url.origin]
-          : [];
-      } catch {
-        return [];
-      }
-    }),
-);
+const defaultAllowedOrigins = [
+  "https://nexora-ten-sandy.vercel.app",
+  "https://nexora-rhexzy1.vercel.app",
+  "https://nexora-git-main-rhexzy1.vercel.app",
+  "https://nexora-preview-ten.vercel.app",
+  "https://nexora-preview-rhexzy1.vercel.app",
+  "https://nexora-preview-git-main-rhexzy1.vercel.app",
+];
+const configuredOrigins = (Deno.env.get("NEXORA_WEB_ORIGINS") ?? "")
+  .split(",")
+  .map((value) => value.trim())
+  .flatMap((value) => {
+    try {
+      const url = new URL(value);
+      const configuredOrigin = value.replace(/\/$/, "");
+      return (url.protocol === "https:" || url.protocol === "http:") &&
+          url.origin === configuredOrigin
+        ? [url.origin]
+        : [];
+    } catch {
+      return [];
+    }
+  });
+const allowedOrigins = new Set([...defaultAllowedOrigins, ...configuredOrigins]);
 
 const corsHeaders = (origin: string | null): HeadersInit => {
   const headers: Record<string, string> = {
