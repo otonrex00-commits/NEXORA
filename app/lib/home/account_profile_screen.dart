@@ -27,6 +27,7 @@ class _AccountProfileScreenState extends State<AccountProfileScreen> {
   List<Map<String, dynamic>> posts = [];
   List<Map<String, dynamic>> privatePosts = [];
   List<Map<String, dynamic>> savedPosts = [];
+  List<Map<String, dynamic>> profileShorts = [];
   String? avatarUrl;
   String? coverUrl;
   final Set<String> verifiedScopes = {};
@@ -77,6 +78,9 @@ class _AccountProfileScreenState extends State<AccountProfileScreen> {
       final allPostIds = (results[3] as List).map((p) => p['id'].toString()).toList();
       postCount = allPostIds.length;
       privatePosts = List<Map<String, dynamic>>.from(results[4] as List);
+      profileShorts = List<Map<String, dynamic>>.from(await db.from('short_video_items')
+        .select('id,caption,thumbnail_path,status,created_at')
+        .eq('owner_user_id', uid).order('created_at', ascending: false).limit(60));
       final savedIds = (results[5] as List).map((row) => row['post_id'].toString()).toList();
       if (savedIds.isNotEmpty) {
         final savedRows = await db.from('posts').select('id,body,media_paths,created_at').inFilter('id', savedIds);
@@ -230,11 +234,13 @@ class _AccountProfileScreenState extends State<AccountProfileScreen> {
               _tabButton(Icons.grid_on_outlined, 0),
               _tabButton(Icons.lock_outline, 1),
               _tabButton(Icons.bookmark_border, 2),
+              _tabButton(Icons.play_circle_outline, 3),
             ]),
             const Divider(height: 1),
             if (tab == 0) _postGrid(posts, emptyMessage: 'You have not posted anything yet.'),
             if (tab == 1) _postGrid(privatePosts, emptyMessage: 'You have no private posts yet.'),
             if (tab == 2) _postGrid(savedPosts, emptyMessage: 'You have not saved any posts yet.'),
+            if (tab == 3) _shortsProfileSection(),
           ],
         )),
     );
@@ -345,6 +351,76 @@ class _AccountProfileScreenState extends State<AccountProfileScreen> {
         );
       }
     }
+  }
+
+  Widget _shortsProfileSection() {
+    return Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
+      Container(
+        height: 116,
+        margin: const EdgeInsets.fromLTRB(12, 12, 12, 8),
+        padding: const EdgeInsets.all(18),
+        decoration: BoxDecoration(
+          color: const Color(0xFF111318),
+          borderRadius: BorderRadius.circular(16),
+          border: Border.all(color: const Color(0xFF343943)),
+        ),
+        child: Row(children: [
+          const Icon(Icons.play_circle_fill, color: Color(0xFF4DA3FF), size: 42),
+          const SizedBox(width: 14),
+          Expanded(child: Column(
+            mainAxisAlignment: MainAxisAlignment.center,
+            crossAxisAlignment: CrossAxisAlignment.start,
+            children: const [
+              Text('SHORTS', style: TextStyle(
+                color: Colors.white, fontSize: 20, fontWeight: FontWeight.w900,
+                letterSpacing: 1.8)),
+              SizedBox(height: 4),
+              Text('Vertical videos · your creator space',
+                style: TextStyle(color: Colors.white70, fontSize: 12)),
+            ],
+          )),
+          Text('${profileShorts.length}',
+            style: const TextStyle(color: Colors.white, fontSize: 22, fontWeight: FontWeight.w800)),
+        ]),
+      ),
+      if (profileShorts.isEmpty)
+        const Padding(padding: EdgeInsets.all(32),
+          child: Center(child: Text('Your Shorts will appear here.')))
+      else
+        GridView.builder(
+          shrinkWrap: true,
+          physics: const NeverScrollableScrollPhysics(),
+          padding: const EdgeInsets.all(2),
+          itemCount: profileShorts.length,
+          gridDelegate: const SliverGridDelegateWithFixedCrossAxisCount(
+            crossAxisCount: 3, crossAxisSpacing: 2, mainAxisSpacing: 2,
+            childAspectRatio: 0.62),
+          itemBuilder: (context, index) {
+            final item = profileShorts[index];
+            final path = item['thumbnail_path']?.toString();
+            return Stack(fit: StackFit.expand, children: [
+              if (path != null && path.isNotEmpty)
+                FutureBuilder<String>(
+                  future: db.storage.from('nexora-media').createSignedUrl(path, 900),
+                  builder: (_, snap) => snap.hasData
+                    ? Image.network(snap.data!, fit: BoxFit.cover,
+                        errorBuilder: (_, __, ___) => const ColoredBox(
+                          color: Colors.black12, child: Icon(Icons.video_file_outlined)))
+                    : const ColoredBox(color: Colors.black12,
+                        child: Center(child: CircularProgressIndicator(strokeWidth: 2))),
+                )
+              else
+                const ColoredBox(color: Color(0xFF20242B),
+                  child: Center(child: Icon(Icons.play_circle_outline, color: Colors.white, size: 34))),
+              Positioned(left: 6, right: 6, bottom: 6, child: Text(
+                (item['caption'] ?? 'NEXORA Short').toString(),
+                maxLines: 2, overflow: TextOverflow.ellipsis,
+                style: const TextStyle(color: Colors.white, fontSize: 11,
+                  fontWeight: FontWeight.w700, shadows: [Shadow(blurRadius: 5, color: Colors.black)]))),
+            ]);
+          },
+        ),
+    ]);
   }
 
   Widget _postGrid(List<Map<String, dynamic>> items, {required String emptyMessage}) {
