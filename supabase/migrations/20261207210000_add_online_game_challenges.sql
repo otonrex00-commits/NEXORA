@@ -134,6 +134,14 @@ begin
       jsonb_build_object('challenge_id', v_challenge, 'game_key', p_game_key, 'status', 'pending', 'challenged_user_id', p_opponent_user_id)::text
     );
   end if;
+
+  insert into public.notifications(
+    recipient_user_id, actor_user_id, entity_id, notification_type, title, body
+  ) values (
+    p_opponent_user_id, v_user, v_challenge, 'game_challenge',
+    'Game challenge', 'You have been challenged to play ' || upper(replace(p_game_key, '_', ' ')) || '.'
+  );
+
   return v_challenge;
 end;
 $$;
