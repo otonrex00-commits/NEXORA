@@ -240,7 +240,7 @@ begin
     values (null, v_user, p_game_key, p_score, 'provisional');
   return 'score_recorded';
 end;
-$;
+$$;
 revoke all on function public.submit_solo_game_score(text,integer) from public, anon;
 grant execute on function public.submit_solo_game_score(text,integer) to authenticated;
 
@@ -254,7 +254,7 @@ as $$
   select coalesce(sum(points), 0)::bigint
   from public.game_reward_ledger
   where user_id = auth.uid();
-$;
+$$;
 revoke all on function public.get_my_game_reward_balance() from public, anon;
 grant execute on function public.get_my_game_reward_balance() to authenticated;
 
