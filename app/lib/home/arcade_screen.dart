@@ -31,16 +31,28 @@ class _ArcadeScreenState extends State<ArcadeScreen> {
   final Random _random = Random();
   _Mode _mode = _Mode.hub;
 
+  String get _gameKey => switch (_mode) {
+    _Mode.duel => 'duel',
+    _Mode.match => 'nexora_match',
+    _Mode.blast => 'blast',
+    _Mode.words => 'words',
+    _Mode.hub => 'nexora_match',
+  };
+
   Future<void> _submitChallengeScore(int score) async {
-    final id = widget.challengeId;
-    if (id == null || _challengeScoreSubmitted) return;
+    if (_challengeScoreSubmitted) return;
     _challengeScoreSubmitted = true;
     try {
-      final result = await OnlineGamesService().submitScore(challengeId: id, score: score);
+      final service = OnlineGamesService();
+      final result = widget.challengeId == null
+          ? await service.submitSoloScore(gameKey: _gameKey, score: score)
+          : await service.submitScore(challengeId: widget.challengeId!, score: score);
       if (mounted) {
-        final message = result == 'completed'
-            ? 'Challenge completed. Your rewards are synced.'
-            : 'Score saved. Waiting for your friend to finish.';
+        final message = widget.challengeId == null
+            ? 'Your score is synced to your Nexora account.'
+            : result == 'completed'
+                ? 'Challenge completed. Your rewards are synced.'
+                : 'Score saved. Waiting for your friend to finish.';
         setState(() => _challengeMessage = message);
         ScaffoldMessenger.of(context).showSnackBar(SnackBar(content: Text(message)));
       }
@@ -103,6 +115,7 @@ class _ArcadeScreenState extends State<ArcadeScreen> {
   };
 
   void _open(_Mode mode) => setState(() {
+    if (widget.challengeId == null) _challengeScoreSubmitted = false;
     _mode = mode;
     if (mode == _Mode.duel) _resetDuelBoard();
     if (mode == _Mode.match) _resetMatch();
