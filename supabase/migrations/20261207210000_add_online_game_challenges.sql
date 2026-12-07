@@ -80,6 +80,7 @@ declare
   v_recent_count integer;
 begin
   if v_user is null then raise exception 'Authentication required'; end if;
+  perform pg_advisory_xact_lock(hashtextextended(v_user::text, 1));
   if p_opponent_user_id is null or p_opponent_user_id = v_user then raise exception 'Choose another player'; end if;
   if p_game_key not in ('duel','nexora_match','blast','words') then raise exception 'Unsupported game'; end if;
   if not exists (
@@ -168,6 +169,7 @@ declare
   v_game text;
   v_status text;
   v_count integer;
+  v_reward_user uuid;
 begin
   if v_user is null then raise exception 'Authentication required'; end if;
   if p_score is null or p_score < 0 or p_score > 10000000 then raise exception 'Invalid score'; end if;
@@ -188,15 +190,19 @@ begin
   if v_count = 2 then
     update public.game_challenges set status = 'completed', completed_at = now()
       where id = p_challenge_id;
-    insert into public.game_reward_ledger(user_id, challenge_id, reward_key, points)
-      select gs.user_id, p_challenge_id, 'challenge_participation', 25
-      from public.game_scores gs
-      where gs.challenge_id = p_challenge_id
-        and (select coalesce(sum(r.points), 0)
-             from public.game_reward_ledger r
-             where r.user_id = gs.user_id
-               and r.created_at >= date_trunc('day', now())) <= 225
-      on conflict do nothing;
+    for v_reward_user in
+      select gs.user_id from public.game_scores gs where gs.challenge_id = p_challenge_id
+    loop
+      perform pg_advisory_xact_lock(hashtextextended(v_reward_user::text, 3));
+      if (select coalesce(sum(r.points), 0)
+          from public.game_reward_ledger r
+          where r.user_id = v_reward_user
+            and r.created_at >= date_trunc('day', now())) <= 225 then
+        insert into public.game_reward_ledger(user_id, challenge_id, reward_key, points)
+        values (v_reward_user, p_challenge_id, 'challenge_participation', 25)
+        on conflict do nothing;
+      end if;
+    end loop;
   end if;
   return case when v_count = 2 then 'completed' else 'score_recorded' end;
 end;
@@ -222,6 +228,7 @@ declare
   v_recent_count integer;
 begin
   if v_user is null then raise exception 'Authentication required'; end if;
+  perform pg_advisory_xact_lock(hashtextextended(v_user::text, 2));
   if p_game_key not in ('duel','nexora_match','blast','words') then raise exception 'Unsupported game'; end if;
   if p_score is null or p_score < 0 or p_score > 10000000 then raise exception 'Invalid score'; end if;
   select count(*) into v_recent_count
