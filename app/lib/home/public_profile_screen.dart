@@ -19,6 +19,7 @@ class _PublicProfileScreenState extends State<PublicProfileScreen> {
   bool following = false;
   bool privateAccount = false;
   bool requestSent = false;
+  bool isOnline = false;
   bool updatingFollow = false;
   final Set<String> verifiedScopes = {};
   int followers = 0;
@@ -80,6 +81,13 @@ class _PublicProfileScreenState extends State<PublicProfileScreen> {
         final relation = await db.from('follows').select('follower_user_id')
           .eq('follower_user_id', me).eq('followed_user_id', widget.userId).maybeSingle();
         following = relation != null;
+        if (following) {
+          final presence = await db.from('user_presence').select('last_seen_at')
+            .eq('user_id', widget.userId).maybeSingle();
+          final lastSeen = DateTime.tryParse(presence?['last_seen_at']?.toString() ?? '');
+          isOnline = lastSeen != null &&
+              DateTime.now().toUtc().difference(lastSeen).inSeconds <= 120;
+        }
         if (privateAccount && !following) {
           final request = await db.from('follow_requests').select('status')
             .eq('requester_user_id', me).eq('target_user_id', widget.userId).maybeSingle();
@@ -235,6 +243,18 @@ class _PublicProfileScreenState extends State<PublicProfileScreen> {
                   ],
                 ]),
                 if (handle.isNotEmpty) Text('@$handle', style: TextStyle(color: Theme.of(context).colorScheme.onSurfaceVariant)),
+                if (isOnline && !isMe)
+                  const Padding(
+                    padding: EdgeInsets.only(top: 5),
+                    child: Row(mainAxisSize: MainAxisSize.min, children: [
+                      DecoratedBox(
+                        decoration: BoxDecoration(color: Color(0xFF22C55E), shape: BoxShape.circle),
+                        child: SizedBox(width: 7, height: 7),
+                      ),
+                      SizedBox(width: 6),
+                      Text('Online', style: TextStyle(fontSize: 12, fontWeight: FontWeight.w700)),
+                    ]),
+                  ),
                 Text('$videoSubscribers video subscribers', style: TextStyle(color: Theme.of(context).colorScheme.onSurfaceVariant, fontSize: 12)),
                 if ((profile?['bio'] ?? '').toString().isNotEmpty) ...[
                   const SizedBox(height: 10),
