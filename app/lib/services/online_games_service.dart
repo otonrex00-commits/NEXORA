@@ -32,6 +32,17 @@ class OnlineGamesService {
     return result.toString();
   }
 
+  Future<String> submitSoloScore({
+    required String gameKey,
+    required int score,
+  }) async {
+    final result = await _db.rpc('submit_solo_game_score', params: {
+      'p_game_key': gameKey,
+      'p_score': score,
+    });
+    return result.toString();
+  }
+
   Future<String> submitScore({
     required String challengeId,
     required int score,
