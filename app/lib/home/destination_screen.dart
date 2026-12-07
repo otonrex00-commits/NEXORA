@@ -1338,6 +1338,9 @@ class _ConversationScreenState extends State<ConversationScreen> {
   Map<String, dynamic>? _replyTo;
   String? error;
   final Set<String> _receiptedMessageIds = {};
+  final List<Map<String, dynamic>> _olderMessages = [];
+  bool _loadingOlderMessages = false;
+  bool _hasMoreHistory = true;
   final AudioRecorder recorder = AudioRecorder();
   StreamSubscription<Uint8List>? voiceSubscription;
   Completer<void>? voiceStreamDone;
@@ -1545,6 +1548,30 @@ class _ConversationScreenState extends State<ConversationScreen> {
       }
     } catch (e) {
       if (mounted) setState(() => error = e.toString());
+    }
+  }
+
+  Future<void> loadOlderMessages(List<Map<String, dynamic>> items) async {
+    if (_loadingOlderMessages || !_hasMoreHistory || items.isEmpty) return;
+    setState(() => _loadingOlderMessages = true);
+    try {
+      final oldest = items.last['created_at'].toString();
+      final result = await db.from('messages').select()
+        .eq('conversation_id', widget.conversationId)
+        .lt('created_at', oldest)
+        .order('created_at', ascending: false)
+        .limit(100);
+      final page = List<Map<String, dynamic>>.from(result);
+      if (mounted) setState(() {
+        final existing = _olderMessages.map((row) => row['id'].toString()).toSet();
+        _olderMessages.addAll(page.where((row) => !existing.contains(row['id'].toString())));
+        _olderMessages.sort((a, b) => DateTime.parse(b['created_at'].toString())
+            .compareTo(DateTime.parse(a['created_at'].toString())));
+        _hasMoreHistory = page.length == 100;
+        _loadingOlderMessages = false;
+      });
+    } catch (e) {
+      if (mounted) setState(() { _loadingOlderMessages = false; error = 'Unable to load older messages: $e'; });
     }
   }
 
@@ -2132,7 +2159,8 @@ class _ConversationScreenState extends State<ConversationScreen> {
   @override
   Widget build(BuildContext context) {
     final stream = db.from('messages').stream(primaryKey: ['id'])
-      .eq('conversation_id', widget.conversationId).order('created_at');
+      .eq('conversation_id', widget.conversationId)
+      .order('created_at', ascending: false).limit(100);
     return Scaffold(
       appBar: AppBar(
         title: Text(widget.title),
@@ -2150,11 +2178,34 @@ class _ConversationScreenState extends State<ConversationScreen> {
           builder: (context, snapshot) {
             if (snapshot.hasError) return Center(child: Text('Unable to load messages: ${snapshot.error}'));
             if (!snapshot.hasData) return const Center(child: CircularProgressIndicator());
-            final items = snapshot.data!;
+            final latest = snapshot.data!;
+            final byId = <String, Map<String, dynamic>>{
+              for (final item in _olderMessages) item['id'].toString(): item,
+              for (final item in latest) item['id'].toString(): item,
+            };
+            final items = byId.values.toList()
+              ..sort((a, b) => DateTime.parse(b['created_at'].toString())
+                  .compareTo(DateTime.parse(a['created_at'].toString())));
+            final hasMore = _hasMoreHistory && (latest.length == 100 || _olderMessages.isNotEmpty);
             unawaited(markMessagesRead(items));
             if (items.isEmpty) return const Center(child: Text('Start the conversation.'));
-            return ListView.builder(padding: const EdgeInsets.all(16), itemCount: items.length,
+            return ListView.builder(
+              reverse: true,
+              padding: const EdgeInsets.all(16),
+              itemCount: items.length + (hasMore ? 1 : 0),
               itemBuilder: (context, index) {
+                if (hasMore && index == items.length) {
+                  return Center(child: Padding(
+                    padding: const EdgeInsets.only(bottom: 12),
+                    child: OutlinedButton.icon(
+                      onPressed: _loadingOlderMessages ? null : () => loadOlderMessages(items),
+                      icon: _loadingOlderMessages
+                        ? const SizedBox(width: 14, height: 14, child: CircularProgressIndicator(strokeWidth: 2))
+                        : const Icon(Icons.history),
+                      label: Text(_loadingOlderMessages ? 'Loading...' : 'Load older messages'),
+                    ),
+                  ));
+                }
                 final item = items[index];
                 final mine = item['sender_user_id'] == db.auth.currentUser!.id;
                 return Align(alignment: mine ? Alignment.centerRight : Alignment.centerLeft,
