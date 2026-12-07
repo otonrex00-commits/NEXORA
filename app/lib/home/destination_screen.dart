@@ -1820,7 +1820,7 @@ class _ConversationScreenState extends State<ConversationScreen> {
     }
   }
 
-  Future<void> _respondToChatChallenge(String id, bool accept) async {
+  Future<void> _respondToChatChallenge(String id, bool accept, String gameKey) async {
     try {
       await db.rpc('respond_game_challenge', params: {
         'p_challenge_id': id, 'p_accept': accept,
@@ -1829,7 +1829,7 @@ class _ConversationScreenState extends State<ConversationScreen> {
       ScaffoldMessenger.of(context).showSnackBar(SnackBar(
         content: Text(accept ? 'Challenge accepted. Open Arcade to play.' : 'Challenge declined.')));
       if (accept) Navigator.of(context).push(MaterialPageRoute<void>(
-        builder: (_) => const ArcadeScreen()));
+        builder: (_) => ArcadeScreen(initialGame: gameKey)));
     } catch (e) {
       if (mounted) ScaffoldMessenger.of(context).showSnackBar(
         SnackBar(content: Text('Unable to respond: $e')));
@@ -1860,9 +1860,9 @@ class _ConversationScreenState extends State<ConversationScreen> {
         if (!mine && id != null) ...[
           const SizedBox(height: 8),
           Wrap(spacing: 8, children: [
-            OutlinedButton(onPressed: () => _respondToChatChallenge(id, false),
+            OutlinedButton(onPressed: () => _respondToChatChallenge(id, false, data['game_key']?.toString() ?? 'nexora_match'),
               child: const Text('Decline')),
-            FilledButton(onPressed: () => _respondToChatChallenge(id, true),
+            FilledButton(onPressed: () => _respondToChatChallenge(id, true, data['game_key']?.toString() ?? 'nexora_match'),
               child: const Text('Accept')),
           ]),
         ] else if (mine) const Text('Waiting for your friend to respond.'),
