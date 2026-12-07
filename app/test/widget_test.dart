@@ -1,4 +1,4 @@
-import 'dart:ui' show Brightness;
+import 'dart:ui' show Brightness, Size;
 import 'package:flutter/foundation.dart' show debugDefaultTargetPlatformOverride, TargetPlatform;
 import 'dart:typed_data';
 import 'package:material_ui/material_ui.dart' show Colors, Image, MaterialApp, TextField, Scrollable, TextEditingController, Scaffold, Stack, Padding, EdgeInsets, InputDecoration, SizedBox, StackFit;
