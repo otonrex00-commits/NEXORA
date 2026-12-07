@@ -1881,10 +1881,11 @@ class _ConversationScreenState extends State<ConversationScreen> {
         'p_challenge_id': id, 'p_accept': accept,
       });
       if (!mounted) return;
+      setState(() {});
       ScaffoldMessenger.of(context).showSnackBar(SnackBar(
-        content: Text(accept ? 'Challenge accepted. Open Arcade to play.' : 'Challenge declined.')));
-      if (accept) Navigator.of(context).push(MaterialPageRoute<void>(
-        builder: (_) => ArcadeScreen(initialGame: gameKey, challengeId: id)));
+        content: Text(accept
+          ? (gameKey == 'duel' ? 'Challenge accepted. Play DUEL here in the chat.' : 'Challenge accepted. Open Arcade from this chat to play.')
+          : 'Challenge declined.')));
     } catch (e) {
       if (mounted) ScaffoldMessenger.of(context).showSnackBar(
         SnackBar(content: Text('Unable to respond: $e')));
@@ -1917,160 +1918,77 @@ class _ConversationScreenState extends State<ConversationScreen> {
     } catch (_) {}
     final id = data['challenge_id']?.toString();
     final isTarget = data['challenged_user_id']?.toString() == db.auth.currentUser?.id;
-    final game = switch (data['game_key']?.toString()) {
+    final gameKey = data['game_key']?.toString() ?? 'nexora_match';
+    final game = switch (gameKey) {
       'duel' => 'DUEL',
       'nexora_match' => 'NEXORA MATCH',
       'blast' => 'BLAST',
       'words' => 'WORDS',
       _ => 'NEXORA game',
     };
-    return Card(margin: EdgeInsets.zero, child: Padding(
-      padding: const EdgeInsets.all(12),
-      child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
-        const Row(children: [Icon(Icons.sports_esports_outlined), SizedBox(width: 8),
-          Text('GAME CHALLENGE', style: TextStyle(fontWeight: FontWeight.w800))]),
-        const SizedBox(height: 6),
-        Text('$game · ${mine ? 'You sent a challenge' : 'You have been challenged'}'),
-        if (!mine && isTarget && id != null) ...[
-          const SizedBox(height: 8),
-          Wrap(spacing: 8, children: [
-            OutlinedButton(onPressed: () => _respondToChatChallenge(id, false, data['game_key']?.toString() ?? 'nexora_match'),
-              child: const Text('Decline')),
-            FilledButton(onPressed: () => _respondToChatChallenge(id, true, data['game_key']?.toString() ?? 'nexora_match'),
-              child: const Text('Accept')),
-          ]),
-        ] else if (mine && id != null) ...[
-          const Text('Waiting for your friend to respond.'),
-          TextButton(
-            onPressed: () => _checkAndOpenChallenge(id, data['game_key']?.toString() ?? 'nexora_match'),
-            child: const Text('Check status / Play'),
-          ),
-        ] else if (!mine) const Text('A friend in this chat was invited to play.'),
-      ]),
-    ));
-  }
-
-  Future<void> _showAttachmentMenu() async {
-    await showModalBottomSheet<void>(
-      context: context,
-      showDragHandle: true,
-      builder: (sheetContext) => StatefulBuilder(
-        builder: (sheetContext, updateSheet) => SafeArea(
-          child: Column(
-            mainAxisSize: MainAxisSize.min,
-            children: [
-              ListTile(
-                leading: const Icon(Icons.sports_esports_outlined),
-                title: const Text('Challenge a friend'),
-                subtitle: const Text('Invite a mutual friend in this conversation'),
-                onTap: () {
-                  Navigator.pop(sheetContext);
-                  _startChatGameChallenge();
-                },
-              ),
-              ListTile(
-                leading: const Icon(Icons.photo_library_outlined),
-                title: const Text('Photos and videos'),
-                subtitle: const Text('Choose media from your library'),
-                onTap: () {
-                  Navigator.pop(sheetContext);
-                  sendAttachment();
-                },
-              ),
-              SwitchListTile(
-                secondary: const Icon(Icons.visibility_outlined),
-                title: const Text('View once'),
-                subtitle: const Text('The recipient can open this media once in NEXORA'),
-                value: _viewOnceAttachment,
-                onChanged: (value) {
-                  setState(() => _viewOnceAttachment = value);
-                  updateSheet(() {});
-                },
-              ),
+    if (id == null) {
+      return const Card(child: Padding(
+        padding: EdgeInsets.all(12),
+        child: Text('This game invitation is incomplete.'),
+      ));
+    }
+    return FutureBuilder<Map<String, dynamic>?>(
+      future: db.from('game_challenges')
+        .select('status,challenger_user_id,challenged_user_id,game_key')
+        .eq('id', id).maybeSingle(),
+      builder: (context, snapshot) {
+        if (snapshot.hasError) {
+          return Card(child: Padding(padding: const EdgeInsets.all(12),
+            child: Text('Challenge status unavailable: ${snapshot.error}')));
+        }
+        if (!snapshot.hasData) {
+          return const Card(child: Padding(padding: EdgeInsets.all(12),
+            child: Row(children: [SizedBox(width: 16,height: 16,child: CircularProgressIndicator(strokeWidth: 2)),
+              SizedBox(width: 10), Text('Loading game challenge...')])));
+        }
+        final challenge = snapshot.data;
+        if (challenge == null) {
+          return const Card(child: Padding(padding: EdgeInsets.all(12),
+            child: Text('This challenge is no longer available.')));
+        }
+        final status = challenge['status'].toString();
+        final resolvedGame = challenge['game_key']?.toString() ?? gameKey;
+        return Card(margin: EdgeInsets.zero, child: Padding(
+          padding: const EdgeInsets.all(12),
+          child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
+            const Row(children: [Icon(Icons.sports_esports_outlined), SizedBox(width: 8),
+              Text('GAME CHALLENGE', style: TextStyle(fontWeight: FontWeight.w800))]),
+            const SizedBox(height: 6),
+            Text('$game · ${mine ? 'You sent a challenge' : 'You have been challenged'}'),
+            if (status == 'pending' && !mine && isTarget) ...[
               const SizedBox(height: 8),
-            ],
-          ),
-        ),
-      ),
+              Wrap(spacing: 8, children: [
+                OutlinedButton(onPressed: () => _respondToChatChallenge(id, false, resolvedGame),
+                  child: const Text('Decline')),
+                FilledButton(onPressed: () => _respondToChatChallenge(id, true, resolvedGame),
+                  child: const Text('Accept')),
+              ]),
+            ] else if (status == 'pending') ...[
+              const Text('Waiting for your friend to respond.'),
+              TextButton(onPressed: () => _checkAndOpenChallenge(id, resolvedGame),
+                child: const Text('Refresh challenge status')),
+            ] else if (status == 'accepted' && resolvedGame == 'duel') ...[
+              const SizedBox(height: 10),
+              _InlineDuelBoard(challengeId: id),
+            ] else if (status == 'accepted') ...[
+              const Text('Your challenge is accepted. Continue in Arcade.'),
+              TextButton.icon(
+                onPressed: () => _checkAndOpenChallenge(id, resolvedGame),
+                icon: const Icon(Icons.play_arrow),
+                label: const Text('Open game'),
+              ),
+            ] else
+              Text('Challenge $status.'),
+          ]),
+        ));
+      },
     );
   }
-
-  Future<void> sendAttachment() async {
-    if (sending) return;
-    String? uploadedPath;
-    setState(() { sending = true; error = null; });
-    try {
-      final picked = await ImagePicker().pickMedia();
-      if (picked == null) return;
-      final bytes = await picked.readAsBytes();
-      if (bytes.isEmpty || bytes.length > 50 * 1024 * 1024) {
-        throw Exception('Choose a non-empty image or video smaller than 50 MB.');
-      }
-      final userId = db.auth.currentUser!.id;
-      final name = picked.name;
-      final ext = name.contains('.') ? name.split('.').last.toLowerCase() : 'jpg';
-      final isVideo = ['mp4', 'mov', 'm4v', 'webm', '3gp'].contains(ext);
-      final mime = switch (ext) {
-        'mov' => 'video/quicktime',
-        'webm' when isVideo => 'video/webm',
-        'webm' => 'audio/webm',
-        '3gp' => 'video/3gpp',
-        'm4v' || 'mp4' => 'video/mp4',
-        'm4a' => 'audio/mp4',
-        'aac' => 'audio/aac',
-        'wav' => 'audio/wav',
-        'heic' => 'image/heic',
-        'heif' => 'image/heif',
-        'gif' => 'image/gif',
-        'png' => 'image/png',
-        'webp' => 'image/webp',
-        _ => isVideo ? 'video/mp4' : 'image/jpeg',
-      };
-      final path = '$userId/chat/${widget.conversationId}/${DateTime.now().microsecondsSinceEpoch}.$ext';
-      uploadedPath = path;
-      await db.storage.from('nexora-media').uploadBinary(
-        path, bytes, fileOptions: FileOptions(contentType: mime, upsert: false),
-      );
-      await db.from('messages').insert({
-        'conversation_id': widget.conversationId,
-        'sender_user_id': userId,
-        'message_type': isVideo ? 'video' : 'image',
-        'body': isVideo ? 'Video attachment' : 'Photo attachment',
-        'media_path': path,
-        'view_once': _viewOnceAttachment,
-      });
-      if (mounted) setState(() => _viewOnceAttachment = false);
-    } catch (e) {
-      if (uploadedPath != null) {
-        try { await db.storage.from('nexora-media').remove([uploadedPath]); } catch (_) {}
-      }
-      if (mounted) setState(() => error = e.toString());
-    } finally {
-      if (mounted) setState(() => sending = false);
-    }
-  }
-
-  Future<void> send() async {
-    final text = message.text.trim();
-    if (text.isEmpty || sending) return;
-    setState(() { sending = true; error = null; });
-    try {
-      await db.from('messages').insert({
-        'conversation_id': widget.conversationId,
-        'sender_user_id': db.auth.currentUser!.id,
-        'message_type': 'text',
-        'body': text,
-        if (_replyTo != null) 'reply_to_message_id': _replyTo!['id'],
-      });
-      message.clear();
-      if (mounted) setState(() => _replyTo = null);
-    } catch (e) {
-      if (mounted) setState(() { error = e.toString(); });
-    } finally {
-      if (mounted) setState(() { sending = false; });
-    }
-  }
-
   @override
   Widget build(BuildContext context) {
     final stream = db.from('messages').stream(primaryKey: ['id'])
@@ -2245,6 +2163,99 @@ class _ConversationScreenState extends State<ConversationScreen> {
             IconButton.filled(onPressed: sending ? null : send, icon: const Icon(Icons.send)),
           ]))),
       ]),
+    );
+  }
+}
+
+
+
+class _InlineDuelBoard extends StatelessWidget {
+  const _InlineDuelBoard({required this.challengeId});
+  final String challengeId;
+
+  @override
+  Widget build(BuildContext context) {
+    final client = Supabase.instance.client;
+    final userId = client.auth.currentUser?.id;
+    return StreamBuilder<List<Map<String, dynamic>>>(
+      stream: client.from('game_sessions').stream(primaryKey: ['id'])
+        .eq('challenge_id', challengeId),
+      builder: (context, snapshot) {
+        if (snapshot.hasError) return Text('Live DUEL unavailable: ${snapshot.error}');
+        if (!snapshot.hasData) return const Center(
+          child: Padding(padding: EdgeInsets.all(12), child: CircularProgressIndicator()));
+        if (snapshot.data!.isEmpty) return const Text('Waiting for the live game session...');
+        final session = snapshot.data!.first;
+        final board = List<int>.from(session['board'] as List);
+        final turn = session['current_turn'].toString();
+        final status = session['status'].toString();
+        final winner = session['winner_user_id']?.toString();
+        final myTurn = turn == userId;
+        final playerX = session['player_x'].toString();
+        final mark = userId == playerX ? 'X' : 'O';
+        final isDraw = status == 'completed' && winner == null;
+        final message = status == 'completed'
+            ? (isDraw ? 'Draw game' : winner == userId ? 'You won' : 'Your friend won')
+            : myTurn ? 'Your turn ($mark)' : 'Waiting for your friend';
+        const lines = [
+          [0,1,2],[3,4,5],[6,7,8],[0,3,6],[1,4,7],[2,5,8],[0,4,8],[2,4,6],
+        ];
+        final winningLine = status == 'completed' && winner != null
+            ? lines.where((line) => line.every((index) =>
+                board[index] == (winner == playerX ? 1 : 2))).firstOrNull
+            : null;
+        return Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
+          Row(children: [
+            const Icon(Icons.bolt, size: 16),
+            const SizedBox(width: 6),
+            Expanded(child: Text('LIVE DUEL · $message',
+              style: const TextStyle(fontWeight: FontWeight.w800, fontSize: 12))),
+            Text('${session['move_count']}/9', style: const TextStyle(fontSize: 11)),
+          ]),
+          const SizedBox(height: 8),
+          GridView.builder(
+            shrinkWrap: true,
+            physics: const NeverScrollableScrollPhysics(),
+            gridDelegate: const SliverGridDelegateWithFixedCrossAxisCount(
+              crossAxisCount: 3, crossAxisSpacing: 5, mainAxisSpacing: 5),
+            itemCount: 9,
+            itemBuilder: (context, index) {
+              final cell = board[index];
+              final value = cell == 1 ? 'X' : cell == 2 ? 'O' : '';
+              final isWinning = winningLine?.contains(index) ?? false;
+              return FilledButton(
+                style: FilledButton.styleFrom(
+                  padding: EdgeInsets.zero,
+                  backgroundColor: isWinning
+                      ? Theme.of(context).colorScheme.primaryContainer
+                      : Theme.of(context).colorScheme.surfaceContainerHighest,
+                  foregroundColor: value == 'X'
+                      ? Theme.of(context).colorScheme.primary
+                      : Theme.of(context).colorScheme.secondary,
+                  shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(8)),
+                ),
+                onPressed: status == 'active' && myTurn && cell == 0
+                    ? () async {
+                        try {
+                          await client.rpc('make_duel_move', params: {
+                            'p_session_id': session['id'],
+                            'p_cell': index,
+                          });
+                        } catch (e) {
+                          if (context.mounted) ScaffoldMessenger.of(context).showSnackBar(
+                            SnackBar(content: Text('Move not saved: $e')));
+                        }
+                      }
+                    : null,
+                child: Text(value, style: const TextStyle(fontSize: 25, fontWeight: FontWeight.w900)),
+              );
+            },
+          ),
+          const SizedBox(height: 6),
+          Text('Both players move on this shared board without leaving the chat.',
+            style: Theme.of(context).textTheme.bodySmall),
+        ]);
+      },
     );
   }
 }
