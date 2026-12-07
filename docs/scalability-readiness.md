@@ -19,7 +19,7 @@ Keep one primary relational database initially. Split services or introduce anot
 
 1. The current hardening PR adds foreign-key indexes, RLS policy optimizations, private media access rules, and anonymous-access restrictions. These are useful foundations, but they do not replace workload-specific query plans or load tests.
 2. The video-upload Edge Function currently accepts a declared file size up to 50 GB and creates a Mux direct-upload URL. Confirm Mux account limits, actual upload behavior, quotas, and abuse controls before treating that declared ceiling as supported capacity.
-3. The video-upload function currently sends `Access-Control-Allow-Origin: *`. For browser clients, replace this with an explicit production/staging origin allowlist before launch. Native mobile clients do not rely on browser CORS, so validate authorization and quotas independently of CORS.
+3. The video-upload function now rejects browser requests unless their exact Origin is listed in the server-side `NEXORA_WEB_ORIGINS` comma-separated allowlist. It echoes only the validated origin in CORS responses and passes that exact origin to Mux for browser direct uploads. Native clients without an Origin header remain supported and still require a valid Supabase bearer token. Configure the production and staging origins as Supabase Edge Function secrets before enabling browser uploads; an unset allowlist intentionally denies browser-originated uploads.
 4. Mux assets are configured for signed playback. Preserve server-authorized playback-token issuance and never expose Mux signing secrets in a client app.
 5. The bootstrap Edge Function uses the service-role key only after validating the caller's Supabase session. Keep every service-role operation narrowly scoped to the authenticated user's ID and never expose the service-role key to clients.
 6. The current CI run associated with the hardening commit is successful for the configured checks. CI builds and widget tests do not establish real-device reliability or production-scale capacity.
@@ -59,7 +59,7 @@ Keep one primary relational database initially. Split services or introduce anot
 ### Phase 2 — Prepare application paths for growth
 
 - Verify cursor pagination and bounded result sizes across every feed and message list.
-- Add server-side rate limits, per-user upload quotas, storage limits, and abuse controls.
+- Add server-side rate limits, per-user upload quotas, storage limits, and abuse controls. The upload endpoint still needs a durable quota/rate-limit implementation before public launch; CORS is not an abuse-control mechanism.
 - Add idempotency keys to payments, wallet ledger mutations, and retryable creation workflows.
 - Add webhook event deduplication, replay visibility, and dead-letter handling.
 - Review hot tables for index coverage, table growth, retention, and archival needs.
