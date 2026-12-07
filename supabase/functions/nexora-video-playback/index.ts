@@ -18,7 +18,8 @@ const configuredOrigins = (Deno.env.get("NEXORA_WEB_ORIGINS") ?? "")
     try {
       const url = new URL(value);
       const configuredOrigin = value.replace(/\/$/, "");
-      return (url.protocol === "https:" || url.protocol === "http:") &&
+      return (url.protocol === "https:" ||
+          (url.protocol === "http:" && ["localhost", "127.0.0.1"].includes(url.hostname))) &&
           url.origin === configuredOrigin
         ? [url.origin]
         : [];
