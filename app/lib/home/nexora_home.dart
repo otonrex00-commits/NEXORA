@@ -1,3 +1,4 @@
+import 'dart:async';
 import 'package:material_ui/material_ui.dart';
 import 'package:supabase_flutter/supabase_flutter.dart';
 import 'account_profile_screen.dart';
@@ -12,6 +13,7 @@ import 'stream_screen.dart';
 import 'events_screen.dart';
 import 'shorts_screen.dart';
 import 'wallet_screen.dart';
+import '../services/online_presence_service.dart';
 
 class NexoraHome extends StatefulWidget {
   const NexoraHome({super.key});
@@ -55,6 +57,18 @@ class _NexoraWordmark extends StatelessWidget {
 
 class _NexoraHomeState extends State<NexoraHome> {
   int selected = 0;
+
+  @override
+  void initState() {
+    super.initState();
+    unawaited(OnlinePresenceService.instance.start());
+  }
+
+  @override
+  void dispose() {
+    unawaited(OnlinePresenceService.instance.stop());
+    super.dispose();
+  }
   static const sections = [
     ('Shorts', Icons.smart_display_outlined),
     ('Home', Icons.home_outlined),
