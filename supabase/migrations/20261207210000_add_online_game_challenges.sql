@@ -87,6 +87,15 @@ begin
       and f2.followed_user_id = f1.follower_user_id
     where f1.follower_user_id = v_user and f1.followed_user_id = p_opponent_user_id
   ) then raise exception 'Challenges are limited to mutual friends'; end if;
+  if exists (
+    select 1 from public.blocked_users b
+    where (b.blocker_user_id = v_user and b.blocked_user_id = p_opponent_user_id)
+       or (b.blocker_user_id = p_opponent_user_id and b.blocked_user_id = v_user)
+  ) or exists (
+    select 1 from public.user_blocks b
+    where (b.blocker_user_id = v_user and b.blocked_user_id = p_opponent_user_id)
+       or (b.blocker_user_id = p_opponent_user_id and b.blocked_user_id = v_user)
+  ) then raise exception 'Challenges are unavailable for this account relationship'; end if;
   if p_conversation_id is not null and not (
     exists(select 1 from public.conversation_members m where m.conversation_id = p_conversation_id and m.user_id = v_user)
     and exists(select 1 from public.conversation_members m where m.conversation_id = p_conversation_id and m.user_id = p_opponent_user_id)
@@ -100,7 +109,7 @@ begin
     insert into public.messages(conversation_id, sender_user_id, message_type, body)
     values (
       p_conversation_id, v_user, 'game_invite',
-      jsonb_build_object('challenge_id', v_challenge, 'game_key', p_game_key, 'status', 'pending')::text
+      jsonb_build_object('challenge_id', v_challenge, 'game_key', p_game_key, 'status', 'pending', 'challenged_user_id', p_opponent_user_id)::text
     );
   end if;
   return v_challenge;
@@ -221,6 +230,16 @@ begin
           where a.follower_user_id = v_user and a.followed_user_id = p.id
         )
       ) or p_scope = 'global' and (coalesce(p.account_private, false) = false or p.id = v_user))
+      and not exists (
+        select 1 from public.blocked_users b
+        where (b.blocker_user_id = v_user and b.blocked_user_id = p.id)
+           or (b.blocker_user_id = p.id and b.blocked_user_id = v_user)
+      )
+      and not exists (
+        select 1 from public.user_blocks b
+        where (b.blocker_user_id = v_user and b.blocked_user_id = p.id)
+           or (b.blocker_user_id = p.id and b.blocked_user_id = v_user)
+      )
     group by p.id, p.username, p.display_name, p.avatar_path
     order by sum(gs.score) desc, count(*) desc, max(gs.submitted_at) asc
     limit greatest(1, least(coalesce(p_limit, 50), 100));
