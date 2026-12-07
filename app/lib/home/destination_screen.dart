@@ -1902,6 +1902,10 @@ class _ConversationScreenState extends State<ConversationScreen> {
         return;
       }
       if (!mounted) return;
+      if (gameKey == 'duel') {
+        setState(() {});
+        return;
+      }
       Navigator.of(context).push(MaterialPageRoute<void>(
         builder: (_) => ArcadeScreen(initialGame: gameKey, challengeId: id)));
     } catch (e) {
@@ -2200,10 +2204,11 @@ class _InlineDuelBoard extends StatelessWidget {
         const lines = [
           [0,1,2],[3,4,5],[6,7,8],[0,3,6],[1,4,7],[2,5,8],[0,4,8],[2,4,6],
         ];
-        final winningLine = status == 'completed' && winner != null
+        final winningLines = status == 'completed' && winner != null
             ? lines.where((line) => line.every((index) =>
-                board[index] == (winner == playerX ? 1 : 2))).firstOrNull
-            : null;
+                board[index] == (winner == playerX ? 1 : 2))).toList()
+            : <List<int>>[];
+        final winningLine = winningLines.isEmpty ? null : winningLines.first;
         return Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
           Row(children: [
             const Icon(Icons.bolt, size: 16),
