@@ -141,7 +141,7 @@ class _ArcadeScreenState extends State<ArcadeScreen> {
         }
       }
     });
-    if (_winner != null) _submitChallengeScore(_winner == 'X' ? 1 : 0);
+    if (_winner != null) _submitChallengeScore(_winner == 'X' ? 3 : (_winner == 'draw' ? 1 : 0));
   }
 
   int? _bestMove() {
