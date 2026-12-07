@@ -2365,7 +2365,6 @@ class _ConversationScreenState extends State<ConversationScreen> {
                   border: OutlineInputBorder(),
                   contentPadding: EdgeInsets.symmetric(horizontal: 14, vertical: 11),
                 ),
-                onSubmitted: (_) => send(),
               )),
               const SizedBox(width: 4),
               IconButton(
