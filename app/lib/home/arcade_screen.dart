@@ -460,7 +460,6 @@ class _ArcadeScreenState extends State<ArcadeScreen> {
         final session = snapshot.data!.first;
         final board = List<int>.from(session['board'] as List);
         final playerX = session['player_x'].toString();
-        final playerO = session['player_o'].toString();
         final turn = session['current_turn'].toString();
         final status = session['status'].toString();
         final winner = session['winner_user_id']?.toString();
