@@ -2193,6 +2193,191 @@ class _ConversationScreenState extends State<ConversationScreen> {
     );
   }
 
+
+  Widget _messageBubble(Map<String, dynamic> item) {
+    final mine = item['sender_user_id']?.toString() == db.auth.currentUser?.id;
+    final type = item['message_type']?.toString() ?? 'text';
+    final viewOnce = item['view_once'] == true;
+    final mediaPath = item['media_path']?.toString();
+    final body = (item['body'] ?? '').toString();
+    return Align(
+      alignment: mine ? Alignment.centerRight : Alignment.centerLeft,
+      child: GestureDetector(
+        onLongPress: () => _setReply(item),
+        child: Container(
+          constraints: BoxConstraints(maxWidth: MediaQuery.of(context).size.width * .78),
+          margin: const EdgeInsets.symmetric(horizontal: 12, vertical: 4),
+          padding: const EdgeInsets.all(11),
+          decoration: BoxDecoration(
+            color: mine ? Theme.of(context).colorScheme.primaryContainer
+                : Theme.of(context).colorScheme.surfaceContainerHighest,
+            borderRadius: BorderRadius.circular(16),
+          ),
+          child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
+            if (item['reply_to_message_id'] != null)
+              const Text('Replying to a message', style: TextStyle(fontSize: 11, fontStyle: FontStyle.italic)),
+            if (type == 'game_invite')
+              _gameInviteMessage(item, mine)
+            else if (viewOnce)
+              TextButton.icon(
+                onPressed: () => _openViewOnce(item),
+                icon: const Icon(Icons.visibility_outlined),
+                label: Text(type == 'video' ? 'View video once' : 'View photo once'),
+              )
+            else if ((type == 'image' || type == 'video' || type == 'audio') &&
+                mediaPath != null && mediaPath.isNotEmpty)
+              FutureBuilder<String>(
+                future: db.storage.from('nexora-media').createSignedUrl(mediaPath, 900),
+                builder: (context, snapshot) {
+                  if (!snapshot.hasData) {
+                    return const SizedBox(width: 210, height: 110,
+                      child: Center(child: CircularProgressIndicator(strokeWidth: 2)));
+                  }
+                  if (type == 'audio') return VoiceNotePlayer(url: snapshot.data!);
+                  if (type == 'video') return ChatVideoPlayer(url: snapshot.data!);
+                  return ClipRRect(
+                    borderRadius: BorderRadius.circular(10),
+                    child: Image.network(snapshot.data!, width: 220, fit: BoxFit.cover,
+                      errorBuilder: (_, __, ___) => const Text('Photo unavailable')),
+                  );
+                },
+              )
+            else
+              Text(body, style: const TextStyle(fontSize: 15)),
+            const SizedBox(height: 3),
+            Row(mainAxisSize: MainAxisSize.min, children: [
+              Text(_date(item['created_at']), style: Theme.of(context).textTheme.labelSmall),
+              PopupMenuButton<String>(
+                tooltip: 'Message actions',
+                padding: EdgeInsets.zero,
+                onSelected: (value) {
+                  if (value == 'reply') _setReply(item);
+                  if (value == 'love') reactToMessage(item, 'love');
+                  if (value == 'like') reactToMessage(item, 'like');
+                  if (value == 'edit') editMessage(item);
+                  if (value == 'delete') deleteMessage(item);
+                },
+                itemBuilder: (_) => [
+                  const PopupMenuItem(value: 'reply', child: Text('Reply')),
+                  const PopupMenuItem(value: 'like', child: Text('Like')),
+                  const PopupMenuItem(value: 'love', child: Text('Love')),
+                  if (mine && type == 'text') const PopupMenuItem(value: 'edit', child: Text('Edit')),
+                  if (mine) const PopupMenuItem(value: 'delete', child: Text('Delete')),
+                ],
+                child: const Padding(padding: EdgeInsets.only(left: 8),
+                  child: Icon(Icons.more_horiz, size: 16)),
+              ),
+            ]),
+          ]),
+        ),
+      ),
+    );
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    return Scaffold(
+      appBar: AppBar(
+        title: Text(widget.title),
+        actions: [
+          IconButton(tooltip: 'Challenge a friend', onPressed: _startChatGameChallenge,
+            icon: const Icon(Icons.sports_esports_outlined)),
+          IconButton(tooltip: 'Conversation members', onPressed: showMembers,
+            icon: const Icon(Icons.group_outlined)),
+        ],
+      ),
+      body: Column(children: [
+        if (error != null)
+          MaterialBanner(
+            content: Text(error!),
+            actions: [TextButton(onPressed: () => setState(() => error = null), child: const Text('Dismiss'))],
+          ),
+        Expanded(
+          child: StreamBuilder<List<Map<String, dynamic>>>(
+            stream: _messageStream,
+            builder: (context, snapshot) {
+              if (snapshot.hasError) return Center(child: Text('Unable to load messages: ${snapshot.error}'));
+              if (!snapshot.hasData) return const Center(child: CircularProgressIndicator());
+              final latest = List<Map<String, dynamic>>.from(snapshot.data!);
+              final ids = latest.map((row) => row['id'].toString()).toSet();
+              final items = <Map<String, dynamic>>[
+                ...latest,
+                ..._olderMessages.where((row) => !ids.contains(row['id'].toString())),
+              ]..sort((a, b) => DateTime.parse(b['created_at'].toString())
+                  .compareTo(DateTime.parse(a['created_at'].toString())));
+              if (latest.isNotEmpty) {
+                WidgetsBinding.instance.addPostFrameCallback((_) {
+                  if (mounted) unawaited(markMessagesRead(latest));
+                });
+              }
+              if (items.isEmpty) return const Center(child: Text('No messages yet. Start the conversation.'));
+              return ListView.builder(
+                reverse: true,
+                padding: const EdgeInsets.symmetric(vertical: 10),
+                itemCount: items.length + (_hasMoreHistory ? 1 : 0),
+                itemBuilder: (context, index) {
+                  if (_hasMoreHistory && index == items.length) {
+                    return Center(child: TextButton(
+                      onPressed: _loadingOlderMessages ? null : () => loadOlderMessages(latest),
+                      child: Text(_loadingOlderMessages ? 'Loading older messages…' : 'Load older messages'),
+                    ));
+                  }
+                  return _messageBubble(items[index]);
+                },
+              );
+            },
+          ),
+        ),
+        if (_replyTo != null)
+          Container(
+            padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 7),
+            color: Theme.of(context).colorScheme.surfaceContainerHighest,
+            child: Row(children: [
+              const Icon(Icons.reply, size: 18),
+              const SizedBox(width: 8),
+              const Expanded(child: Text('Replying to selected message')),
+              IconButton(onPressed: () => setState(() => _replyTo = null),
+                icon: const Icon(Icons.close, size: 18)),
+            ]),
+          ),
+        SafeArea(
+          top: false,
+          child: Padding(
+            padding: const EdgeInsets.fromLTRB(10, 6, 10, 8),
+            child: Row(crossAxisAlignment: CrossAxisAlignment.end, children: [
+              IconButton(tooltip: 'Attachments', onPressed: sending ? null : _showAttachmentMenu,
+                icon: const Icon(Icons.add_circle_outline)),
+              Expanded(child: NexoraInputField(
+                controller: message,
+                minLines: 1,
+                maxLines: 5,
+                decoration: const InputDecoration(
+                  hintText: 'Message…',
+                  border: OutlineInputBorder(),
+                  contentPadding: EdgeInsets.symmetric(horizontal: 14, vertical: 11),
+                ),
+                onSubmitted: (_) => send(),
+              )),
+              const SizedBox(width: 4),
+              IconButton(
+                tooltip: recording ? 'Stop and send voice note' : 'Record voice note',
+                onPressed: sending ? null : (recording ? stopVoiceNote : startVoiceNote),
+                icon: Icon(recording ? Icons.stop_circle_outlined : Icons.mic_none,
+                  color: recording ? Colors.redAccent : null),
+              ),
+              IconButton.filled(
+                tooltip: 'Send message',
+                onPressed: sending ? null : send,
+                icon: sending
+                  ? const SizedBox(width: 18, height: 18, child: CircularProgressIndicator(strokeWidth: 2))
+                  : const Icon(Icons.send),
+              ),
+            ]),
+          ),
+        ),
+      ]),
+    );
+  }
 }
 
 class ChatVideoPlayer extends StatefulWidget {
