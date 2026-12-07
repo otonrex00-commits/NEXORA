@@ -13,7 +13,7 @@ on:
       - 'supabase/functions/**'
       - '.github/workflows/flutter-build.yml'
   push:
-    branches: [main, stability-security-hardening, games-upgrade]
+    branches: [main, stability-security-hardening, games-upgrade, online-game-challenges]
     paths:
       - 'app/**'
       - 'supabase/functions/**'
