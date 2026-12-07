@@ -188,6 +188,7 @@ class _ArcadeScreenState extends State<ArcadeScreen> {
   }
 
   void _resetDuelBoard() {
+    if (widget.challengeId == null) _challengeScoreSubmitted = false;
     _cells = List<String?>.filled(9, null);
     _turn = 'X';
     _winner = null;
@@ -281,6 +282,7 @@ class _ArcadeScreenState extends State<ArcadeScreen> {
   }
 
   void _resetMatch() {
+    if (widget.challengeId == null) _challengeScoreSubmitted = false;
     _match = _newBoard();
     _selected = null;
     _matchScore = 0;
@@ -326,6 +328,7 @@ class _ArcadeScreenState extends State<ArcadeScreen> {
   }
 
   void _resetBlast() {
+    if (widget.challengeId == null) _challengeScoreSubmitted = false;
     _blast = _newBoard();
     _blastScore = 0;
     _blastMoves = 18;
@@ -351,6 +354,7 @@ class _ArcadeScreenState extends State<ArcadeScreen> {
   }
 
   void _resetWords() => setState(() {
+    if (widget.challengeId == null) _challengeScoreSubmitted = false;
     _wordIndex = 0; _wordScore = 0; _wordStreak = 0; _wordRoundsPlayed = 0; _wordFeedback = null;
   });
 
