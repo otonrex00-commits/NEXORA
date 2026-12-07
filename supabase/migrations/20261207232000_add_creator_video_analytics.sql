@@ -88,11 +88,16 @@ begin
     ),
     'video_reaction_count', (
       select count(*) from public.video_engagement e
-      where e.user_id <> v_user_id and e.video_id in (
-        select v.id from public.video_library_items v where v.owner_user_id = v_user_id
-        union all
-        select s.id from public.short_video_items s where s.owner_user_id = v_user_id
-      )
+      where e.user_id <> v_user_id
+        and (
+          (e.video_kind = 'full' and e.video_id in (
+            select v.id from public.video_library_items v where v.owner_user_id = v_user_id
+          ))
+          or
+          (e.video_kind = 'short' and e.video_id in (
+            select s.id from public.short_video_items s where s.owner_user_id = v_user_id
+          ))
+        )
     ),
     'video_view_count', (
       (select count(*) from public.video_views vv
