@@ -2358,6 +2358,13 @@ class _ConversationScreenState extends State<ConversationScreen> {
               FutureBuilder<String>(
                 future: db.storage.from('nexora-media').createSignedUrl(mediaPath, 900),
                 builder: (context, snapshot) {
+                  if (snapshot.hasError) {
+                    return TextButton.icon(
+                      onPressed: () => setState(() {}),
+                      icon: const Icon(Icons.refresh, size: 17),
+                      label: const Text('Retry loading media'),
+                    );
+                  }
                   if (!snapshot.hasData) {
                     return const SizedBox(width: 210, height: 110,
                       child: Center(child: CircularProgressIndicator(strokeWidth: 2)));
