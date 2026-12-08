@@ -178,6 +178,7 @@ class _StreamScreenState extends State<StreamScreen> {
             setState(() => uploadStage = 'Ready · opening your video');
             nexoraActiveVideoUpload.value = {'fileName': fileName, 'progress': 1.0, 'stage': 'Ready · opening your video'};
             await load();
+            if (!mounted) return;
             await Navigator.of(context).push(MaterialPageRoute<void>(
               builder: (_) => VideoWatchScreen(videoId: videoId),
             ));
