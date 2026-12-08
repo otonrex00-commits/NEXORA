@@ -166,40 +166,62 @@ class _AccountProfileScreenState extends State<AccountProfileScreen> {
           padding: const EdgeInsets.only(bottom: 28),
           children: [
             Padding(
-              padding: const EdgeInsets.fromLTRB(20, 20, 20, 16),
+              padding: const EdgeInsets.fromLTRB(0, 12, 0, 16),
               child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
-                if (coverUrl != null)
-                  ClipRRect(
-                    borderRadius: BorderRadius.circular(16),
-                    child: Image.network(
-                      coverUrl!, width: double.infinity, height: 150, fit: BoxFit.cover,
-                      errorBuilder: (_, __, ___) => const SizedBox.shrink(),
+                SizedBox(
+                  height: 252,
+                  width: double.infinity,
+                  child: Stack(fit: StackFit.expand, children: [
+                    if (coverUrl != null)
+                      Image.network(
+                        coverUrl!, fit: BoxFit.cover,
+                        errorBuilder: (_, __, ___) => const ColoredBox(color: Color(0xFF202631)),
+                      )
+                    else
+                      const ColoredBox(color: Color(0xFF202631)),
+                    const DecoratedBox(
+                      decoration: BoxDecoration(
+                        gradient: LinearGradient(
+                          begin: Alignment.topCenter,
+                          end: Alignment.bottomCenter,
+                          colors: [Color(0x12000000), Color(0xCC000000)],
+                        ),
+                      ),
                     ),
-                  )
-                else
-                  Container(
-                    height: 112, width: double.infinity,
-                    decoration: BoxDecoration(
-                      color: Theme.of(context).colorScheme.surfaceContainerHighest,
-                      borderRadius: BorderRadius.circular(16),
-                      border: Border.all(color: Theme.of(context).colorScheme.outlineVariant),
+                    Positioned(
+                      left: 18, bottom: 18,
+                      child: Container(
+                        padding: const EdgeInsets.all(3),
+                        decoration: BoxDecoration(
+                          shape: BoxShape.circle,
+                          border: Border.all(color: Colors.white, width: 2),
+                          boxShadow: const [BoxShadow(color: Colors.black45, blurRadius: 12)],
+                        ),
+                        child: CircleAvatar(
+                          radius: 43,
+                          backgroundColor: const Color(0xFF242A33),
+                          backgroundImage: avatarUrl == null ? null : NetworkImage(avatarUrl!),
+                          child: avatarUrl == null ? const Icon(Icons.person_outline, size: 40, color: Colors.white) : null,
+                        ),
+                      ),
                     ),
-                    child: Center(child: Text('Add a cover photo from Edit profile',
-                      style: TextStyle(color: Theme.of(context).colorScheme.onSurfaceVariant))),
-                  ),
-                const SizedBox(height: 18),
-                Row(crossAxisAlignment: CrossAxisAlignment.center, children: [
-                  CircleAvatar(radius: 48, backgroundImage: avatarUrl == null ? null : NetworkImage(avatarUrl!),
-                    child: avatarUrl == null ? const Icon(Icons.person_outline, size: 42) : null),
-                  const SizedBox(width: 22),
-                  Expanded(child: Row(mainAxisAlignment: MainAxisAlignment.spaceAround, children: [
-                    _stat('Following', following),
-                    _stat('Followers', followers),
-                    _stat('Likes', likes),
-                    _stat('Subscribers', videoSubscribers),
-                  ])),
-                ]),
-                const SizedBox(height: 14),
+                    Positioned(
+                      left: 118, right: 12, bottom: 24,
+                      child: Row(
+                        mainAxisAlignment: MainAxisAlignment.spaceBetween,
+                        children: [
+                          _coverStat('Following', following),
+                          _coverStat('Followers', followers),
+                          _coverStat('Likes', likes),
+                          _coverStat('Subscribers', videoSubscribers),
+                        ],
+                      ),
+                    ),
+                  ]),
+                ),
+                Padding(
+                  padding: const EdgeInsets.fromLTRB(18, 14, 18, 0),
+                  child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
                 Row(children: [
                   Flexible(child: Text(name, style: const TextStyle(fontSize: 20, fontWeight: FontWeight.w800))),
                   if (verifiedScopes.contains('shorts')) const Padding(
@@ -227,6 +249,8 @@ class _AccountProfileScreenState extends State<AccountProfileScreen> {
                     onPressed: () => openMenu('public'),
                     icon: const Icon(Icons.visibility_outlined), label: const Text('View profile'))),
                 ]),
+                  ]),
+                ),
               ]),
             ),
             const Divider(height: 1),
@@ -287,6 +311,24 @@ class _AccountProfileScreenState extends State<AccountProfileScreen> {
     const SizedBox(height: 3),
     Text(label, style: TextStyle(fontSize: 12, color: Theme.of(context).colorScheme.onSurfaceVariant)),
   ]);
+
+  Widget _coverStat(String label, int value) => Expanded(
+    child: Column(mainAxisSize: MainAxisSize.min, children: [
+      Text(
+        value.toString(),
+        maxLines: 1,
+        overflow: TextOverflow.ellipsis,
+        style: const TextStyle(color: Colors.white, fontSize: 17, fontWeight: FontWeight.w900),
+      ),
+      const SizedBox(height: 3),
+      Text(
+        label,
+        maxLines: 1,
+        overflow: TextOverflow.ellipsis,
+        style: const TextStyle(color: Colors.white, fontSize: 9, fontWeight: FontWeight.w700),
+      ),
+    ]),
+  );
 
   Widget _tabButton(IconData icon, int value) => Expanded(child: InkWell(
     onTap: () => setState(() => tab = value),
