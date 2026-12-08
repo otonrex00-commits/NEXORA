@@ -73,13 +73,13 @@ async function signPlaybackToken(playbackId: string): Promise<string> {
 
   let keyBytes: Uint8Array;
   if (keyText.includes("-----BEGIN")) {
-    const body = keyText.replace(/-----BEGIN [^-]+-----|-----END [^-]+-----|\\s/g, "");
+    const body = keyText.replace(/-----BEGIN [^-]+-----|-----END [^-]+-----|\s/g, "");
     keyBytes = decodeBase64Bytes(body);
   } else {
     const decoded = decodeBase64Bytes(keyText);
     const decodedText = new TextDecoder().decode(decoded);
     if (decodedText.includes("-----BEGIN")) {
-      const body = decodedText.replace(/-----BEGIN [^-]+-----|-----END [^-]+-----|\\s/g, "");
+      const body = decodedText.replace(/-----BEGIN [^-]+-----|-----END [^-]+-----|\s/g, "");
       keyBytes = decodeBase64Bytes(body);
     } else {
       keyBytes = decoded;
