@@ -197,16 +197,23 @@ class _ShortsScreenState extends State<ShortsScreen> {
           });
         },
       );
-      if (mounted) setState(() { uploadProgress = 1; uploadStage = 'Upload complete · waiting for video processing'; });
+      if (mounted) {
+        setState(() {
+          uploadProgress = 1;
+          uploadStage = 'Upload complete · processing video';
+          uploading = false;
+        });
+      }
       caption.clear();
       _selectedCover = null;
       shortVisibility = 'public';
       await load();
       if (mounted) {
         ScaffoldMessenger.of(context).showSnackBar(const SnackBar(
-          content: Text('Upload complete. You can track it under My uploads while processing and moderation finish.'),
+          content: Text('Upload received. NEXORA is processing your Short. It will open automatically when ready.'),
         ));
       }
+      await _waitForShortReadyAndPlay(shortId);
     } catch (e) {
       if (thumbnailPath != null) {
         try { await db.storage.from('nexora-media').remove([thumbnailPath]); } catch (_) {}
@@ -224,6 +231,69 @@ class _ShortsScreenState extends State<ShortsScreen> {
       await load();
     } finally {
       if (mounted) setState(() => uploading = false);
+    }
+  }
+
+  Future<void> _waitForShortReadyAndPlay(String? shortId) async {
+    if (shortId == null) return;
+    const maxAttempts = 120;
+    for (var attempt = 0; attempt < maxAttempts; attempt++) {
+      await Future<void>.delayed(const Duration(seconds: 5));
+      if (!mounted) return;
+      try {
+        final row = await db.from('short_video_items')
+            .select('id,status,processing_error')
+            .eq('id', shortId)
+            .maybeSingle();
+        if (row == null) {
+          if (mounted) setState(() => uploadStage = 'Upload record unavailable · check My uploads');
+          return;
+        }
+        final status = row['status']?.toString();
+        if (status == 'ready') {
+          if (mounted) {
+            setState(() => uploadStage = 'Ready · opening your Short');
+            await load();
+            await Navigator.of(context).push(MaterialPageRoute<void>(
+              builder: (_) => Scaffold(
+                backgroundColor: Colors.black,
+                body: Stack(children: [
+                  Positioned.fill(child: _ShortVideoPage(
+                    key: ValueKey(shortId),
+                    item: {'id': shortId, 'owner_user_id': db.auth.currentUser!.id,
+                      'caption': caption.text.trim(), 'status': 'ready'},
+                  )),
+                  Positioned(left: 8, top: 8, child: SafeArea(child: IconButton(
+                    tooltip: 'Close video',
+                    onPressed: () => Navigator.of(context).pop(),
+                    icon: const Icon(Icons.close, color: Colors.white),
+                  ))),
+                ]),
+              ),
+            ));
+          }
+          return;
+        }
+        if (status == 'failed' || status == 'rejected') {
+          final reason = row['processing_error']?.toString();
+          if (mounted) setState(() => uploadStage =
+              status == 'rejected' ? 'Processing complete · review required' : 'Processing failed');
+          if (mounted && reason != null && reason.isNotEmpty) {
+            ScaffoldMessenger.of(context).showSnackBar(
+              SnackBar(content: Text('Short processing failed: $reason')),
+            );
+          }
+          await load();
+          return;
+        }
+        if (mounted) setState(() => uploadStage = 'Processing video · checking status');
+      } catch (e) {
+        debugPrint('Unable to refresh Short processing status: $e');
+      }
+    }
+    if (mounted) {
+      setState(() => uploadStage = 'Still processing · check My uploads shortly');
+      await load();
     }
   }
 
