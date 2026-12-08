@@ -255,7 +255,7 @@ class _NexoraHomeState extends State<NexoraHome> {
                               style: const TextStyle(fontSize: 12, fontWeight: FontWeight.w800)),
                           ]),
                           const SizedBox(height: 5),
-                          LinearProgressIndicator(value: ((upload['progress'] as num?)?.toDouble() ?? 0).clamp(0.0, 1.0)),
+                          LinearProgressIndicator(value: ((upload['progress'] as num?)?.toDouble() ?? 0).clamp(0.0, 1.0).toDouble()),
                           const SizedBox(height: 3),
                           Text((upload['stage'] ?? 'Uploading').toString(),
                             maxLines: 1, overflow: TextOverflow.ellipsis,
