@@ -158,10 +158,10 @@ void main() {
     final fieldFinder = find.byType(TextField);
     await tester.tap(fieldFinder);
     await tester.pumpAndSettle();
-    await tester.enterText(fieldFinder, 'First line\\nSecond line');
+    await tester.enterText(fieldFinder, 'First line\nSecond line');
     await tester.pump();
 
-    expect(controller.text, 'First line\\nSecond line');
+    expect(controller.text, 'First line\nSecond line');
     expect(find.byType(NexoraKeyboard), findsNothing);
     expect(NexoraKeyboardManager.active.value, isNull);
     await tester.pumpWidget(const SizedBox.shrink());
