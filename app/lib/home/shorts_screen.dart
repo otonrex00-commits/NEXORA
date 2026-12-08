@@ -194,7 +194,7 @@ class _ShortsScreenState extends State<ShortsScreen> {
         onProgress: (sent, total) {
           if (!mounted) return;
           setState(() {
-            uploadProgress = total > 0 ? (sent / total).clamp(0.0, 1.0) : 0;
+            uploadProgress = total > 0 ? (sent / total).clamp(0.0, 1.0).toDouble() : 0.0;
             uploadStage = uploadProgress >= 1 ? 'Upload complete · processing video' : 'Uploading video';
           });
           nexoraActiveVideoUpload.value = {'fileName': file.name, 'progress': total > 0 ? (sent / total).clamp(0.0, 1.0) : 0.0, 'stage': uploadProgress >= 1 ? 'Upload complete · processing video' : 'Uploading video'};
