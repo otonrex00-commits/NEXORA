@@ -1336,21 +1336,6 @@ class _PostDetailScreenState extends State<PostDetailScreen> {
                     SafeArea(
                       child: Stack(
                         children: [
-                          if (post?['author_user_id'] == db.auth.currentUser?.id)
-                            Positioned(
-                              top: 8, right: 12,
-                              child: PopupMenuButton<String>(
-                                icon: const Icon(Icons.more_vert, color: Colors.white),
-                                onSelected: (value) {
-                                  if (value == 'edit') _editOwnPost();
-                                  if (value == 'delete') _deleteOwnPost();
-                                },
-                                itemBuilder: (_) => const [
-                                  PopupMenuItem(value: 'edit', child: Text('Edit post')),
-                                  PopupMenuItem(value: 'delete', child: Text('Delete post')),
-                                ],
-                              ),
-                            ),
                           Positioned(
                             top: 8, left: 12, right: 88,
                             child: Row(children: [
@@ -1407,6 +1392,21 @@ class _PostDetailScreenState extends State<PostDetailScreen> {
                                 _action(Icons.flag_outlined, 'Report', () => reportNexoraContent(
                                   context, targetType: 'post', targetId: widget.postId,
                                 ), Colors.white),
+                                if (post?['author_user_id'] == db.auth.currentUser?.id)
+                                  PopupMenuButton<String>(
+                                    tooltip: 'More post actions',
+                                    icon: const Icon(Icons.more_horiz, color: Colors.white, size: 30),
+                                    onSelected: (value) {
+                                      if (value == 'edit') _editOwnPost();
+                                      if (value == 'delete') _deleteOwnPost();
+                                      if (value == 'share') sharePost();
+                                    },
+                                    itemBuilder: (_) => const [
+                                      PopupMenuItem(value: 'edit', child: Text('Edit post')),
+                                      PopupMenuItem(value: 'delete', child: Text('Delete post')),
+                                      PopupMenuItem(value: 'share', child: Text('Share post')),
+                                    ],
+                                  ),
                               ],
                             ),
                           ),
