@@ -14,6 +14,7 @@ import 'events_screen.dart';
 import 'shorts_screen.dart';
 import 'wallet_screen.dart';
 import '../services/online_presence_service.dart';
+import '../services/video_upload_status.dart';
 
 class NexoraHome extends StatefulWidget {
   const NexoraHome({super.key});
