@@ -339,6 +339,110 @@ class _AccountProfileScreenState extends State<AccountProfileScreen> {
       child: Icon(icon, color: tab == value ? Theme.of(context).colorScheme.primary : Theme.of(context).colorScheme.onSurfaceVariant)),
   ));
 
+  Future<void> _editPost(Map<String, dynamic> post) async {
+    final controller = TextEditingController(text: (post['body'] ?? '').toString());
+    final updated = await showDialog<bool>(
+      context: context,
+      builder: (ctx) => AlertDialog(
+        title: const Text('Edit post'),
+        content: TextField(
+          controller: controller,
+          autofocus: true,
+          minLines: 3,
+          maxLines: 7,
+          textCapitalization: TextCapitalization.sentences,
+          decoration: const InputDecoration(
+            hintText: 'What would you like to say?',
+            border: OutlineInputBorder(),
+          ),
+        ),
+        actions: [
+          TextButton(onPressed: () => Navigator.pop(ctx, false), child: const Text('Cancel')),
+          FilledButton(onPressed: () => Navigator.pop(ctx, true), child: const Text('Save changes')),
+        ],
+      ),
+    );
+    if (updated != true) { controller.dispose(); return; }
+    try {
+      final body = controller.text.trim();
+      if (body.isEmpty && List<dynamic>.from(post['media_paths'] ?? const []).isEmpty) {
+        throw Exception('A post must contain text or an image.');
+      }
+      await db.from('posts').update({
+        'body': body,
+        'updated_at': DateTime.now().toUtc().toIso8601String(),
+      }).eq('id', post['id']).eq('author_user_id', db.auth.currentUser!.id);
+      if (mounted) {
+        Navigator.of(context).pop();
+        await load();
+        ScaffoldMessenger.of(context).showSnackBar(const SnackBar(content: Text('Post updated.')));
+      }
+    } catch (e) {
+      if (mounted) ScaffoldMessenger.of(context).showSnackBar(SnackBar(content: Text('Could not edit post: $e')));
+    } finally {
+      controller.dispose();
+    }
+  }
+
+  Future<void> _deletePost(Map<String, dynamic> post) async {
+    final confirmed = await showDialog<bool>(
+      context: context,
+      builder: (ctx) => AlertDialog(
+        title: const Text('Delete this post?'),
+        content: const Text('This will permanently remove the post and its attached media.'),
+        actions: [
+          TextButton(onPressed: () => Navigator.pop(ctx, false), child: const Text('Cancel')),
+          FilledButton(
+            style: FilledButton.styleFrom(backgroundColor: Theme.of(ctx).colorScheme.error),
+            onPressed: () => Navigator.pop(ctx, true),
+            child: const Text('Delete'),
+          ),
+        ],
+      ),
+    );
+    if (confirmed != true) return;
+    try {
+      final paths = List<dynamic>.from(post['media_paths'] ?? const [])
+          .map((path) => path.toString()).where((path) => path.isNotEmpty).toList();
+      await db.from('posts').delete()
+          .eq('id', post['id']).eq('author_user_id', db.auth.currentUser!.id);
+      if (paths.isNotEmpty) {
+        try { await db.storage.from('nexora-media').remove(paths); } catch (_) {}
+      }
+      if (mounted) {
+        Navigator.of(context).pop();
+        await load();
+        ScaffoldMessenger.of(context).showSnackBar(const SnackBar(content: Text('Post deleted.')));
+      }
+    } catch (e) {
+      if (mounted) ScaffoldMessenger.of(context).showSnackBar(SnackBar(content: Text('Could not delete post: $e')));
+    }
+  }
+
+  Future<void> _togglePostLike(Map<String, dynamic> post) async {
+    final uid = db.auth.currentUser!.id;
+    try {
+      final existing = await db.from('post_reactions').select('post_id')
+          .eq('post_id', post['id']).eq('user_id', uid).maybeSingle();
+      if (existing != null) {
+        await db.from('post_reactions').delete()
+            .eq('post_id', post['id']).eq('user_id', uid);
+      } else {
+        await db.from('post_reactions').insert({
+          'post_id': post['id'], 'user_id': uid, 'reaction': 'like',
+        });
+      }
+      if (mounted) {
+        await load();
+        ScaffoldMessenger.of(context).showSnackBar(SnackBar(
+          content: Text(existing == null ? 'Post liked.' : 'Like removed.'),
+        ));
+      }
+    } catch (e) {
+      if (mounted) ScaffoldMessenger.of(context).showSnackBar(SnackBar(content: Text('Could not update like: $e')));
+    }
+  }
+
   Future<void> _openPost(Map<String, dynamic> post) async {
     final media = List<dynamic>.from(post['media_paths'] ?? const []);
     try {
@@ -372,13 +476,31 @@ class _AccountProfileScreenState extends State<AccountProfileScreen> {
                       ),
                     ),
                   )),
-                  const SizedBox(height: 12),
-                  Align(
-                    alignment: Alignment.centerRight,
-                    child: TextButton(
-                      onPressed: () => Navigator.pop(dialogContext),
-                      child: const Text('Close'),
-                    ),
+                  const SizedBox(height: 16),
+                  Wrap(
+                    spacing: 8,
+                    runSpacing: 8,
+                    children: [
+                      OutlinedButton.icon(
+                        onPressed: () => _togglePostLike(post),
+                        icon: const Icon(Icons.favorite_border),
+                        label: const Text('Like'),
+                      ),
+                      OutlinedButton.icon(
+                        onPressed: () => _editPost(post),
+                        icon: const Icon(Icons.edit_outlined),
+                        label: const Text('Edit'),
+                      ),
+                      OutlinedButton.icon(
+                        onPressed: () => _deletePost(post),
+                        icon: const Icon(Icons.delete_outline),
+                        label: const Text('Delete'),
+                      ),
+                      TextButton(
+                        onPressed: () => Navigator.pop(dialogContext),
+                        child: const Text('Close'),
+                      ),
+                    ],
                   ),
                 ],
               ),
