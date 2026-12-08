@@ -9,6 +9,7 @@ import 'package:share_plus/share_plus.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 import '../services/video_download_service.dart';
 import '../services/mux_upload_service.dart';
+import '../services/video_upload_status.dart';
 import '../services/video_edit_service.dart';
 import 'destination_screen.dart';
 import 'creator_verification_screen.dart';
@@ -185,6 +186,7 @@ class _ShortsScreenState extends State<ShortsScreen> {
       }).select('id').single();
       shortId = short['id'].toString();
       if (mounted) setState(() { uploadFileName = file.name; uploadProgress = 0; uploadStage = 'Uploading video'; });
+      nexoraActiveVideoUpload.value = {'fileName': file.name, 'progress': 0.0, 'stage': 'Uploading video'};
       await uploadToMux(
         uploadUri: Uri.parse(uploadUrl),
         file: file,
@@ -192,21 +194,30 @@ class _ShortsScreenState extends State<ShortsScreen> {
         onProgress: (sent, total) {
           if (!mounted) return;
           setState(() {
-            uploadProgress = total > 0 ? (sent / total).clamp(0.0, 1.0) : 0;
+            uploadProgress = total > 0 ? (sent / total).clamp(0.0, 1.0).toDouble() : 0.0;
             uploadStage = uploadProgress >= 1 ? 'Upload complete · processing video' : 'Uploading video';
           });
+          nexoraActiveVideoUpload.value = {'fileName': file.name, 'progress': total > 0 ? (sent / total).clamp(0.0, 1.0) : 0.0, 'stage': uploadProgress >= 1 ? 'Upload complete · processing video' : 'Uploading video'};
         },
       );
-      if (mounted) setState(() { uploadProgress = 1; uploadStage = 'Upload complete · waiting for video processing'; });
+      if (mounted) {
+        setState(() {
+          uploadProgress = 1;
+          uploadStage = 'Upload complete · processing video';
+          uploading = false;
+        });
+      }
+      nexoraActiveVideoUpload.value = {'fileName': file.name, 'progress': 1.0, 'stage': 'Upload complete · processing video'};
       caption.clear();
       _selectedCover = null;
       shortVisibility = 'public';
       await load();
       if (mounted) {
         ScaffoldMessenger.of(context).showSnackBar(const SnackBar(
-          content: Text('Upload complete. You can track it under My uploads while processing and moderation finish.'),
+          content: Text('Upload received. NEXORA is processing your Short. It will open automatically when ready.'),
         ));
       }
+      await _waitForShortReadyAndPlay(shortId);
     } catch (e) {
       if (thumbnailPath != null) {
         try { await db.storage.from('nexora-media').remove([thumbnailPath]); } catch (_) {}
@@ -221,9 +232,77 @@ class _ShortsScreenState extends State<ShortsScreen> {
         } catch (_) {}
       }
       if (mounted) setState(() { error = 'Short upload failed: $e'; uploadStage = 'Upload failed'; });
+      nexoraActiveVideoUpload.value = {'fileName': uploadFileName ?? 'Short video', 'progress': uploadProgress, 'stage': 'Upload failed'};
       await load();
     } finally {
       if (mounted) setState(() => uploading = false);
+    }
+  }
+
+  Future<void> _waitForShortReadyAndPlay(String? shortId) async {
+    if (shortId == null) return;
+    const maxAttempts = 120;
+    for (var attempt = 0; attempt < maxAttempts; attempt++) {
+      await Future<void>.delayed(const Duration(seconds: 5));
+      if (!mounted) return;
+      try {
+        final row = await db.from('short_video_items')
+            .select('id,owner_user_id,caption,created_at,status,mux_playback_id,thumbnail_path,processing_error,media_assets!short_video_items_media_asset_id_fkey(storage_path)')
+            .eq('id', shortId)
+            .maybeSingle();
+        if (row == null) {
+          if (mounted) setState(() => uploadStage = 'Upload record unavailable · check My uploads');
+          return;
+        }
+        final status = row['status']?.toString();
+        if (status == 'ready') {
+          if (mounted) {
+            setState(() => uploadStage = 'Ready · opening your Short');
+            nexoraActiveVideoUpload.value = {'fileName': uploadFileName ?? 'Short video', 'progress': 1.0, 'stage': 'Ready · opening your Short'};
+            await load();
+            if (!mounted) return;
+            await Navigator.of(context).push(MaterialPageRoute<void>(
+              builder: (_) => Scaffold(
+                backgroundColor: Colors.black,
+                body: Stack(children: [
+                  Positioned.fill(child: _ShortVideoPage(
+                    key: ValueKey(shortId),
+                    item: Map<String, dynamic>.from(row),
+                  )),
+                  Positioned(left: 8, top: 8, child: SafeArea(child: IconButton(
+                    tooltip: 'Close video',
+                    onPressed: () => Navigator.of(context).pop(),
+                    icon: const Icon(Icons.close, color: Colors.white),
+                  ))),
+                ]),
+              ),
+            ));
+          }
+          return;
+        }
+        if (status == 'failed' || status == 'rejected') {
+          final reason = row['processing_error']?.toString();
+          if (mounted) setState(() => uploadStage =
+              status == 'rejected' ? 'Processing complete · review required' : 'Processing failed');
+          nexoraActiveVideoUpload.value = {'fileName': uploadFileName ?? 'Short video', 'progress': 1.0, 'stage': status == 'rejected' ? 'Processing complete · review required' : 'Processing failed'};
+          if (mounted && reason != null && reason.isNotEmpty) {
+            ScaffoldMessenger.of(context).showSnackBar(
+              SnackBar(content: Text('Short processing failed: $reason')),
+            );
+          }
+          await load();
+          return;
+        }
+        if (mounted) setState(() => uploadStage = 'Processing video · checking status');
+        nexoraActiveVideoUpload.value = {'fileName': uploadFileName ?? 'Short video', 'progress': 1.0, 'stage': 'Processing video · checking status'};
+      } catch (e) {
+        debugPrint('Unable to refresh Short processing status: $e');
+      }
+    }
+    if (mounted) {
+      setState(() => uploadStage = 'Still processing · check My uploads shortly');
+      nexoraActiveVideoUpload.value = {'fileName': uploadFileName ?? 'Short video', 'progress': 1.0, 'stage': 'Still processing · check My uploads shortly'};
+      await load();
     }
   }
 
@@ -488,6 +567,7 @@ class _ShortVideoPageState extends State<_ShortVideoPage> with WidgetsBindingObs
   }
 
   Future<void> load() async {
+    VideoPlayerController? nextPlayer;
     try {
       final thumbnailPath = widget.item['thumbnail_path']?.toString();
       if (thumbnailPath != null && thumbnailPath.isNotEmpty) {
@@ -516,11 +596,12 @@ class _ShortVideoPageState extends State<_ShortVideoPage> with WidgetsBindingObs
         url = await db.storage.from('nexora-media')
             .createSignedUrl(asset['storage_path'].toString(), 3600);
       }
-      final controller = VideoPlayerController.networkUrl(Uri.parse(url));
-      await controller.initialize();
-      await controller.setLooping(true);
-      final uid = db.auth.currentUser!.id;
-      if (uid != ownerId) {
+
+      nextPlayer = VideoPlayerController.networkUrl(Uri.parse(url));
+      await nextPlayer.initialize();
+      await nextPlayer.setLooping(true);
+      final uid = db.auth.currentUser?.id;
+      if (uid != null && uid != ownerId) {
         try {
           await db.from('short_video_views').upsert({
             'short_video_id': id,
@@ -530,37 +611,67 @@ class _ShortVideoPageState extends State<_ShortVideoPage> with WidgetsBindingObs
             'updated_at': DateTime.now().toUtc().toIso8601String(),
           }, onConflict: 'short_video_id,viewer_user_id');
         } catch (_) {
-          // Analytics tracking must never prevent the video from playing.
+          // Analytics must never block video playback.
         }
       }
-      final profile = await db.from('profiles').select('display_name,username,account_private').eq('id', ownerId).maybeSingle();
-      final likeRows = await db.from('video_engagement').select('id')
-        .eq('video_kind','short').eq('video_id',id).eq('reaction','like');
-      final commentRows = await db.from('video_comments').select('id')
-        .eq('video_kind','short').eq('video_id',id);
-      final ownReaction = await db.from('video_engagement').select('reaction')
-        .eq('video_kind','short').eq('video_id',id).eq('user_id',uid).maybeSingle();
-      final ownFollow = await db.from('follows').select('followed_user_id')
-        .eq('follower_user_id',uid).eq('followed_user_id',ownerId).maybeSingle();
-      final isPrivate = profile?['account_private'] == true;
-      final pendingRequest = isPrivate && ownFollow == null
-          ? await db.from('follow_requests').select('id').eq('requester_user_id', uid)
-              .eq('target_user_id', ownerId).eq('status', 'pending').maybeSingle()
-          : null;
-      if (!mounted) { await controller.dispose(); return; }
+      if (!mounted) {
+        await nextPlayer.dispose();
+        return;
+      }
       setState(() {
-        player = controller;
-        likes = List<Map<String,dynamic>>.from(likeRows).length;
-        comments = List<Map<String,dynamic>>.from(commentRows).length;
-        liked = ownReaction?['reaction'] == 'like';
-        following = ownFollow != null;
-        privateAccount = isPrivate;
-        requestSent = pendingRequest != null;
-        creatorName = (profile?['display_name'] ?? 'NEXORA creator').toString();
-        creatorHandle = profile?['username']?.toString();
+        player = nextPlayer;
+        error = null;
       });
-      await controller.play();
-    } catch (e) { if (mounted) setState(() => error = e.toString()); }
+      await nextPlayer.play();
+
+      // Creator details and engagement counts are secondary. A failed
+      // metadata request must not turn a successfully initialized video into
+      // a playback failure screen.
+      try {
+        if (uid == null) return;
+        final profile = await db.from('profiles')
+            .select('display_name,username,account_private')
+            .eq('id', ownerId).maybeSingle();
+        final likeRows = await db.from('video_engagement').select('id')
+            .eq('video_kind', 'short').eq('video_id', id).eq('reaction', 'like');
+        final commentRows = await db.from('video_comments').select('id')
+            .eq('video_kind', 'short').eq('video_id', id);
+        final ownReaction = await db.from('video_engagement').select('reaction')
+            .eq('video_kind', 'short').eq('video_id', id).eq('user_id', uid).maybeSingle();
+        final ownFollow = await db.from('follows').select('followed_user_id')
+            .eq('follower_user_id', uid).eq('followed_user_id', ownerId).maybeSingle();
+        final isPrivate = profile?['account_private'] == true;
+        final pendingRequest = isPrivate && ownFollow == null
+            ? await db.from('follow_requests').select('id')
+                .eq('requester_user_id', uid)
+                .eq('target_user_id', ownerId).eq('status', 'pending').maybeSingle()
+            : null;
+        if (!mounted) return;
+        setState(() {
+          likes = List<Map<String, dynamic>>.from(likeRows).length;
+          comments = List<Map<String, dynamic>>.from(commentRows).length;
+          liked = ownReaction?['reaction'] == 'like';
+          following = ownFollow != null;
+          privateAccount = isPrivate;
+          requestSent = pendingRequest != null;
+          creatorName = (profile?['display_name'] ?? 'NEXORA creator').toString();
+          creatorHandle = profile?['username']?.toString();
+        });
+      } catch (e) {
+        debugPrint('Short metadata unavailable for $id: $e');
+      }
+    } catch (e) {
+      debugPrint('Short playback failed for $id: $e');
+      if (nextPlayer != null && player != nextPlayer) {
+        await nextPlayer.dispose();
+      }
+      if (mounted) {
+        setState(() {
+          player = null;
+          error = 'This Short could not be played right now. Check your connection and try again.';
+        });
+      }
+    }
   }
 
   Future<void> toggleLike() async {
@@ -681,7 +792,19 @@ class _ShortVideoPageState extends State<_ShortVideoPage> with WidgetsBindingObs
       if(controller!=null&&controller.value.isInitialized)
         GestureDetector(onTap:()=>setState(()=>controller.value.isPlaying?controller.pause():controller.play()),
           child:Center(child:AspectRatio(aspectRatio:controller.value.aspectRatio,child:VideoPlayer(controller)))),
-      if(error!=null)Center(child:Padding(padding:const EdgeInsets.all(20),child:Text(error!,style:const TextStyle(color:Colors.white)))),
+      if(error!=null)
+        Center(child:Padding(padding:const EdgeInsets.all(24),child:Column(
+          mainAxisSize:MainAxisSize.min,children:[
+            const Icon(Icons.cloud_off_outlined,color:Colors.white70,size:38),
+            const SizedBox(height:12),
+            Text(error!,textAlign:TextAlign.center,style:const TextStyle(color:Colors.white)),
+            const SizedBox(height:14),
+            OutlinedButton.icon(
+              onPressed:() { setState(() { error=null; }); load(); },
+              icon:const Icon(Icons.refresh),label:const Text('Try again'),
+            ),
+          ],
+        ))),
       if(controller==null&&error==null)const Center(child:CircularProgressIndicator()),
       Positioned(left:14,right:86,bottom:26,child:Column(crossAxisAlignment:CrossAxisAlignment.start,children:[
         Text(creatorName??'NEXORA creator',style:const TextStyle(color:Colors.white,fontSize:16,fontWeight:FontWeight.w800)),

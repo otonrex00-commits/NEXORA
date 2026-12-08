@@ -1336,21 +1336,6 @@ class _PostDetailScreenState extends State<PostDetailScreen> {
                     SafeArea(
                       child: Stack(
                         children: [
-                          if (post?['author_user_id'] == db.auth.currentUser?.id)
-                            Positioned(
-                              top: 8, right: 12,
-                              child: PopupMenuButton<String>(
-                                icon: const Icon(Icons.more_vert, color: Colors.white),
-                                onSelected: (value) {
-                                  if (value == 'edit') _editOwnPost();
-                                  if (value == 'delete') _deleteOwnPost();
-                                },
-                                itemBuilder: (_) => const [
-                                  PopupMenuItem(value: 'edit', child: Text('Edit post')),
-                                  PopupMenuItem(value: 'delete', child: Text('Delete post')),
-                                ],
-                              ),
-                            ),
                           Positioned(
                             top: 8, left: 12, right: 88,
                             child: Row(children: [
@@ -1407,6 +1392,21 @@ class _PostDetailScreenState extends State<PostDetailScreen> {
                                 _action(Icons.flag_outlined, 'Report', () => reportNexoraContent(
                                   context, targetType: 'post', targetId: widget.postId,
                                 ), Colors.white),
+                                if (post?['author_user_id'] == db.auth.currentUser?.id)
+                                  PopupMenuButton<String>(
+                                    tooltip: 'More post actions',
+                                    icon: const Icon(Icons.more_horiz, color: Colors.white, size: 30),
+                                    onSelected: (value) {
+                                      if (value == 'edit') _editOwnPost();
+                                      if (value == 'delete') _deleteOwnPost();
+                                      if (value == 'share') sharePost();
+                                    },
+                                    itemBuilder: (_) => const [
+                                      PopupMenuItem(value: 'edit', child: Text('Edit post')),
+                                      PopupMenuItem(value: 'delete', child: Text('Delete post')),
+                                      PopupMenuItem(value: 'share', child: Text('Share post')),
+                                    ],
+                                  ),
                               ],
                             ),
                           ),
@@ -2358,6 +2358,13 @@ class _ConversationScreenState extends State<ConversationScreen> {
               FutureBuilder<String>(
                 future: db.storage.from('nexora-media').createSignedUrl(mediaPath, 900),
                 builder: (context, snapshot) {
+                  if (snapshot.hasError) {
+                    return TextButton.icon(
+                      onPressed: () => setState(() {}),
+                      icon: const Icon(Icons.refresh, size: 17),
+                      label: const Text('Retry loading media'),
+                    );
+                  }
                   if (!snapshot.hasData) {
                     return const SizedBox(width: 210, height: 110,
                       child: Center(child: CircularProgressIndicator(strokeWidth: 2)));
@@ -2480,6 +2487,8 @@ class _ConversationScreenState extends State<ConversationScreen> {
                 controller: message,
                 minLines: 1,
                 maxLines: 5,
+                enableNexoraKeyboard: true,
+                onSubmitted: (_) => send(),
                 decoration: const InputDecoration(
                   hintText: 'Message…',
                   border: OutlineInputBorder(),
