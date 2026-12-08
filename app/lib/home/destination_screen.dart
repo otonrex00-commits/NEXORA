@@ -2480,6 +2480,8 @@ class _ConversationScreenState extends State<ConversationScreen> {
                 controller: message,
                 minLines: 1,
                 maxLines: 5,
+                enableNexoraKeyboard: true,
+                onSubmitted: (_) => send(),
                 decoration: const InputDecoration(
                   hintText: 'Message…',
                   border: OutlineInputBorder(),
