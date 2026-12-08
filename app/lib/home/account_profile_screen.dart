@@ -306,12 +306,6 @@ class _AccountProfileScreenState extends State<AccountProfileScreen> {
     },
   );
 
-  Widget _stat(String label, int value) => Column(children: [
-    Text(value.toString(), style: const TextStyle(fontSize: 19, fontWeight: FontWeight.w800)),
-    const SizedBox(height: 3),
-    Text(label, style: TextStyle(fontSize: 12, color: Theme.of(context).colorScheme.onSurfaceVariant)),
-  ]);
-
   Widget _coverStat(String label, int value) => Expanded(
     child: Column(mainAxisSize: MainAxisSize.min, children: [
       Text(
