@@ -307,7 +307,6 @@ class _NexoraHomeState extends State<NexoraHome> {
             ),
           ),
         ),
-              ),
             ],
           ),
         ),
