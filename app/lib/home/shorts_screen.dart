@@ -560,7 +560,13 @@ class _ShortVideoPageState extends State<_ShortVideoPage> with WidgetsBindingObs
         creatorHandle = profile?['username']?.toString();
       });
       await controller.play();
-    } catch (e) { if (mounted) setState(() => error = e.toString()); }
+    } catch (e) {
+      debugPrint('Short playback failed for $id: $e');
+      if (mounted) {
+        setState(() => error =
+            'This Short could not be played right now. Check your connection and try again.');
+      }
+    }
   }
 
   Future<void> toggleLike() async {
@@ -681,7 +687,19 @@ class _ShortVideoPageState extends State<_ShortVideoPage> with WidgetsBindingObs
       if(controller!=null&&controller.value.isInitialized)
         GestureDetector(onTap:()=>setState(()=>controller.value.isPlaying?controller.pause():controller.play()),
           child:Center(child:AspectRatio(aspectRatio:controller.value.aspectRatio,child:VideoPlayer(controller)))),
-      if(error!=null)Center(child:Padding(padding:const EdgeInsets.all(20),child:Text(error!,style:const TextStyle(color:Colors.white)))),
+      if(error!=null)
+        Center(child:Padding(padding:const EdgeInsets.all(24),child:Column(
+          mainAxisSize:MainAxisSize.min,children:[
+            const Icon(Icons.cloud_off_outlined,color:Colors.white70,size:38),
+            const SizedBox(height:12),
+            Text(error!,textAlign:TextAlign.center,style:const TextStyle(color:Colors.white)),
+            const SizedBox(height:14),
+            OutlinedButton.icon(
+              onPressed:() { setState(() { error=null; }); load(); },
+              icon:const Icon(Icons.refresh),label:const Text('Try again'),
+            ),
+          ],
+        ))),
       if(controller==null&&error==null)const Center(child:CircularProgressIndicator()),
       Positioned(left:14,right:86,bottom:26,child:Column(crossAxisAlignment:CrossAxisAlignment.start,children:[
         Text(creatorName??'NEXORA creator',style:const TextStyle(color:Colors.white,fontSize:16,fontWeight:FontWeight.w800)),
