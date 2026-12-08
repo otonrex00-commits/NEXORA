@@ -168,6 +168,7 @@ class _RexAssistantScreenState extends State<RexAssistantScreen> {
                   controller: _controller,
                   minLines: 1,
                   maxLines: 5,
+                  enableNexoraKeyboard: true,
                   textInputAction: TextInputAction.send,
                   onSubmitted: (_) => _send(),
                   decoration: InputDecoration(
