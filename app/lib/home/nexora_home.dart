@@ -227,11 +227,54 @@ class _NexoraHomeState extends State<NexoraHome> {
                 Expanded(child: content),
               ])
             : content,
-        bottomNavigationBar: desktop ? null : SafeArea(
-          top: false,
-          child: Padding(
-            padding: const EdgeInsets.fromLTRB(4, 4, 4, 4),
-            child: Container(
+        bottomNavigationBar: ValueListenableBuilder<Map<String, dynamic>?>(
+          valueListenable: nexoraActiveVideoUpload,
+          builder: (context, upload, _) => Column(
+            mainAxisSize: MainAxisSize.min,
+            children: [
+              if (upload != null)
+                Material(
+                  color: const Color(0xFF171717),
+                  child: Padding(
+                    padding: const EdgeInsets.fromLTRB(16, 8, 8, 8),
+                    child: Row(children: [
+                      const Icon(Icons.cloud_upload_outlined, color: Color(0xFFC9A96E), size: 20),
+                      const SizedBox(width: 10),
+                      Expanded(child: Column(
+                        crossAxisAlignment: CrossAxisAlignment.start,
+                        mainAxisSize: MainAxisSize.min,
+                        children: [
+                          Row(children: [
+                            Expanded(child: Text(
+                              (upload['fileName'] ?? 'Video upload').toString(),
+                              maxLines: 1, overflow: TextOverflow.ellipsis,
+                              style: const TextStyle(fontSize: 12, fontWeight: FontWeight.w700),
+                            )),
+                            Text('\${((upload['progress'] as num?)?.toDouble() ?? 0).round()}%',
+                              style: const TextStyle(fontSize: 12, fontWeight: FontWeight.w800)),
+                          ]),
+                          const SizedBox(height: 5),
+                          LinearProgressIndicator(value: ((upload['progress'] as num?)?.toDouble() ?? 0).clamp(0.0, 1.0)),
+                          const SizedBox(height: 3),
+                          Text((upload['stage'] ?? 'Uploading').toString(),
+                            maxLines: 1, overflow: TextOverflow.ellipsis,
+                            style: const TextStyle(fontSize: 10, color: Color(0xFFA1A1AA))),
+                        ],
+                      )),
+                      IconButton(
+                        tooltip: 'Dismiss upload status',
+                        visualDensity: VisualDensity.compact,
+                        onPressed: () => nexoraActiveVideoUpload.value = null,
+                        icon: const Icon(Icons.close, size: 18),
+                      ),
+                    ]),
+                  ),
+                ),
+              if (!desktop) SafeArea(
+                top: false,
+                child: Padding(
+                  padding: const EdgeInsets.fromLTRB(4, 4, 4, 4),
+                  child: Container(
               height: 66,
               decoration: BoxDecoration(
                 color: const Color(0xFF171717),
@@ -262,6 +305,10 @@ class _NexoraHomeState extends State<NexoraHome> {
                 _mobileItem(4, Icons.camera_alt_outlined, 'Lens'),
               ]),
             ),
+          ),
+        ),
+              ),
+            ],
           ),
         ),
       );
