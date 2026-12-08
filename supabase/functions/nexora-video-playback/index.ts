@@ -58,6 +58,37 @@ function decodeBase64Bytes(value: string): Uint8Array {
   return Uint8Array.from(binary, (character) => character.charCodeAt(0));
 }
 
+function derLength(length: number): Uint8Array {
+  if (length < 0x80) return new Uint8Array([length]);
+  const bytes: number[] = [];
+  let remaining = length;
+  while (remaining > 0) { bytes.unshift(remaining & 0xff); remaining >>>= 8; }
+  return new Uint8Array([0x80 | bytes.length, ...bytes]);
+}
+function derTlv(tag: number, value: Uint8Array): Uint8Array {
+  return new Uint8Array([tag, ...derLength(value.length), ...value]);
+}
+function isPkcs1RsaDer(bytes: Uint8Array): boolean {
+  if (bytes[0] !== 0x30) return false;
+  let offset = 1;
+  const lengthByte = bytes[offset++];
+  if (lengthByte & 0x80) offset += lengthByte & 0x7f;
+  if (bytes[offset] !== 0x02) return false;
+  const integerLengthByte = bytes[offset + 1];
+  offset += 2 + (integerLengthByte & 0x7f);
+  return bytes[offset] === 0x02;
+}
+function wrapPkcs1RsaAsPkcs8(pkcs1: Uint8Array): Uint8Array {
+  const algorithmIdentifier = new Uint8Array([
+    0x30, 0x0d, 0x06, 0x09, 0x2a, 0x86, 0x48, 0x86,
+    0xf7, 0x0d, 0x01, 0x01, 0x01, 0x05, 0x00,
+  ]);
+  const body = new Uint8Array([
+    0x02, 0x01, 0x00, ...algorithmIdentifier, ...derTlv(0x04, pkcs1),
+  ]);
+  return derTlv(0x30, body);
+}
+
 async function signPlaybackToken(playbackId: string): Promise<string> {
   const keyId = Deno.env.get("MUX_SIGNING_KEY_ID");
   const configuredKey = Deno.env.get("MUX_SIGNING_KEY_PRIVATE");
@@ -72,19 +103,24 @@ async function signPlaybackToken(playbackId: string): Promise<string> {
   }
 
   let keyBytes: Uint8Array;
+  let pkcs1Pem = false;
   if (keyText.includes("-----BEGIN")) {
-    const body = keyText.replace(/-----BEGIN [^-]+-----|-----END [^-]+-----|\s/g, "");
+    pkcs1Pem = keyText.includes("-----BEGIN RSA PRIVATE KEY-----");
+    const body = keyText.replace(/-----BEGIN [^-]+-----|-----END [^-]+-----|\\s/g, "");
     keyBytes = decodeBase64Bytes(body);
   } else {
     const decoded = decodeBase64Bytes(keyText);
     const decodedText = new TextDecoder().decode(decoded);
     if (decodedText.includes("-----BEGIN")) {
-      const body = decodedText.replace(/-----BEGIN [^-]+-----|-----END [^-]+-----|\s/g, "");
+      pkcs1Pem = decodedText.includes("-----BEGIN RSA PRIVATE KEY-----");
+      const body = decodedText.replace(/-----BEGIN [^-]+-----|-----END [^-]+-----|\\s/g, "");
       keyBytes = decodeBase64Bytes(body);
     } else {
       keyBytes = decoded;
     }
   }
+  // Mux RSA PRIVATE KEY is PKCS#1; WebCrypto requires PKCS#8.
+  if (pkcs1Pem || isPkcs1RsaDer(keyBytes)) keyBytes = wrapPkcs1RsaAsPkcs8(keyBytes);
   const keyData = new ArrayBuffer(keyBytes.byteLength);
   new Uint8Array(keyData).set(keyBytes);
   const privateKey = await crypto.subtle.importKey(
