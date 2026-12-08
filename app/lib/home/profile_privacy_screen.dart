@@ -1,6 +1,7 @@
 import 'package:material_ui/material_ui.dart';
 import 'package:image_picker/image_picker.dart';
 import 'package:supabase_flutter/supabase_flutter.dart';
+import '../services/online_presence_service.dart';
 
 class ProfilePrivacyScreen extends StatefulWidget {
   const ProfilePrivacyScreen({super.key});
@@ -64,6 +65,7 @@ class _ProfilePrivacyScreenState extends State<ProfilePrivacyScreen> {
         'pinned_post_ids': pinned.toList(),
         'updated_at': DateTime.now().toUtc().toIso8601String(),
       }, onConflict: 'user_id');
+      await OnlinePresenceService.instance.refresh();
       await db.from('profiles').update({
         'cover_path': coverPath, 'profile_theme': theme, 'account_private': privateAccount,
         'pinned_post_ids': pinned.toList(),
@@ -165,7 +167,7 @@ class _ProfilePrivacyScreenState extends State<ProfilePrivacyScreen> {
           ], selected: {feed}, onSelectionChanged: (v) => setState(() => feed = v.first),
         ),
         const SizedBox(height: 6),
-        Text('For You currently uses the public feed until personalized ranking is enabled.',
+        Text('For You ranks recent posts using engagement and recency, with a boost for accounts you follow. Latest stays chronological.',
           style: TextStyle(fontSize: 12, color: Theme.of(context).colorScheme.onSurfaceVariant)),
         const SizedBox(height: 24),
         const Text('Pinned posts', style: TextStyle(fontSize: 19, fontWeight: FontWeight.w800)),
@@ -192,14 +194,14 @@ class _ProfilePrivacyScreenState extends State<ProfilePrivacyScreen> {
         const SizedBox(height: 24),
         const Text('Privacy controls', style: TextStyle(fontSize: 19, fontWeight: FontWeight.w800)),
         SwitchListTile(contentPadding: EdgeInsets.zero, title: const Text('Private account'),
-          subtitle: const Text('Profile visibility preference. Follow approval is not yet enforced across every destination.'),
+          subtitle: const Text('Private posts, stories and videos require an approved follow request.'),
           value: privateAccount, onChanged: (v) => setState(() => privateAccount = v)),
         SwitchListTile(contentPadding: EdgeInsets.zero, title: const Text('Allow new direct messages'),
           subtitle: const Text('If disabled, only people you follow can start a direct conversation.'),
           value: messageRequests, onChanged: (v) => setState(() => messageRequests = v)),
-        SwitchListTile(contentPadding: EdgeInsets.zero, title: const Text('Show online status · Coming Soon'),
-          subtitle: const Text('Live presence is not connected yet.'),
-          value: onlineStatus, onChanged: null),
+        SwitchListTile(contentPadding: EdgeInsets.zero, title: const Text('Show online status'),
+          subtitle: const Text('Control whether your online presence is shared with people you connect with.'),
+          value: onlineStatus, onChanged: (v) => setState(() => onlineStatus = v)),
         SwitchListTile(contentPadding: EdgeInsets.zero, title: const Text('Read receipts'),
           value: readReceipts, onChanged: (v) => setState(() => readReceipts = v)),
         const SizedBox(height: 12),

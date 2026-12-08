@@ -134,9 +134,9 @@ class _DigitalStoreScreenState extends State<DigitalStoreScreen> {
           ])),
           const SizedBox(width: 8),
           const Column(crossAxisAlignment: CrossAxisAlignment.end, children: [
-            Text('Coming soon', style: TextStyle(fontWeight: FontWeight.w600)),
+            Text('Wallet checkout inactive', textAlign: TextAlign.end, style: TextStyle(fontWeight: FontWeight.w600, fontSize: 11)),
             SizedBox(height: 6),
-            Icon(Icons.lock_clock_outlined, size: 20),
+            Icon(Icons.account_balance_wallet_outlined, size: 20),
           ]),
         ]),
       ),

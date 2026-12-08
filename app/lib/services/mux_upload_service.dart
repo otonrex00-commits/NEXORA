@@ -13,7 +13,7 @@ Future<void> uploadToMux({
 
   final dio = Dio(BaseOptions(
     connectTimeout: const Duration(seconds: 30),
-    sendTimeout: const Duration(minutes: 30),
+    sendTimeout: const Duration(hours: 24),
     receiveTimeout: const Duration(minutes: 2),
     headers: const {'Content-Type': 'application/octet-stream'},
     validateStatus: (status) => status != null && status >= 200 && status < 300,

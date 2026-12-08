@@ -19,6 +19,7 @@ class _PublicProfileScreenState extends State<PublicProfileScreen> {
   bool following = false;
   bool privateAccount = false;
   bool requestSent = false;
+  bool isOnline = false;
   bool updatingFollow = false;
   final Set<String> verifiedScopes = {};
   int followers = 0;
@@ -30,7 +31,7 @@ class _PublicProfileScreenState extends State<PublicProfileScreen> {
   void initState() { super.initState(); load(); }
 
   Future<void> load() async {
-    setState(() { loading = true; error = null; });
+    setState(() { loading = true; error = null; isOnline = false; });
     try {
       final data = await db.from('profiles')
         .select('id,username,display_name,bio,avatar_path,cover_path,profile_theme,pinned_post_ids,account_private')
@@ -80,6 +81,13 @@ class _PublicProfileScreenState extends State<PublicProfileScreen> {
         final relation = await db.from('follows').select('follower_user_id')
           .eq('follower_user_id', me).eq('followed_user_id', widget.userId).maybeSingle();
         following = relation != null;
+        final presence = await db.from('user_presence').select('last_seen_at')
+          .eq('user_id', widget.userId).maybeSingle();
+        final lastSeen = DateTime.tryParse(presence?['last_seen_at']?.toString() ?? '');
+        final presenceAge = lastSeen == null
+            ? null
+            : DateTime.now().toUtc().difference(lastSeen).inSeconds;
+        isOnline = presenceAge != null && presenceAge >= 0 && presenceAge <= 120;
         if (privateAccount && !following) {
           final request = await db.from('follow_requests').select('status')
             .eq('requester_user_id', me).eq('target_user_id', widget.userId).maybeSingle();
@@ -235,7 +243,18 @@ class _PublicProfileScreenState extends State<PublicProfileScreen> {
                   ],
                 ]),
                 if (handle.isNotEmpty) Text('@$handle', style: TextStyle(color: Theme.of(context).colorScheme.onSurfaceVariant)),
-                Text('$videoSubscribers video subscribers', style: TextStyle(color: Theme.of(context).colorScheme.onSurfaceVariant, fontSize: 12)),
+                if (isOnline && !isMe)
+                  const Padding(
+                    padding: EdgeInsets.only(top: 5),
+                    child: Row(mainAxisSize: MainAxisSize.min, children: [
+                      DecoratedBox(
+                        decoration: BoxDecoration(color: Color(0xFF22C55E), shape: BoxShape.circle),
+                        child: SizedBox(width: 7, height: 7),
+                      ),
+                      SizedBox(width: 6),
+                      Text('Online', style: TextStyle(fontSize: 12, fontWeight: FontWeight.w700)),
+                    ]),
+                  ),
                 if ((profile?['bio'] ?? '').toString().isNotEmpty) ...[
                   const SizedBox(height: 10),
                   Text(profile!['bio'].toString(), textAlign: TextAlign.center),
@@ -247,6 +266,8 @@ class _PublicProfileScreenState extends State<PublicProfileScreen> {
                   _stat('Followers', followers),
                   const SizedBox(width: 28),
                   _stat('Following', followingCount),
+                  const SizedBox(width: 28),
+                  _stat('Subscribers', videoSubscribers),
                 ]),
                 if (!isMe) ...[
                   const SizedBox(height: 18),

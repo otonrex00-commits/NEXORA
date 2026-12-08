@@ -1,4 +1,5 @@
 import 'dart:convert';
+import 'nexora_keyboard.dart';
 import 'package:flutter/foundation.dart' show kIsWeb;
 import 'package:material_ui/material_ui.dart';
 import 'package:image_picker/image_picker.dart';
@@ -22,6 +23,7 @@ class ShortsScreen extends StatefulWidget {
 class _ShortsScreenState extends State<ShortsScreen> {
   final db = Supabase.instance.client;
   final picker = ImagePicker();
+  XFile? _selectedCover;
   final caption = TextEditingController();
   bool loading = true;
   bool uploading = false;
@@ -53,7 +55,7 @@ class _ShortsScreenState extends State<ShortsScreen> {
           .toList();
 
       final publicRows = await db.from('short_video_items')
-          .select('id,owner_user_id,caption,created_at,status,mux_playback_id,media_assets!short_video_items_media_asset_id_fkey(storage_path)')
+          .select('id,owner_user_id,caption,created_at,status,mux_playback_id,thumbnail_path,media_assets!short_video_items_media_asset_id_fkey(storage_path)')
           .eq('status', 'ready')
           .eq('visibility', 'public')
           .order('created_at', ascending: false)
@@ -72,7 +74,7 @@ class _ShortsScreenState extends State<ShortsScreen> {
       final myRows = uid == null
           ? <Map<String, dynamic>>[]
           : await db.from('short_video_items')
-              .select('id,owner_user_id,caption,created_at,status,mux_playback_id,processing_error,visibility')
+              .select('id,owner_user_id,caption,created_at,status,mux_playback_id,thumbnail_path,processing_error,visibility')
               .eq('owner_user_id', uid)
               .order('created_at', ascending: false)
               .limit(20);
@@ -99,12 +101,15 @@ class _ShortsScreenState extends State<ShortsScreen> {
     if (uploading) return;
     setState(() { uploading = true; error = null; });
     String? shortId;
+    String? thumbnailPath;
     try {
       final selectedFile = await picker.pickVideo(
         source: ImageSource.gallery,
         maxDuration: const Duration(seconds: 180),
       );
       if (selectedFile == null || !mounted) return;
+      _selectedCover = await picker.pickImage(source: ImageSource.gallery, imageQuality: 88, maxWidth: 1600);
+      if (!mounted) return;
       var file = selectedFile;
       if (!kIsWeb) {
         final editedPath = await editVideoForPublish(context, selectedFile.path);
@@ -146,6 +151,21 @@ class _ShortsScreenState extends State<ShortsScreen> {
       final muxUploadId = response.data['uid'].toString();
       final ext = file.name.toLowerCase().endsWith('.mov') ? 'mov' : 'mp4';
       final mime = ext == 'mov' ? 'video/quicktime' : 'video/mp4';
+      if (_selectedCover != null) {
+        final coverBytes = await _selectedCover!.readAsBytes();
+        if (coverBytes.isEmpty || coverBytes.length > 10 * 1024 * 1024) {
+          throw Exception('Choose a Short cover image smaller than 10 MB.');
+        }
+        final coverExt = _selectedCover!.name.toLowerCase().endsWith('.png') ? 'png' : 'jpg';
+        thumbnailPath = '$uid/short-thumbnails/${DateTime.now().microsecondsSinceEpoch}.$coverExt';
+        await db.storage.from('nexora-media').uploadBinary(
+          thumbnailPath, coverBytes,
+          fileOptions: FileOptions(
+            contentType: coverExt == 'png' ? 'image/png' : 'image/jpeg',
+            upsert: false,
+          ),
+        );
+      }
       final media = await db.from('media_assets').insert({
         'owner_user_id': uid,
         'storage_path': 'mux-stream/$muxUploadId',
@@ -161,6 +181,7 @@ class _ShortsScreenState extends State<ShortsScreen> {
         'status': 'processing',
         'visibility': shortVisibility,
         'mux_upload_id': muxUploadId,
+        'thumbnail_path': thumbnailPath,
       }).select('id').single();
       shortId = short['id'].toString();
       if (mounted) setState(() { uploadFileName = file.name; uploadProgress = 0; uploadStage = 'Uploading video'; });
@@ -178,6 +199,7 @@ class _ShortsScreenState extends State<ShortsScreen> {
       );
       if (mounted) setState(() { uploadProgress = 1; uploadStage = 'Upload complete · waiting for video processing'; });
       caption.clear();
+      _selectedCover = null;
       shortVisibility = 'public';
       await load();
       if (mounted) {
@@ -186,6 +208,9 @@ class _ShortsScreenState extends State<ShortsScreen> {
         ));
       }
     } catch (e) {
+      if (thumbnailPath != null) {
+        try { await db.storage.from('nexora-media').remove([thumbnailPath]); } catch (_) {}
+      }
       if (shortId != null) {
         try {
           final message = e.toString();
@@ -215,7 +240,7 @@ class _ShortsScreenState extends State<ShortsScreen> {
               mainAxisSize: MainAxisSize.min,
               crossAxisAlignment: CrossAxisAlignment.start,
               children: [
-                TextField(
+                NexoraInputField(
                   controller: caption,
                   minLines: 2,
                   maxLines: 4,
@@ -299,7 +324,7 @@ class _ShortsScreenState extends State<ShortsScreen> {
                     : canPreview ? 'Uploaded · waiting for moderation'
                     : 'Uploaded · processing video';
                 return ListTile(
-                  leading: const CircleAvatar(child: Icon(Icons.video_file_outlined)),
+                  leading: _shortCover(item['thumbnail_path']?.toString(), size: 48),
                   title: Text((item['caption'] ?? 'NEXORA Short').toString(), maxLines: 1, overflow: TextOverflow.ellipsis),
                   subtitle: Text(status),
                   trailing: canPreview
@@ -325,6 +350,25 @@ class _ShortsScreenState extends State<ShortsScreen> {
             )),
         ]),
       )),
+    );
+  }
+
+  Widget _shortCover(String? path, {double size = 48}) {
+    if (path == null || path.isEmpty) {
+      return SizedBox(width: size, height: size,
+        child: const ColoredBox(color: Colors.black12,
+          child: Icon(Icons.video_file_outlined)));
+    }
+    return FutureBuilder<String>(
+      future: db.storage.from('nexora-media').createSignedUrl(path, 900),
+      builder: (_, snapshot) => SizedBox(
+        width: size, height: size,
+        child: snapshot.hasData
+          ? Image.network(snapshot.data!, fit: BoxFit.cover,
+              errorBuilder: (_, __, ___) => const Icon(Icons.broken_image_outlined))
+          : const ColoredBox(color: Colors.black12,
+              child: Center(child: CircularProgressIndicator(strokeWidth: 2))),
+      ),
     );
   }
 
@@ -407,11 +451,12 @@ class _ShortVideoPage extends StatefulWidget {
 class _ShortVideoPageState extends State<_ShortVideoPage> with WidgetsBindingObserver {
   final db = Supabase.instance.client;
   VideoPlayerController? player;
-  bool liked = false, following = false, downloading = false;
+  bool liked = false, following = false, requestSent = false, privateAccount = false, downloading = false;
   int likes = 0, comments = 0;
   String? error;
   String? creatorName;
   String? creatorHandle;
+  String? thumbnailUrl;
   bool pausedByLifecycle = false;
 
   String get id => widget.item['id'].toString();
@@ -444,6 +489,12 @@ class _ShortVideoPageState extends State<_ShortVideoPage> with WidgetsBindingObs
 
   Future<void> load() async {
     try {
+      final thumbnailPath = widget.item['thumbnail_path']?.toString();
+      if (thumbnailPath != null && thumbnailPath.isNotEmpty) {
+        try {
+          thumbnailUrl = await db.storage.from('nexora-media').createSignedUrl(thumbnailPath, 3600);
+        } catch (_) {}
+      }
       final asset = widget.item['media_assets'] as Map<String, dynamic>?;
       String url;
       final muxPlaybackId = widget.item['mux_playback_id']?.toString();
@@ -468,8 +519,21 @@ class _ShortVideoPageState extends State<_ShortVideoPage> with WidgetsBindingObs
       final controller = VideoPlayerController.networkUrl(Uri.parse(url));
       await controller.initialize();
       await controller.setLooping(true);
-      final profile = await db.from('profiles').select('display_name,username').eq('id', ownerId).maybeSingle();
       final uid = db.auth.currentUser!.id;
+      if (uid != ownerId) {
+        try {
+          await db.from('short_video_views').upsert({
+            'short_video_id': id,
+            'viewer_user_id': uid,
+            'watched_seconds': 0,
+            'last_position_seconds': 0,
+            'updated_at': DateTime.now().toUtc().toIso8601String(),
+          }, onConflict: 'short_video_id,viewer_user_id');
+        } catch (_) {
+          // Analytics tracking must never prevent the video from playing.
+        }
+      }
+      final profile = await db.from('profiles').select('display_name,username,account_private').eq('id', ownerId).maybeSingle();
       final likeRows = await db.from('video_engagement').select('id')
         .eq('video_kind','short').eq('video_id',id).eq('reaction','like');
       final commentRows = await db.from('video_comments').select('id')
@@ -478,6 +542,11 @@ class _ShortVideoPageState extends State<_ShortVideoPage> with WidgetsBindingObs
         .eq('video_kind','short').eq('video_id',id).eq('user_id',uid).maybeSingle();
       final ownFollow = await db.from('follows').select('followed_user_id')
         .eq('follower_user_id',uid).eq('followed_user_id',ownerId).maybeSingle();
+      final isPrivate = profile?['account_private'] == true;
+      final pendingRequest = isPrivate && ownFollow == null
+          ? await db.from('follow_requests').select('id').eq('requester_user_id', uid)
+              .eq('target_user_id', ownerId).eq('status', 'pending').maybeSingle()
+          : null;
       if (!mounted) { await controller.dispose(); return; }
       setState(() {
         player = controller;
@@ -485,6 +554,8 @@ class _ShortVideoPageState extends State<_ShortVideoPage> with WidgetsBindingObs
         comments = List<Map<String,dynamic>>.from(commentRows).length;
         liked = ownReaction?['reaction'] == 'like';
         following = ownFollow != null;
+        privateAccount = isPrivate;
+        requestSent = pendingRequest != null;
         creatorName = (profile?['display_name'] ?? 'NEXORA creator').toString();
         creatorHandle = profile?['username']?.toString();
       });
@@ -511,12 +582,20 @@ class _ShortVideoPageState extends State<_ShortVideoPage> with WidgetsBindingObs
 
   Future<void> toggleFollow() async {
     final uid = db.auth.currentUser!.id;
-    if (uid == ownerId) return;
+    if (uid == ownerId || requestSent) return;
     final before = following;
     setState(() => following = !before);
     try {
       if (before) {
         await db.from('follows').delete().eq('follower_user_id',uid).eq('followed_user_id',ownerId);
+      } else if (privateAccount) {
+        await db.from('follow_requests').insert({
+          'requester_user_id': uid,
+          'target_user_id': ownerId,
+          'status': 'pending',
+        });
+        if (mounted) setState(() { following = false; requestSent = true; });
+        return;
       } else {
         await db.from('follows').insert({'follower_user_id':uid,'followed_user_id':ownerId});
       }
@@ -546,7 +625,7 @@ class _ShortVideoPageState extends State<_ShortVideoPage> with WidgetsBindingObs
             title:const Text('NEXORA member'),subtitle:Text(row['body'].toString()),
           )).toList())),
           Row(children:[
-            Expanded(child:TextField(controller:composer,minLines:1,maxLines:3,decoration:const InputDecoration(hintText:'Add a comment',border:OutlineInputBorder()))),
+            Expanded(child:NexoraInputField(controller:composer,minLines:1,maxLines:3,decoration:const InputDecoration(hintText:'Add a comment',border:OutlineInputBorder()))),
             IconButton.filled(onPressed:()async{
               final body=composer.text.trim(); if(body.isEmpty)return;
               try{
@@ -596,6 +675,9 @@ class _ShortVideoPageState extends State<_ShortVideoPage> with WidgetsBindingObs
     final controller=player;
     return Stack(fit:StackFit.expand,children:[
       Container(color:Colors.black),
+      if(controller==null&&thumbnailUrl!=null)
+        Positioned.fill(child: Image.network(thumbnailUrl!,fit:BoxFit.cover,
+          errorBuilder:(_,__,___)=>const SizedBox.shrink())),
       if(controller!=null&&controller.value.isInitialized)
         GestureDetector(onTap:()=>setState(()=>controller.value.isPlaying?controller.pause():controller.play()),
           child:Center(child:AspectRatio(aspectRatio:controller.value.aspectRatio,child:VideoPlayer(controller)))),
@@ -611,7 +693,7 @@ class _ShortVideoPageState extends State<_ShortVideoPage> with WidgetsBindingObs
         _action(Icons.favorite,liked?'$likes':'$likes',toggleLike,liked?const Color(0xFFE56C88):Colors.white),
         _action(Icons.mode_comment_outlined,'$comments',openComments,Colors.white),
         _action(Icons.share_outlined,'Share',share,Colors.white),
-        _action(following?Icons.person:Icons.person_add_alt_1,following?'Following':'Follow',toggleFollow,Colors.white),
+        _action(following?Icons.person:Icons.person_add_alt_1,following?'Following':requestSent?'Requested':privateAccount?'Request':'Follow',toggleFollow,Colors.white),
         _action(Icons.download_outlined,downloading?'Saving':'Download',download,Colors.white),
         _action(Icons.flag_outlined,'Report',()=>reportNexoraContent(context,targetType:'short',targetId:id),Colors.white),
       ])),

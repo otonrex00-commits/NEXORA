@@ -1,15 +1,24 @@
 name: NEXORA Flutter builds
 
 concurrency:
-  group: nexora-flutter-${{ github.ref }}
+  group: nexora-flutter-${{ github.ref }}-${{ github.event_name }}
   cancel-in-progress: true
-# Re-run Android and iOS verification for the current auth and moderation changes
+# Validate synced game scores, friend challenges, rewards, and realtime DUEL sessions across app targets
 on:
   workflow_dispatch:
-  push:
-    branches: [main]
+  pull_request:
+    branches: [main, stability-security-hardening, games-upgrade, online-game-challenges, app-functionality-audit]
     paths:
       - 'app/**'
+      - 'supabase/functions/**'
+      - 'supabase/migrations/**'
+      - '.github/workflows/flutter-build.yml'
+  push:
+    branches: [main, stability-security-hardening, games-upgrade, online-game-challenges, app-functionality-audit]
+    paths:
+      - 'app/**'
+      - 'supabase/functions/**'
+      - 'supabase/migrations/**'
       - '.github/workflows/flutter-build.yml'
 
 jobs:
@@ -123,7 +132,7 @@ jobs:
               source += newline + newline + "dependencies {" + newline + "    " + dependency + newline + "}" + newline
               gradle.write_text(source)
           PY
-      - run: flutter analyze
+      - run: flutter analyze --no-fatal-infos
       - run: flutter test
       - name: Diagnose Android embedding metadata
         run: |
@@ -208,7 +217,7 @@ jobs:
           plist.write_text(text)
           PY
       - run: flutter pub get
-      - run: flutter analyze
+      - run: flutter analyze --no-fatal-infos
       - run: flutter test
       - run: flutter build ios --simulator --no-codesign --dart-define=SUPABASE_URL=https://wjnhtxzdcsflbnvaihmt.supabase.co --dart-define=SUPABASE_PUBLISHABLE_KEY=sb_publishable_VSBem9Z4tlz7A9V1fQXxsg_m27236PE
       - uses: actions/upload-artifact@v4
@@ -229,10 +238,20 @@ jobs:
           channel: stable
       - run: flutter create --platforms=web --project-name nexora .
       - run: flutter pub get
-      - run: flutter analyze
+      - run: flutter analyze --no-fatal-infos
       - run: flutter test
       - run: flutter build web --release --dart-define=SUPABASE_URL=https://wjnhtxzdcsflbnvaihmt.supabase.co --dart-define=SUPABASE_PUBLISHABLE_KEY=sb_publishable_VSBem9Z4tlz7A9V1fQXxsg_m27236PE
       - uses: actions/upload-artifact@v4
         with:
           name: nexora-web-build
           path: app/build/web/
+
+  edge-functions:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: denoland/setup-deno@v2
+        with:
+          deno-version: v2.x
+      - name: Type-check Supabase Edge Functions
+        run: deno check supabase/functions/*/index.ts

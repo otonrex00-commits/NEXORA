@@ -1,4 +1,5 @@
 import 'package:material_ui/material_ui.dart';
+import 'nexora_keyboard.dart';
 import 'package:supabase_flutter/supabase_flutter.dart';
 import 'destination_screen.dart';
 
@@ -60,9 +61,9 @@ class _GroupConversationScreenState extends State<GroupConversationScreen> {
     body: ListView(padding: const EdgeInsets.all(20), children: [
       const Text('Bring people into one conversation.', style: TextStyle(fontSize: 20, fontWeight: FontWeight.w800)),
       const SizedBox(height: 18),
-      TextField(controller: title, decoration: const InputDecoration(labelText: 'Group name', border: OutlineInputBorder())),
+      NexoraInputField(controller: title, decoration: const InputDecoration(labelText: 'Group name', border: OutlineInputBorder())),
       const SizedBox(height: 12),
-      TextField(controller: usernames, minLines: 2, maxLines: 4,
+      NexoraInputField(controller: usernames, minLines: 2, maxLines: 4,
         decoration: const InputDecoration(labelText: 'Usernames, separated by commas', hintText: '@alex, @sam', border: OutlineInputBorder())),
       const SizedBox(height: 8),
       const Text('Every person must already have a NEXORA account.'),

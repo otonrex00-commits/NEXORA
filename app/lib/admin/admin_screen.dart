@@ -1,4 +1,5 @@
 import 'package:material_ui/material_ui.dart';
+import '../home/nexora_keyboard.dart';
 import 'package:supabase_flutter/supabase_flutter.dart';
 
 final _adminDb = Supabase.instance.client;
@@ -98,7 +99,7 @@ class _AdminDashboardScreenState extends State<AdminDashboardScreen> {
       context: context,
       builder: (ctx) => AlertDialog(
         title: const Text('Issue community-guidelines warning'),
-        content: TextField(
+        content: NexoraInputField(
           controller: controller,
           minLines: 2,
           maxLines: 5,
@@ -141,7 +142,7 @@ class _AdminDashboardScreenState extends State<AdminDashboardScreen> {
       context: context,
       builder: (ctx) => AlertDialog(
         title: const Text('Remove reported content'),
-        content: TextField(
+        content: NexoraInputField(
           controller: controller,
           minLines: 2,
           maxLines: 5,
@@ -232,7 +233,7 @@ class _AdminDashboardScreenState extends State<AdminDashboardScreen> {
             onChanged: (v) => refresh(() => duration = v ?? '7'),
           ),
           const SizedBox(height: 12),
-          TextField(controller: reason, minLines: 2, maxLines: 4,
+          NexoraInputField(controller: reason, minLines: 2, maxLines: 4,
             decoration: const InputDecoration(labelText: 'Reason',
               border: OutlineInputBorder())),
         ]),
@@ -289,7 +290,7 @@ class _AdminDashboardScreenState extends State<AdminDashboardScreen> {
       context: context,
       builder: (ctx) => AlertDialog(
         title: Text(decision == 'approved' ? 'Approve appeal' : 'Deny appeal'),
-        content: TextField(
+        content: NexoraInputField(
           controller: responseController,
           minLines: 2,
           maxLines: 5,
@@ -353,7 +354,7 @@ class _AdminDashboardScreenState extends State<AdminDashboardScreen> {
     final controller = TextEditingController(text: (ticket['admin_response'] ?? '').toString());
     final reply = await showDialog<String>(context: context, builder: (ctx) => AlertDialog(
       title: const Text('Reply to support request'),
-      content: TextField(controller: controller, minLines: 3, maxLines: 7,
+      content: NexoraInputField(controller: controller, minLines: 3, maxLines: 7,
         decoration: const InputDecoration(labelText: 'Message to user',
           border: OutlineInputBorder())),
       actions: [

@@ -1,4 +1,5 @@
 import 'package:material_ui/material_ui.dart';
+import 'nexora_keyboard.dart';
 import 'package:supabase_flutter/supabase_flutter.dart';
 
 class PagesScreen extends StatefulWidget {
@@ -68,13 +69,13 @@ class _PagesScreenState extends State<PagesScreen> {
       const Divider(height: 32),
       const Text('Create a Page', style: TextStyle(fontSize: 20, fontWeight: FontWeight.w800)),
       const SizedBox(height: 12),
-      TextField(controller: name, decoration: const InputDecoration(labelText: 'Page name', border: OutlineInputBorder())),
+      NexoraInputField(controller: name, decoration: const InputDecoration(labelText: 'Page name', border: OutlineInputBorder())),
       const SizedBox(height: 12),
       DropdownButtonFormField<String>(initialValue: type, decoration: const InputDecoration(labelText: 'Page type', border: OutlineInputBorder()),
         items: types.map((value) => DropdownMenuItem(value: value, child: Text(value.replaceAll('_', ' ')))).toList(),
         onChanged: (value) => setState(() => type = value ?? 'business')),
       const SizedBox(height: 12),
-      TextField(controller: description, minLines: 2, maxLines: 4,
+      NexoraInputField(controller: description, minLines: 2, maxLines: 4,
         decoration: const InputDecoration(labelText: 'Description', border: OutlineInputBorder())),
       const SizedBox(height: 12),
       DropdownButtonFormField<String>(initialValue: visibility, decoration: const InputDecoration(labelText: 'Visibility', border: OutlineInputBorder()),

@@ -1,4 +1,5 @@
 import 'package:material_ui/material_ui.dart';
+import '../home/nexora_keyboard.dart';
 import 'package:supabase_flutter/supabase_flutter.dart';
 import '../home/nexora_home.dart';
 
@@ -55,10 +56,10 @@ class _ProfileSetupScreenState extends State<ProfileSetupScreen> {
           const SizedBox(height: 8),
           const Text('Choose a public username so people can find and message you.'),
           const SizedBox(height: 24),
-          TextField(controller: displayName, textCapitalization: TextCapitalization.words,
+          NexoraInputField(controller: displayName, textCapitalization: TextCapitalization.words,
             decoration: const InputDecoration(labelText: 'Display name', border: OutlineInputBorder())),
           const SizedBox(height: 14),
-          TextField(controller: username, autocorrect: false,
+          NexoraInputField(controller: username, autocorrect: false,
             decoration: const InputDecoration(labelText: 'Username', prefixText: '@',
               helperText: '3–30 letters, numbers, dots or underscores', border: OutlineInputBorder())),
           const SizedBox(height: 20),

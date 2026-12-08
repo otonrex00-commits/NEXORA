@@ -11,66 +11,62 @@ class _CreatorAnalyticsScreenState extends State<CreatorAnalyticsScreen> {
   final db = Supabase.instance.client;
   bool loading = true;
   String? error;
-  int postCount = 0, followers = 0, following = 0, reactions = 0, comments = 0, videoCount = 0;
+  Map<String, dynamic> metrics = {};
 
   @override
   void initState() { super.initState(); load(); }
 
   Future<void> load() async {
-    setState(() { loading = true; error = null; });
+    if (mounted) setState(() { loading = true; error = null; });
     try {
-      final uid = db.auth.currentUser!.id;
-      final result = await Future.wait([
-        db.from('posts').select('id').eq('author_user_id', uid),
-        db.from('follows').select('follower_user_id').eq('followed_user_id', uid),
-        db.from('follows').select('followed_user_id').eq('follower_user_id', uid),
-        db.from('video_library_items').select('id').eq('owner_user_id', uid),
-      ]);
-      final ownPosts = List<Map<String, dynamic>>.from(result[0]);
-      final postIds = ownPosts.map((row) => row['id'].toString()).toList();
-      final ownVideos = List<Map<String, dynamic>>.from(result[3]);
-      postCount = ownPosts.length;
-      followers = List<Map<String, dynamic>>.from(result[1]).length;
-      following = List<Map<String, dynamic>>.from(result[2]).length;
-      videoCount = ownVideos.length;
-      if (postIds.isNotEmpty) {
-        final stats = await Future.wait([
-          db.from('post_reactions').select('post_id').inFilter('post_id', postIds),
-          db.from('post_comments').select('id').inFilter('post_id', postIds),
-        ]);
-        reactions = List<Map<String, dynamic>>.from(stats[0]).length;
-        comments = List<Map<String, dynamic>>.from(stats[1]).length;
-      } else { reactions = 0; comments = 0; }
-    } catch (e) { error = e.toString(); }
-    finally { if (mounted) setState(() { loading = false; }); }
+      final result = await db.rpc('get_creator_analytics');
+      metrics = Map<String, dynamic>.from(result as Map);
+    } catch (e) {
+      error = 'Creator analytics could not be loaded. Pull down to retry.';
+    } finally {
+      if (mounted) setState(() { loading = false; });
+    }
   }
+
+  int _value(String key) => (metrics[key] as num?)?.toInt() ?? 0;
 
   @override
   Widget build(BuildContext context) => Scaffold(
     appBar: AppBar(title: const Text('Creator Analytics')),
     body: loading ? const Center(child: CircularProgressIndicator())
-      : error != null ? Center(child: Padding(padding: const EdgeInsets.all(20), child: Text(error!)))
+      : error != null ? Center(child: Padding(
+          padding: const EdgeInsets.all(20),
+          child: Column(mainAxisSize: MainAxisSize.min, children: [
+            Text(error!, textAlign: TextAlign.center),
+            const SizedBox(height: 12),
+            FilledButton.icon(onPressed: load, icon: const Icon(Icons.refresh), label: const Text('Retry')),
+          ]),
+        ))
       : RefreshIndicator(onRefresh: load, child: ListView(padding: const EdgeInsets.all(20), children: [
           const Text('Your performance', style: TextStyle(fontSize: 22, fontWeight: FontWeight.w800)),
           const SizedBox(height: 6),
-          Text('Live totals from your NEXORA account data.',
+          Text('Account totals for posts, videos and audience activity.',
             style: TextStyle(color: Theme.of(context).colorScheme.onSurfaceVariant)),
           const SizedBox(height: 20),
           GridView.count(
-            crossAxisCount: 2, shrinkWrap: true, physics: const NeverScrollableScrollPhysics(),
+            crossAxisCount: 2, shrinkWrap: true,
+            physics: const NeverScrollableScrollPhysics(),
             mainAxisSpacing: 10, crossAxisSpacing: 10, childAspectRatio: 1.45,
             children: [
-              _metric('Followers', followers, Icons.people_outline),
-              _metric('Following', following, Icons.person_add_alt_outlined),
-              _metric('Posts', postCount, Icons.article_outlined),
-              _metric('Reactions', reactions, Icons.favorite_border),
-              _metric('Comments', comments, Icons.mode_comment_outlined),
-              _metric('Videos', videoCount, Icons.video_library_outlined),
+              _metric('Followers', _value('follower_count'), Icons.people_outline),
+              _metric('Following', _value('following_count'), Icons.person_add_alt_outlined),
+              _metric('Posts', _value('post_count'), Icons.article_outlined),
+              _metric('Post reactions', _value('reaction_count'), Icons.favorite_border),
+              _metric('Comments', _value('comment_count'), Icons.mode_comment_outlined),
+              _metric('Full videos', _value('video_count'), Icons.video_library_outlined),
+              _metric('Short videos', _value('short_video_count'), Icons.smart_display_outlined),
+              _metric('Video reactions', _value('video_reaction_count'), Icons.thumb_up_alt_outlined),
+              _metric('Video views', _value('video_view_count'), Icons.visibility_outlined),
             ],
           ),
-          const SizedBox(height: 16),
-          Text('Counts reflect records currently available to your account. Video views, reach, impressions, audience demographics and earnings are not yet available in creator reporting.',
-            style: TextStyle(fontSize: 12, color: Theme.of(context).colorScheme.onSurfaceVariant)),
+          const SizedBox(height: 14),
+          Text('Views count unique viewer records for full videos and Shorts. Earnings and payout reporting remain part of the inactive wallet system.',
+            style: Theme.of(context).textTheme.bodySmall),
         ])),
   );
 

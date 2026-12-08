@@ -1,4 +1,5 @@
 import 'package:material_ui/material_ui.dart';
+import 'nexora_keyboard.dart';
 import 'package:supabase_flutter/supabase_flutter.dart';
 
 class SecurityCenterScreen extends StatefulWidget {
@@ -69,9 +70,9 @@ class _SecurityCenterScreenState extends State<SecurityCenterScreen> {
         const SizedBox(height: 24),
         const Text('Change password', style: TextStyle(fontSize: 16, fontWeight: FontWeight.w800)),
         const SizedBox(height: 10),
-        TextField(controller: password, obscureText: true, decoration: const InputDecoration(labelText: 'New password', border: OutlineInputBorder())),
+        NexoraInputField(controller: password, obscureText: true, decoration: const InputDecoration(labelText: 'New password', border: OutlineInputBorder())),
         const SizedBox(height: 10),
-        TextField(controller: confirmPassword, obscureText: true, decoration: const InputDecoration(labelText: 'Confirm new password', border: OutlineInputBorder())),
+        NexoraInputField(controller: confirmPassword, obscureText: true, decoration: const InputDecoration(labelText: 'Confirm new password', border: OutlineInputBorder())),
         const SizedBox(height: 12),
         FilledButton(onPressed: savingPassword ? null : updatePassword,
           child: Text(savingPassword ? 'Updating...' : 'Update password')),

@@ -1,7 +1,7 @@
+import 'dart:convert';
 import 'dart:async';
 import 'dart:typed_data';
 
-import 'package:flutter/foundation.dart' show defaultTargetPlatform, TargetPlatform;
 import 'package:image_picker/image_picker.dart';
 import 'package:just_audio/just_audio.dart';
 import 'package:material_ui/material_ui.dart';
@@ -56,7 +56,7 @@ Future<void> reportNexoraContent(
             onChanged: (value) => refresh(() => reason = value ?? 'other'),
           ),
           const SizedBox(height: 12),
-          TextField(
+          NexoraInputField(
             controller: details,
             minLines: 2,
             maxLines: 4,
@@ -113,6 +113,7 @@ class _DestinationScreenState extends State<DestinationScreen> {
   String? error;
   List<Map<String, dynamic>> rows = [];
   final Set<String> followedIds = {};
+  final Set<String> pendingFollowRequestIds = {};
   final composer = TextEditingController();
   final ImagePicker _picker = ImagePicker();
   XFile? _postImage;
@@ -167,6 +168,14 @@ class _DestinationScreenState extends State<DestinationScreen> {
             ..clear()
             ..addAll(List<Map<String, dynamic>>.from(following)
               .map((item) => item['followed_user_id'].toString()));
+          final pendingFollowRequests = await db.from('follow_requests')
+              .select('target_user_id')
+              .eq('requester_user_id', uid)
+              .eq('status', 'pending');
+          pendingFollowRequestIds
+            ..clear()
+            ..addAll(List<Map<String, dynamic>>.from(pendingFollowRequests)
+              .map((item) => item['target_user_id'].toString()));
           if (feedPreference == 'following' && followedIds.isEmpty) {
             rows = [];
           } else {
@@ -186,11 +195,45 @@ class _DestinationScreenState extends State<DestinationScreen> {
                     .inFilter('author_user_id', followedIds.toList())
                     .order('created_at', ascending: false)
                     .limit(40);
-            final combinedPosts = <Map<String, dynamic>>[
-              ...List<Map<String, dynamic>>.from(publicPosts),
-              ...List<Map<String, dynamic>>.from(followerPosts),
-            ]..sort((a, b) => DateTime.parse(b['created_at'].toString())
-                .compareTo(DateTime.parse(a['created_at'].toString())));
+            final combinedById = <String, Map<String, dynamic>>{
+              for (final post in [
+                ...List<Map<String, dynamic>>.from(publicPosts),
+                ...List<Map<String, dynamic>>.from(followerPosts),
+              ]) post['id'].toString(): post,
+            };
+            final combinedPosts = combinedById.values.toList();
+            if (feedPreference == 'for_you' && combinedPosts.isNotEmpty) {
+              final postIds = combinedPosts.map((post) => post['id'].toString()).toList();
+              final engagement = await Future.wait([
+                db.from('post_reactions').select('post_id').inFilter('post_id', postIds),
+                db.from('post_comments').select('post_id').inFilter('post_id', postIds),
+              ]);
+              final scores = <String, double>{for (final id in postIds) id: 0};
+              for (final reaction in List<Map<String, dynamic>>.from(engagement[0])) {
+                final id = reaction['post_id'].toString();
+                scores[id] = (scores[id] ?? 0) + 2;
+              }
+              for (final comment in List<Map<String, dynamic>>.from(engagement[1])) {
+                final id = comment['post_id'].toString();
+                scores[id] = (scores[id] ?? 0) + 3;
+              }
+              final now = DateTime.now().toUtc();
+              for (final post in combinedPosts) {
+                final id = post['id'].toString();
+                final created = DateTime.tryParse(post['created_at'].toString())?.toUtc();
+                final ageHours = created == null
+                    ? 48.0
+                    : now.difference(created).inMinutes / 60;
+                final recency = (48 - ageHours).clamp(0.0, 48.0) / 12;
+                final followedBoost = followedIds.contains(post['author_user_id'].toString()) ? 2.0 : 0.0;
+                scores[id] = (scores[id] ?? 0) + recency + followedBoost;
+              }
+              combinedPosts.sort((a, b) => (scores[b['id'].toString()] ?? 0)
+                  .compareTo(scores[a['id'].toString()] ?? 0));
+            } else {
+              combinedPosts.sort((a, b) => DateTime.parse(b['created_at'].toString())
+                  .compareTo(DateTime.parse(a['created_at'].toString())));
+            }
             rows = combinedPosts.take(40).toList();
           }
           final storyData = await db.from('stories').select('id,author_user_id,media_path,caption,expires_at,created_at').gt('expires_at', DateTime.now().toUtc().toIso8601String()).order('created_at', ascending: false).limit(30);
@@ -436,17 +479,28 @@ class _DestinationScreenState extends State<DestinationScreen> {
 
   Future<void> toggleFollow(String targetUserId) async {
     final me = db.auth.currentUser!.id;
-    if (targetUserId == me) return;
+    if (targetUserId == me || pendingFollowRequestIds.contains(targetUserId)) return;
     try {
       if (followedIds.contains(targetUserId)) {
         await db.from('follows').delete()
           .eq('follower_user_id', me).eq('followed_user_id', targetUserId);
         followedIds.remove(targetUserId);
       } else {
-        await db.from('follows').insert({
-          'follower_user_id': me, 'followed_user_id': targetUserId,
-        });
-        followedIds.add(targetUserId);
+        final profile = await db.from('profiles').select('account_private')
+          .eq('id', targetUserId).maybeSingle();
+        if (profile?['account_private'] == true) {
+          await db.from('follow_requests').insert({
+            'requester_user_id': me,
+            'target_user_id': targetUserId,
+            'status': 'pending',
+          });
+          pendingFollowRequestIds.add(targetUserId);
+        } else {
+          await db.from('follows').insert({
+            'follower_user_id': me, 'followed_user_id': targetUserId,
+          });
+          followedIds.add(targetUserId);
+        }
       }
       if (mounted) setState(() {});
     } catch (e) {
@@ -753,7 +807,7 @@ class _DestinationScreenState extends State<DestinationScreen> {
     child: Padding(
       padding: const EdgeInsets.all(14),
       child: Column(children: [
-        TextField(controller: composer, minLines: 1, maxLines: 4,
+        NexoraInputField(controller: composer, minLines: 1, maxLines: 4,
           decoration: InputDecoration(hintText: hint, border: InputBorder.none)),
         if (_postImage != null) ...[
           const SizedBox(height: 8),
@@ -816,7 +870,7 @@ class _DestinationScreenState extends State<DestinationScreen> {
               if (row['author_user_id'] != db.auth.currentUser!.id) ...[
                 TextButton(
                   onPressed: () => toggleFollow(row['author_user_id'].toString()),
-                  child: Text(followedIds.contains(row['author_user_id'].toString()) ? 'Following' : 'Follow'),
+                  child: Text(followedIds.contains(row['author_user_id'].toString()) ? 'Following' : pendingFollowRequestIds.contains(row['author_user_id'].toString()) ? 'Requested' : 'Follow'),
                 ),
                 PopupMenuButton<String>(
                   tooltip: 'Member actions',
@@ -1282,14 +1336,25 @@ class _ConversationScreenState extends State<ConversationScreen> {
   bool recording = false;
   bool _viewOnceAttachment = false;
   Map<String, dynamic>? _replyTo;
-  bool _showNexoraKeyboard = false;
-  bool get _useNexoraKeyboard => defaultTargetPlatform == TargetPlatform.android || defaultTargetPlatform == TargetPlatform.iOS;
   String? error;
   final Set<String> _receiptedMessageIds = {};
+  final List<Map<String, dynamic>> _olderMessages = [];
+  bool _loadingOlderMessages = false;
+  bool _hasMoreHistory = true;
   final AudioRecorder recorder = AudioRecorder();
   StreamSubscription<Uint8List>? voiceSubscription;
   Completer<void>? voiceStreamDone;
   final BytesBuilder voiceBuffer = BytesBuilder();
+  late final Stream<List<Map<String, dynamic>>> _messageStream;
+
+  @override
+  void initState() {
+    super.initState();
+    _messageStream = db.from('messages').stream(primaryKey: ['id'])
+      .eq('conversation_id', widget.conversationId)
+      .order('created_at', ascending: false)
+      .limit(100);
+  }
 
   @override
   void dispose() {
@@ -1439,7 +1504,7 @@ class _ConversationScreenState extends State<ConversationScreen> {
       context: context,
       builder: (ctx) => AlertDialog(
         title: const Text('Add people to group'),
-        content: TextField(
+        content: NexoraInputField(
           controller: controller,
           minLines: 1,
           maxLines: 4,
@@ -1496,33 +1561,83 @@ class _ConversationScreenState extends State<ConversationScreen> {
     }
   }
 
+  Future<void> loadOlderMessages(List<Map<String, dynamic>> items) async {
+    if (_loadingOlderMessages || !_hasMoreHistory || items.isEmpty) return;
+    setState(() => _loadingOlderMessages = true);
+    try {
+      final oldest = items.last['created_at'].toString();
+      final result = await db.from('messages').select()
+        .eq('conversation_id', widget.conversationId)
+        .lt('created_at', oldest)
+        .order('created_at', ascending: false)
+        .limit(100);
+      final page = List<Map<String, dynamic>>.from(result);
+      if (mounted) setState(() {
+        final existing = _olderMessages.map((row) => row['id'].toString()).toSet();
+        _olderMessages.addAll(page.where((row) => !existing.contains(row['id'].toString())));
+        _olderMessages.sort((a, b) => DateTime.parse(b['created_at'].toString())
+            .compareTo(DateTime.parse(a['created_at'].toString())));
+        _hasMoreHistory = page.length == 100;
+        _loadingOlderMessages = false;
+      });
+    } catch (e) {
+      if (mounted) setState(() { _loadingOlderMessages = false; error = 'Unable to load older messages: $e'; });
+    }
+  }
+
   Future<void> markMessagesRead(List<Map<String, dynamic>> items) async {
-    final me = db.auth.currentUser!.id;
-    final preferences = await db.from('user_preferences').select('read_receipts_enabled')
-      .eq('user_id', me).maybeSingle();
-    if (preferences?['read_receipts_enabled'] == false) return;
-    final pending = items.where((item) => item['sender_user_id'] != me && !_receiptedMessageIds.contains(item['id'].toString())).toList();
-    if (pending.isEmpty) return;
-    final now = DateTime.now().toUtc().toIso8601String();
-    final rows = pending.map((item) => {'message_id': item['id'], 'user_id': me, 'delivered_at': now, 'read_at': now}).toList();
-    _receiptedMessageIds.addAll(pending.map((item) => item['id'].toString()));
-    try { await db.from('message_receipts').upsert(rows, onConflict: 'message_id,user_id'); }
-    catch (_) { _receiptedMessageIds.removeAll(pending.map((item) => item['id'].toString())); }
+    final me = db.auth.currentUser?.id;
+    if (me == null) return;
+    try {
+      final preferences = await db.from('user_preferences').select('read_receipts_enabled')
+        .eq('user_id', me).maybeSingle();
+      if (preferences?['read_receipts_enabled'] == false) return;
+      final pending = items.where((item) => item['sender_user_id'] != me &&
+        !_receiptedMessageIds.contains(item['id'].toString())).toList();
+      if (pending.isEmpty) return;
+      final now = DateTime.now().toUtc().toIso8601String();
+      final rows = pending.map((item) => {
+        'message_id': item['id'], 'user_id': me, 'delivered_at': now, 'read_at': now,
+      }).toList();
+      _receiptedMessageIds.addAll(pending.map((item) => item['id'].toString()));
+      try {
+        await db.from('message_receipts').upsert(rows, onConflict: 'message_id,user_id');
+      } catch (_) {
+        _receiptedMessageIds.removeAll(pending.map((item) => item['id'].toString()));
+      }
+    } catch (_) {
+      // Read receipts are best-effort; never let them interrupt message rendering.
+    }
   }
 
   Future<void> reactToMessage(Map<String, dynamic> item, String reaction) async {
-    final me = db.auth.currentUser!.id;
-    final existing = await db.from('message_reactions').select('reaction').eq('message_id', item['id'].toString()).eq('user_id', me).eq('reaction', reaction).maybeSingle();
-    if (existing == null) { await db.from('message_reactions').insert({'message_id': item['id'], 'user_id': me, 'reaction': reaction}); }
-    else { await db.from('message_reactions').delete().eq('message_id', item['id'].toString()).eq('user_id', me).eq('reaction', reaction); }
-    if (mounted) setState(() {});
+    final me = db.auth.currentUser?.id;
+    if (me == null) return;
+    try {
+      final existing = await db.from('message_reactions').select('reaction')
+        .eq('message_id', item['id'].toString()).eq('user_id', me)
+        .eq('reaction', reaction).maybeSingle();
+      if (existing == null) {
+        await db.from('message_reactions').insert({
+          'message_id': item['id'], 'user_id': me, 'reaction': reaction,
+        });
+      } else {
+        await db.from('message_reactions').delete()
+          .eq('message_id', item['id'].toString()).eq('user_id', me)
+          .eq('reaction', reaction);
+      }
+      if (mounted) setState(() {});
+    } catch (e) {
+      if (mounted) ScaffoldMessenger.of(context).showSnackBar(
+        SnackBar(content: Text('Reaction could not be saved: $e')));
+    }
   }
 
   Future<void> editMessage(Map<String, dynamic> item) async {
     final controller = TextEditingController(text: item['body'].toString());
     final edited = await showDialog<String>(context: context, builder: (ctx) => AlertDialog(
       title: const Text('Edit message'),
-      content: TextField(controller: controller, autofocus: true, minLines: 1, maxLines: 5),
+      content: NexoraInputField(controller: controller, autofocus: true, minLines: 1, maxLines: 5),
       actions: [
         TextButton(onPressed: () => Navigator.pop(ctx), child: const Text('Cancel')),
         FilledButton(onPressed: () => Navigator.pop(ctx, controller.text.trim()), child: const Text('Save')),
@@ -1666,6 +1781,143 @@ class _ConversationScreenState extends State<ConversationScreen> {
     }
   }
 
+  Future<void> send() async {
+    final body = message.text.trim();
+    if (body.isEmpty || sending) return;
+    final userId = db.auth.currentUser?.id;
+    if (userId == null) {
+      setState(() => error = 'Sign in again before sending a message.');
+      return;
+    }
+    setState(() { sending = true; error = null; });
+    try {
+      await db.from('messages').insert({
+        'conversation_id': widget.conversationId,
+        'sender_user_id': userId,
+        'message_type': 'text',
+        'body': body,
+        'reply_to_message_id': _replyTo?['id'],
+      });
+      message.clear();
+      if (mounted) setState(() => _replyTo = null);
+      NexoraKeyboardManager.hide();
+    } catch (e) {
+      if (mounted) setState(() => error = 'Message was not sent: $e');
+    } finally {
+      if (mounted) setState(() => sending = false);
+    }
+  }
+
+  Future<void> _showAttachmentMenu() async {
+    final choice = await showModalBottomSheet<String>(
+      context: context,
+      showDragHandle: true,
+      builder: (sheetContext) => StatefulBuilder(
+        builder: (sheetContext, updateSheet) => SafeArea(
+          child: Column(mainAxisSize: MainAxisSize.min, children: [
+            CheckboxListTile(
+              value: _viewOnceAttachment,
+              title: const Text('View once'),
+              subtitle: const Text('The recipient can open this media once.'),
+              onChanged: (value) {
+                setState(() => _viewOnceAttachment = value ?? false);
+                updateSheet(() {});
+              },
+            ),
+            ListTile(
+              leading: const Icon(Icons.photo_outlined),
+              title: const Text('Choose photo'),
+              onTap: () => Navigator.pop(sheetContext, 'photo_gallery'),
+            ),
+            ListTile(
+              leading: const Icon(Icons.videocam_outlined),
+              title: const Text('Choose video'),
+              onTap: () => Navigator.pop(sheetContext, 'video_gallery'),
+            ),
+            ListTile(
+              leading: const Icon(Icons.camera_alt_outlined),
+              title: const Text('Take photo'),
+              onTap: () => Navigator.pop(sheetContext, 'photo_camera'),
+            ),
+            ListTile(
+              leading: const Icon(Icons.video_camera_back_outlined),
+              title: const Text('Record video'),
+              onTap: () => Navigator.pop(sheetContext, 'video_camera'),
+            ),
+          ]),
+        ),
+      ),
+    );
+    if (choice == null || !mounted) return;
+    final video = choice.startsWith('video');
+    final source = choice.endsWith('camera') ? ImageSource.camera : ImageSource.gallery;
+    await _pickAndSendMedia(video: video, source: source);
+  }
+
+  Future<void> _pickAndSendMedia({
+    required bool video,
+    required ImageSource source,
+  }) async {
+    if (sending) return;
+    String? uploadedPath;
+    try {
+      final picker = ImagePicker();
+      final file = video
+          ? await picker.pickVideo(source: source, maxDuration: const Duration(minutes: 5))
+          : await picker.pickImage(source: source, imageQuality: 88, maxWidth: 1800);
+      if (file == null || !mounted) return;
+      setState(() { sending = true; error = null; });
+      final userId = db.auth.currentUser?.id;
+      if (userId == null) throw Exception('Sign in again before sharing media.');
+      final bytes = await file.readAsBytes();
+      if (bytes.isEmpty || bytes.length > 50 * 1024 * 1024) {
+        throw Exception('Chat media must be smaller than 50 MB.');
+      }
+      final extension = file.name.contains('.')
+          ? file.name.split('.').last.toLowerCase()
+          : (video ? 'mp4' : 'jpg');
+      final contentType = switch (extension) {
+        'png' => 'image/png',
+        'webp' => 'image/webp',
+        'gif' => 'image/gif',
+        'heic' => 'image/heic',
+        'heif' => 'image/heif',
+        'mov' => 'video/quicktime',
+        'webm' => video ? 'video/webm' : 'image/webp',
+        '3gp' => 'video/3gpp',
+        _ => video ? 'video/mp4' : 'image/jpeg',
+      };
+      final cleanedExtension = extension.replaceAll(RegExp(r'[^a-z0-9]'), '');
+      final safeExtension = cleanedExtension.isEmpty ? (video ? 'mp4' : 'jpg') : cleanedExtension;
+      uploadedPath = '$userId/chat/${widget.conversationId}/${DateTime.now().microsecondsSinceEpoch}.$safeExtension';
+      await db.storage.from('nexora-media').uploadBinary(
+        uploadedPath,
+        bytes,
+        fileOptions: FileOptions(contentType: contentType, upsert: false),
+      );
+      await db.from('messages').insert({
+        'conversation_id': widget.conversationId,
+        'sender_user_id': userId,
+        'message_type': video ? 'video' : 'image',
+        'body': video ? 'Video' : 'Photo',
+        'media_path': uploadedPath,
+        'view_once': _viewOnceAttachment,
+        'reply_to_message_id': _replyTo?['id'],
+      });
+      if (mounted) setState(() {
+        _viewOnceAttachment = false;
+        _replyTo = null;
+      });
+    } catch (e) {
+      if (uploadedPath != null) {
+        try { await db.storage.from('nexora-media').remove([uploadedPath]); } catch (_) {}
+      }
+      if (mounted) setState(() => error = 'Media was not sent: $e');
+    } finally {
+      if (mounted) setState(() => sending = false);
+    }
+  }
+
   Future<void> _openViewOnce(Map<String, dynamic> item) async {
     final messageId = item['id'].toString();
     final me = db.auth.currentUser!.id;
@@ -1750,301 +2002,390 @@ class _ConversationScreenState extends State<ConversationScreen> {
   }
 
   void _setReply(Map<String, dynamic> item) {
-    setState(() { _replyTo = item; _showNexoraKeyboard = true; });
+    setState(() => _replyTo = item);
+    NexoraKeyboardManager.show(NexoraKeyboardTarget(controller: message));
   }
 
-  Future<void> _showAttachmentMenu() async {
-    await showModalBottomSheet<void>(
-      context: context,
-      showDragHandle: true,
-      builder: (sheetContext) => StatefulBuilder(
-        builder: (sheetContext, updateSheet) => SafeArea(
-          child: Column(
-            mainAxisSize: MainAxisSize.min,
-            children: [
-              ListTile(
-                leading: const Icon(Icons.photo_library_outlined),
-                title: const Text('Photos and videos'),
-                subtitle: const Text('Choose media from your library'),
-                onTap: () {
-                  Navigator.pop(sheetContext);
-                  sendAttachment();
-                },
-              ),
-              SwitchListTile(
-                secondary: const Icon(Icons.visibility_outlined),
-                title: const Text('View once'),
-                subtitle: const Text('The recipient can open this media once in NEXORA'),
-                value: _viewOnceAttachment,
-                onChanged: (value) {
-                  setState(() => _viewOnceAttachment = value);
-                  updateSheet(() {});
-                },
-              ),
+  Future<void> _startChatGameChallenge() async {
+    final me = db.auth.currentUser!.id;
+    try {
+      final members = await db.from('conversation_members').select('user_id')
+          .eq('conversation_id', widget.conversationId);
+      final memberIds = List<Map<String, dynamic>>.from(members)
+          .map((r) => r['user_id'].toString()).where((id) => id != me).toSet().toList();
+      if (memberIds.isEmpty) throw Exception('There are no other people in this chat.');
+      final outgoing = await db.from('follows').select('followed_user_id')
+          .eq('follower_user_id', me).inFilter('followed_user_id', memberIds);
+      final followed = List<Map<String, dynamic>>.from(outgoing)
+          .map((r) => r['followed_user_id'].toString()).toList();
+      if (followed.isEmpty) throw Exception('You can challenge mutual friends in this chat only.');
+      final incoming = await db.from('follows').select('follower_user_id')
+          .eq('followed_user_id', me).inFilter('follower_user_id', followed);
+      final friendIds = List<Map<String, dynamic>>.from(incoming)
+          .map((r) => r['follower_user_id'].toString()).toList();
+      if (friendIds.isEmpty) throw Exception('No mutual friends from this chat are available.');
+      final profiles = List<Map<String, dynamic>>.from(await db.from('profiles')
+          .select('id,username,display_name').inFilter('id', friendIds));
+      if (profiles.isEmpty) throw Exception('Friend profiles are not available right now.');
+      if (!mounted) return;
+      String friendId = friendIds.first;
+      String gameKey = 'nexora_match';
+      final send = await showDialog<bool>(context: context, builder: (ctx) =>
+        StatefulBuilder(builder: (ctx, refresh) => AlertDialog(
+          title: const Text('Challenge a friend'),
+          content: Column(mainAxisSize: MainAxisSize.min, children: [
+            DropdownButtonFormField<String>(
+              initialValue: friendId,
+              decoration: const InputDecoration(labelText: 'Friend'),
+              items: profiles.map((p) => DropdownMenuItem<String>(
+                value: p['id'].toString(),
+                child: Text((p['display_name']?.toString().trim().isNotEmpty == true)
+                  ? p['display_name'].toString() : '@${p['username']}'),
+              )).toList(),
+              onChanged: (v) => refresh(() => friendId = v ?? friendId),
+            ),
+            const SizedBox(height: 12),
+            DropdownButtonFormField<String>(
+              initialValue: gameKey,
+              decoration: const InputDecoration(labelText: 'Game'),
+              items: const [
+                DropdownMenuItem(value: 'duel', child: Text('DUEL')),
+                DropdownMenuItem(value: 'nexora_match', child: Text('NEXORA MATCH')),
+                DropdownMenuItem(value: 'blast', child: Text('BLAST')),
+                DropdownMenuItem(value: 'words', child: Text('WORDS')),
+              ],
+              onChanged: (v) => refresh(() => gameKey = v ?? gameKey),
+            ),
+          ]),
+          actions: [
+            TextButton(onPressed: () => Navigator.pop(ctx, false), child: const Text('Cancel')),
+            FilledButton(onPressed: () => Navigator.pop(ctx, true), child: const Text('Send challenge')),
+          ],
+        )));
+      if (send != true) return;
+      await db.rpc('create_game_challenge', params: {
+        'p_opponent_user_id': friendId,
+        'p_game_key': gameKey,
+        'p_conversation_id': widget.conversationId,
+      });
+      if (mounted) ScaffoldMessenger.of(context).showSnackBar(
+        const SnackBar(content: Text('Game challenge sent in this chat.')));
+    } catch (e) {
+      if (mounted) setState(() => error = e.toString());
+    }
+  }
+
+  Future<void> _respondToChatChallenge(String id, bool accept, String gameKey) async {
+    try {
+      await db.rpc('respond_game_challenge', params: {
+        'p_challenge_id': id, 'p_accept': accept,
+      });
+      if (!mounted) return;
+      setState(() {});
+      ScaffoldMessenger.of(context).showSnackBar(SnackBar(
+        content: Text(accept
+          ? (gameKey == 'duel' ? 'Challenge accepted. Play DUEL here in the chat.' : 'Challenge accepted. Open Arcade from this chat to play.')
+          : 'Challenge declined.')));
+    } catch (e) {
+      if (mounted) ScaffoldMessenger.of(context).showSnackBar(
+        SnackBar(content: Text('Unable to respond: $e')));
+    }
+  }
+
+  Future<void> _checkAndOpenChallenge(String id, String gameKey) async {
+    try {
+      final row = await db.from('game_challenges').select('status')
+          .eq('id', id).maybeSingle();
+      if (row?['status'] != 'accepted') {
+        if (mounted) ScaffoldMessenger.of(context).showSnackBar(
+          SnackBar(content: Text('Challenge status: ${row?['status'] ?? 'unavailable'}')));
+        return;
+      }
+      if (!mounted) return;
+      if (gameKey == 'duel') {
+        setState(() {});
+        return;
+      }
+      Navigator.of(context).push(MaterialPageRoute<void>(
+        builder: (_) => ArcadeScreen(initialGame: gameKey, challengeId: id)));
+    } catch (e) {
+      if (mounted) ScaffoldMessenger.of(context).showSnackBar(
+        SnackBar(content: Text('Unable to check challenge: $e')));
+    }
+  }
+
+  Widget _gameInviteMessage(Map<String, dynamic> item, bool mine) {
+    Map<String, dynamic> data = {};
+    try {
+      final decoded = jsonDecode(item['body'].toString());
+      if (decoded is Map) data = Map<String, dynamic>.from(decoded);
+    } catch (_) {}
+    final id = data['challenge_id']?.toString();
+    final isTarget = data['challenged_user_id']?.toString() == db.auth.currentUser?.id;
+    final gameKey = data['game_key']?.toString() ?? 'nexora_match';
+    final game = switch (gameKey) {
+      'duel' => 'DUEL',
+      'nexora_match' => 'NEXORA MATCH',
+      'blast' => 'BLAST',
+      'words' => 'WORDS',
+      _ => 'NEXORA game',
+    };
+    if (id == null) {
+      return const Card(child: Padding(
+        padding: EdgeInsets.all(12),
+        child: Text('This game invitation is incomplete.'),
+      ));
+    }
+    return StreamBuilder<List<Map<String, dynamic>>>(
+      stream: db.from('game_challenges').stream(primaryKey: ['id']).eq('id', id),
+      builder: (context, snapshot) {
+        if (snapshot.hasError) {
+          return Card(child: Padding(padding: const EdgeInsets.all(12),
+            child: Text('Challenge status unavailable: ${snapshot.error}')));
+        }
+        if (!snapshot.hasData) {
+          return const Card(child: Padding(padding: EdgeInsets.all(12),
+            child: Row(children: [SizedBox(width: 16,height: 16,child: CircularProgressIndicator(strokeWidth: 2)),
+              SizedBox(width: 10), Text('Loading game challenge...')])));
+        }
+        if (snapshot.data!.isEmpty) {
+          return const Card(child: Padding(padding: EdgeInsets.all(12),
+            child: Text('This challenge is no longer available.')));
+        }
+        final challenge = snapshot.data!.first;
+        final status = challenge['status'].toString();
+        final expiresAt = DateTime.tryParse(challenge['expires_at']?.toString() ?? '');
+        final expired = status == 'pending' && expiresAt != null &&
+            DateTime.now().toUtc().isAfter(expiresAt.toUtc());
+        final resolvedGame = challenge['game_key']?.toString() ?? gameKey;
+        return Card(margin: EdgeInsets.zero, child: Padding(
+          padding: const EdgeInsets.all(12),
+          child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
+            const Row(children: [Icon(Icons.sports_esports_outlined), SizedBox(width: 8),
+              Text('GAME CHALLENGE', style: TextStyle(fontWeight: FontWeight.w800))]),
+            const SizedBox(height: 6),
+            Text('$game · ${mine ? 'You sent a challenge' : 'You have been challenged'}'),
+            if (status == 'pending' && expired)
+              const Text('This challenge has expired.')
+            else if (status == 'pending' && !mine && isTarget) ...[
               const SizedBox(height: 8),
-            ],
+              Wrap(spacing: 8, children: [
+                OutlinedButton(onPressed: () => _respondToChatChallenge(id, false, resolvedGame),
+                  child: const Text('Decline')),
+                FilledButton(onPressed: () => _respondToChatChallenge(id, true, resolvedGame),
+                  child: const Text('Accept')),
+              ]),
+            ] else if (status == 'pending') ...[
+              const Text('Waiting for your friend to respond.'),
+            ] else if (status == 'accepted') ...[
+              const Text('Your challenge is accepted. Continue in Arcade.'),
+              TextButton.icon(
+                onPressed: () => _checkAndOpenChallenge(id, resolvedGame),
+                icon: const Icon(Icons.play_arrow),
+                label: const Text('Open game'),
+              ),
+            ] else
+              Text('Challenge $status.'),
+          ]),
+        ));
+      },
+    );
+  }
+
+
+  String _messageTime(dynamic value) {
+    final parsed = DateTime.tryParse(value?.toString() ?? '');
+    if (parsed == null) return '';
+    final local = parsed.toLocal();
+    final hour = (local.hour % 12 == 0 ? 12 : local.hour % 12).toString();
+    final minute = local.minute.toString().padLeft(2, '0');
+    return '$hour:$minute';
+  }
+
+  Widget _messageBubble(Map<String, dynamic> item) {
+    final mine = item['sender_user_id']?.toString() == db.auth.currentUser?.id;
+    final type = item['message_type']?.toString() ?? 'text';
+    final viewOnce = item['view_once'] == true;
+    final mediaPath = item['media_path']?.toString();
+    final body = (item['body'] ?? '').toString();
+    return Align(
+      alignment: mine ? Alignment.centerRight : Alignment.centerLeft,
+      child: GestureDetector(
+        onLongPress: () => _setReply(item),
+        child: Container(
+          constraints: BoxConstraints(maxWidth: MediaQuery.of(context).size.width * .78),
+          margin: const EdgeInsets.symmetric(horizontal: 12, vertical: 4),
+          padding: const EdgeInsets.all(11),
+          decoration: BoxDecoration(
+            color: mine ? Theme.of(context).colorScheme.primaryContainer
+                : Theme.of(context).colorScheme.surfaceContainerHighest,
+            borderRadius: BorderRadius.circular(16),
           ),
+          child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
+            if (item['reply_to_message_id'] != null)
+              const Text('Replying to a message', style: TextStyle(fontSize: 11, fontStyle: FontStyle.italic)),
+            if (type == 'game_invite')
+              _gameInviteMessage(item, mine)
+            else if (viewOnce)
+              TextButton.icon(
+                onPressed: () => _openViewOnce(item),
+                icon: const Icon(Icons.visibility_outlined),
+                label: Text(type == 'video' ? 'View video once' : 'View photo once'),
+              )
+            else if ((type == 'image' || type == 'video' || type == 'audio') &&
+                mediaPath != null && mediaPath.isNotEmpty)
+              FutureBuilder<String>(
+                future: db.storage.from('nexora-media').createSignedUrl(mediaPath, 900),
+                builder: (context, snapshot) {
+                  if (!snapshot.hasData) {
+                    return const SizedBox(width: 210, height: 110,
+                      child: Center(child: CircularProgressIndicator(strokeWidth: 2)));
+                  }
+                  if (type == 'audio') return VoiceNotePlayer(url: snapshot.data!);
+                  if (type == 'video') return ChatVideoPlayer(url: snapshot.data!);
+                  return ClipRRect(
+                    borderRadius: BorderRadius.circular(10),
+                    child: Image.network(snapshot.data!, width: 220, fit: BoxFit.cover,
+                      errorBuilder: (_, __, ___) => const Text('Photo unavailable')),
+                  );
+                },
+              )
+            else
+              Text(body, style: const TextStyle(fontSize: 15)),
+            const SizedBox(height: 3),
+            Row(mainAxisSize: MainAxisSize.min, children: [
+              Text(_messageTime(item['created_at']), style: Theme.of(context).textTheme.labelSmall),
+              PopupMenuButton<String>(
+                tooltip: 'Message actions',
+                padding: EdgeInsets.zero,
+                onSelected: (value) {
+                  if (value == 'reply') _setReply(item);
+                  if (value == 'love') reactToMessage(item, 'love');
+                  if (value == 'like') reactToMessage(item, 'like');
+                  if (value == 'edit') editMessage(item);
+                  if (value == 'delete') deleteMessage(item);
+                },
+                itemBuilder: (_) => [
+                  const PopupMenuItem(value: 'reply', child: Text('Reply')),
+                  const PopupMenuItem(value: 'like', child: Text('Like')),
+                  const PopupMenuItem(value: 'love', child: Text('Love')),
+                  if (mine && type == 'text') const PopupMenuItem(value: 'edit', child: Text('Edit')),
+                  if (mine) const PopupMenuItem(value: 'delete', child: Text('Delete')),
+                ],
+                child: const Padding(padding: EdgeInsets.only(left: 8),
+                  child: Icon(Icons.more_horiz, size: 16)),
+              ),
+            ]),
+          ]),
         ),
       ),
     );
   }
 
-  Future<void> sendAttachment() async {
-    if (sending) return;
-    String? uploadedPath;
-    setState(() { sending = true; error = null; });
-    try {
-      final picked = await ImagePicker().pickMedia();
-      if (picked == null) return;
-      final bytes = await picked.readAsBytes();
-      if (bytes.isEmpty || bytes.length > 50 * 1024 * 1024) {
-        throw Exception('Choose a non-empty image or video smaller than 50 MB.');
-      }
-      final userId = db.auth.currentUser!.id;
-      final name = picked.name;
-      final ext = name.contains('.') ? name.split('.').last.toLowerCase() : 'jpg';
-      final isVideo = ['mp4', 'mov', 'm4v', 'webm', '3gp'].contains(ext);
-      final mime = switch (ext) {
-        'mov' => 'video/quicktime',
-        'webm' when isVideo => 'video/webm',
-        'webm' => 'audio/webm',
-        '3gp' => 'video/3gpp',
-        'm4v' || 'mp4' => 'video/mp4',
-        'm4a' => 'audio/mp4',
-        'aac' => 'audio/aac',
-        'wav' => 'audio/wav',
-        'heic' => 'image/heic',
-        'heif' => 'image/heif',
-        'gif' => 'image/gif',
-        'png' => 'image/png',
-        'webp' => 'image/webp',
-        _ => isVideo ? 'video/mp4' : 'image/jpeg',
-      };
-      final path = '$userId/chat/${widget.conversationId}/${DateTime.now().microsecondsSinceEpoch}.$ext';
-      uploadedPath = path;
-      await db.storage.from('nexora-media').uploadBinary(
-        path, bytes, fileOptions: FileOptions(contentType: mime, upsert: false),
-      );
-      await db.from('messages').insert({
-        'conversation_id': widget.conversationId,
-        'sender_user_id': userId,
-        'message_type': isVideo ? 'video' : 'image',
-        'body': isVideo ? 'Video attachment' : 'Photo attachment',
-        'media_path': path,
-        'view_once': _viewOnceAttachment,
-      });
-      if (mounted) setState(() => _viewOnceAttachment = false);
-    } catch (e) {
-      if (uploadedPath != null) {
-        try { await db.storage.from('nexora-media').remove([uploadedPath]); } catch (_) {}
-      }
-      if (mounted) setState(() => error = e.toString());
-    } finally {
-      if (mounted) setState(() => sending = false);
-    }
-  }
-
-  Future<void> send() async {
-    final text = message.text.trim();
-    if (text.isEmpty || sending) return;
-    setState(() { sending = true; error = null; });
-    try {
-      await db.from('messages').insert({
-        'conversation_id': widget.conversationId,
-        'sender_user_id': db.auth.currentUser!.id,
-        'message_type': 'text',
-        'body': text,
-        if (_replyTo != null) 'reply_to_message_id': _replyTo!['id'],
-      });
-      message.clear();
-      if (mounted) setState(() => _replyTo = null);
-    } catch (e) {
-      if (mounted) setState(() { error = e.toString(); });
-    } finally {
-      if (mounted) setState(() { sending = false; });
-    }
-  }
-
   @override
   Widget build(BuildContext context) {
-    final stream = db.from('messages').stream(primaryKey: ['id'])
-      .eq('conversation_id', widget.conversationId).order('created_at');
     return Scaffold(
       appBar: AppBar(
         title: Text(widget.title),
         actions: [
-          IconButton(
-            tooltip: 'Conversation members',
-            onPressed: showMembers,
-            icon: const Icon(Icons.group_outlined),
-          ),
+          IconButton(tooltip: 'Challenge a friend', onPressed: _startChatGameChallenge,
+            icon: const Icon(Icons.sports_esports_outlined)),
+          IconButton(tooltip: 'Conversation members', onPressed: showMembers,
+            icon: const Icon(Icons.group_outlined)),
         ],
       ),
       body: Column(children: [
-        Expanded(child: StreamBuilder<List<Map<String, dynamic>>>(
-          stream: stream,
-          builder: (context, snapshot) {
-            if (snapshot.hasError) return Center(child: Text('Unable to load messages: ${snapshot.error}'));
-            if (!snapshot.hasData) return const Center(child: CircularProgressIndicator());
-            final items = snapshot.data!;
-            unawaited(markMessagesRead(items));
-            if (items.isEmpty) return const Center(child: Text('Start the conversation.'));
-            return ListView.builder(padding: const EdgeInsets.all(16), itemCount: items.length,
-              itemBuilder: (context, index) {
-                final item = items[index];
-                final mine = item['sender_user_id'] == db.auth.currentUser!.id;
-                return Align(alignment: mine ? Alignment.centerRight : Alignment.centerLeft,
-                  child: GestureDetector(
-                    onLongPress: () => showModalBottomSheet<void>(
-                      context: context,
-                      builder: (ctx) => SafeArea(child: Wrap(children: [
-                        Padding(padding: const EdgeInsets.fromLTRB(16, 16, 16, 8), child: Wrap(spacing: 18, children: ['like','love','laugh','wow','sad','celebrate'].map((reaction) => InkWell(onTap: () { Navigator.pop(ctx); reactToMessage(item, reaction); }, child: Padding(padding: const EdgeInsets.all(6), child: Text(const {'like':'👍','love':'❤️','laugh':'😂','wow':'😮','sad':'😢','celebrate':'🎉'}[reaction]!, style: const TextStyle(fontSize: 26))))).toList())),
-                        ListTile(
-                          leading: const Icon(Icons.reply_outlined),
-                          title: const Text('Reply'),
-                          onTap: () { Navigator.pop(ctx); _setReply(item); },
-                        ),
-                        if (mine && item['media_path'] == null)
-                          ListTile(
-                            leading: const Icon(Icons.edit_outlined),
-                            title: const Text('Edit message'),
-                            onTap: () { Navigator.pop(ctx); editMessage(item); },
-                          ),
-                        if (mine)
-                          ListTile(
-                            leading: const Icon(Icons.delete_outline),
-                            title: const Text('Delete message'),
-                            onTap: () { Navigator.pop(ctx); deleteMessage(item); },
-                          ),
-                        if (!mine)
-                          ListTile(
-                            leading: const Icon(Icons.flag_outlined),
-                            title: const Text('Report message'),
-                            onTap: () {
-                              Navigator.pop(ctx);
-                              reportNexoraContent(
-                                context,
-                                targetType: 'message',
-                                targetId: item['id'].toString(),
-                              );
-                            },
-                          ),
-                      ])),
-                    ),
-                    child: Container(margin: const EdgeInsets.only(bottom: 10), padding: const EdgeInsets.all(12),
-                    constraints: const BoxConstraints(maxWidth: 300),
-                    decoration: BoxDecoration(color: mine ? const Color(0xFF332A1C) : const Color(0xFF171717),
-                      borderRadius: BorderRadius.circular(16)),
-                    child: Column(crossAxisAlignment: CrossAxisAlignment.end, mainAxisSize: MainAxisSize.min, children: [
-                      if (item['view_once'] == true)
-                        TextButton.icon(
-                          onPressed: mine ? null : () => _openViewOnce(item),
-                          icon: const Icon(Icons.visibility_off_outlined),
-                          label: Text(mine ? 'View-once media sent' : 'Open view-once media'),
-                        )
-                      else if (item['media_path'] != null)
-                        FutureBuilder<String>(
-                          future: db.storage.from('nexora-media').createSignedUrl(item['media_path'].toString(), 900),
-                          builder: (context, mediaSnapshot) {
-                            if (!mediaSnapshot.hasData) {
-                              return const Padding(
-                                padding: EdgeInsets.all(6),
-                                child: SizedBox(width: 18, height: 18,
-                                  child: CircularProgressIndicator(strokeWidth: 2)),
-                              );
-                            }
-                            final mediaUrl = mediaSnapshot.data!;
-                            final type = item['message_type'];
-                            if (type == 'audio') {
-                              return VoiceNotePlayer(url: mediaUrl);
-                            }
-                            if (type == 'video') {
-                              return ChatVideoPlayer(url: mediaUrl);
-                            }
-                            return ClipRRect(
-                              borderRadius: BorderRadius.circular(10),
-                              child: Image.network(
-                                mediaUrl,
-                                width: 220,
-                                height: 180,
-                                fit: BoxFit.cover,
-                                errorBuilder: (_, __, ___) => const Padding(
-                                  padding: EdgeInsets.all(8),
-                                  child: Text('Image unavailable'),
-                                ),
-                              ),
-                            );
-                          },
-                        )
-                      else
-                        Text((item['body'] ?? '').toString()),
-                      if (item['edited_at'] != null)
-                        Text('Edited', style: TextStyle(fontSize: 11, color: Theme.of(context).colorScheme.onSurfaceVariant, fontWeight: FontWeight.w600)),
-                      FutureBuilder<List<Map<String, dynamic>>>(future: db.from('message_reactions').select('reaction').eq('message_id', item['id'].toString()), builder: (_, snap) {
-                        if (!snap.hasData || snap.data!.isEmpty) return const SizedBox.shrink();
-                        final counts = <String,int>{}; for (final row in snap.data!) { final key=row['reaction'].toString(); counts[key]=(counts[key]??0)+1; }
-                        const glyphs={'like':'👍','love':'❤️','laugh':'😂','wow':'😮','sad':'😢','celebrate':'🎉'};
-                        return Padding(padding: const EdgeInsets.only(top: 6), child: Wrap(spacing: 4, children: counts.entries.map((e) => Chip(visualDensity: VisualDensity.compact, label: Text('${glyphs[e.key]??'👍'} ${e.value}', style: const TextStyle(fontSize: 11)))).toList()));
-                      }),
-                      if (mine) FutureBuilder<List<Map<String, dynamic>>>(future: db.from('message_receipts').select('read_at').eq('message_id', item['id'].toString()).not('read_at','is',null), builder: (_, snap) => Padding(padding: const EdgeInsets.only(top: 4), child: Text(snap.hasData && snap.data!.isNotEmpty ? 'Seen' : 'Sent', style: TextStyle(fontSize: 10, color: Theme.of(context).colorScheme.onSurfaceVariant, fontWeight: FontWeight.w600)))), 
-                    ]))),
-                );
-              });
-          })),
-        if (error != null) Padding(padding: const EdgeInsets.symmetric(horizontal: 12), child: Text(error!, style: const TextStyle(color: Colors.redAccent))),
+        if (error != null)
+          MaterialBanner(
+            content: Text(error!),
+            actions: [TextButton(onPressed: () => setState(() => error = null), child: const Text('Dismiss'))],
+          ),
+        Expanded(
+          child: StreamBuilder<List<Map<String, dynamic>>>(
+            stream: _messageStream,
+            builder: (context, snapshot) {
+              if (snapshot.hasError) return Center(child: Text('Unable to load messages: ${snapshot.error}'));
+              if (!snapshot.hasData) return const Center(child: CircularProgressIndicator());
+              final latest = List<Map<String, dynamic>>.from(snapshot.data!);
+              final ids = latest.map((row) => row['id'].toString()).toSet();
+              final items = <Map<String, dynamic>>[
+                ...latest,
+                ..._olderMessages.where((row) => !ids.contains(row['id'].toString())),
+              ]..sort((a, b) => DateTime.parse(b['created_at'].toString())
+                  .compareTo(DateTime.parse(a['created_at'].toString())));
+              if (latest.isNotEmpty) {
+                WidgetsBinding.instance.addPostFrameCallback((_) {
+                  if (mounted) unawaited(markMessagesRead(latest));
+                });
+              }
+              if (items.isEmpty) return const Center(child: Text('No messages yet. Start the conversation.'));
+              return ListView.builder(
+                reverse: true,
+                padding: const EdgeInsets.symmetric(vertical: 10),
+                itemCount: items.length + (_hasMoreHistory ? 1 : 0),
+                itemBuilder: (context, index) {
+                  if (_hasMoreHistory && index == items.length) {
+                    return Center(child: TextButton(
+                      onPressed: _loadingOlderMessages ? null : () => loadOlderMessages(latest),
+                      child: Text(_loadingOlderMessages ? 'Loading older messages…' : 'Load older messages'),
+                    ));
+                  }
+                  return _messageBubble(items[index]);
+                },
+              );
+            },
+          ),
+        ),
         if (_replyTo != null)
-          Padding(padding: const EdgeInsets.fromLTRB(12, 4, 12, 0), child: Row(children: [
-            const Icon(Icons.reply, size: 18), const SizedBox(width: 8),
-            Expanded(child: Text('Replying to: ${(_replyTo!['body'] ?? _replyTo!['message_type'] ?? 'message').toString()}', maxLines: 1, overflow: TextOverflow.ellipsis)),
-            IconButton(tooltip: 'Cancel reply', onPressed: () => setState(() => _replyTo = null), icon: const Icon(Icons.close, size: 18)),
-          ])),
-        if (recording)
-          const Padding(
-            padding: EdgeInsets.fromLTRB(16, 4, 16, 0),
+          Container(
+            padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 7),
+            color: Theme.of(context).colorScheme.surfaceContainerHighest,
             child: Row(children: [
-              Icon(Icons.fiber_manual_record, color: Colors.redAccent, size: 12),
-              SizedBox(width: 8),
-              Text('Recording voice note · tap stop to send'),
+              const Icon(Icons.reply, size: 18),
+              const SizedBox(width: 8),
+              const Expanded(child: Text('Replying to selected message')),
+              IconButton(onPressed: () => setState(() => _replyTo = null),
+                icon: const Icon(Icons.close, size: 18)),
             ]),
           ),
-        if (sending)
-          const Padding(
-            padding: EdgeInsets.fromLTRB(12, 4, 12, 0),
-            child: LinearProgressIndicator(minHeight: 2),
+        SafeArea(
+          top: false,
+          child: Padding(
+            padding: const EdgeInsets.fromLTRB(10, 6, 10, 8),
+            child: Row(crossAxisAlignment: CrossAxisAlignment.end, children: [
+              IconButton(tooltip: 'Attachments', onPressed: sending ? null : _showAttachmentMenu,
+                icon: const Icon(Icons.add_circle_outline)),
+              Expanded(child: NexoraInputField(
+                controller: message,
+                minLines: 1,
+                maxLines: 5,
+                decoration: const InputDecoration(
+                  hintText: 'Message…',
+                  border: OutlineInputBorder(),
+                  contentPadding: EdgeInsets.symmetric(horizontal: 14, vertical: 11),
+                ),
+              )),
+              const SizedBox(width: 4),
+              IconButton(
+                tooltip: recording ? 'Stop and send voice note' : 'Record voice note',
+                onPressed: sending ? null : (recording ? stopVoiceNote : startVoiceNote),
+                icon: Icon(recording ? Icons.stop_circle_outlined : Icons.mic_none,
+                  color: recording ? Colors.redAccent : null),
+              ),
+              IconButton.filled(
+                tooltip: 'Send message',
+                onPressed: sending ? null : send,
+                icon: sending
+                  ? const SizedBox(width: 18, height: 18, child: CircularProgressIndicator(strokeWidth: 2))
+                  : const Icon(Icons.send),
+              ),
+            ]),
           ),
-        SafeArea(top: false, child: Padding(padding: const EdgeInsets.fromLTRB(12, 8, 12, 12),
-          child: Row(children: [
-            IconButton.filledTonal(
-              tooltip: 'Add photo or video',
-              onPressed: sending ? null : _showAttachmentMenu,
-              icon: const Icon(Icons.add),
-            ),
-            const SizedBox(width: 6),
-            Expanded(child: TextField(
-              controller: message,
-              readOnly: _useNexoraKeyboard,
-              onTap: _useNexoraKeyboard ? () => setState(() => _showNexoraKeyboard = true) : null,
-              minLines: 1,
-              maxLines: 4,
-              decoration: const InputDecoration(hintText: 'Write a message', border: OutlineInputBorder()),
-            )),
-            const SizedBox(width: 6),
-            IconButton(
-              tooltip: recording ? 'Stop and send voice note' : 'Record voice note',
-              onPressed: sending ? null : (recording ? stopVoiceNote : startVoiceNote),
-              icon: Icon(recording ? Icons.stop_circle_outlined : Icons.mic_none_outlined,
-                color: recording ? Colors.redAccent : null),
-            ),
-            const SizedBox(width: 4),
-            IconButton.filled(onPressed: sending ? null : send, icon: const Icon(Icons.send)),
-          ]))),
-        if (_useNexoraKeyboard && _showNexoraKeyboard)
-          NexoraKeyboard(controller: message, onDone: () => setState(() => _showNexoraKeyboard = false)),
+        ),
       ]),
     );
   }
 }
-
 
 class ChatVideoPlayer extends StatefulWidget {
   const ChatVideoPlayer({super.key, required this.url});
@@ -2057,12 +2398,6 @@ class ChatVideoPlayer extends StatefulWidget {
 class _ChatVideoPlayerState extends State<ChatVideoPlayer> {
   VideoPlayerController? _controller;
   String? _error;
-  bool _isPlaying = false;
-
-  void _syncPlaybackState() {
-    final next = _controller?.value.isPlaying ?? false;
-    if (mounted && next != _isPlaying) setState(() => _isPlaying = next);
-  }
 
   @override
   void initState() {
@@ -2078,8 +2413,8 @@ class _ChatVideoPlayerState extends State<ChatVideoPlayer> {
 
   Future<void> _load() async {
     final previous = _controller;
-    previous?.removeListener(_syncPlaybackState);
     _controller = null;
+    previous?.removeListener(_syncPlaybackState);
     await previous?.dispose();
     try {
       final next = VideoPlayerController.networkUrl(Uri.parse(widget.url));
@@ -2091,12 +2426,15 @@ class _ChatVideoPlayerState extends State<ChatVideoPlayer> {
       next.addListener(_syncPlaybackState);
       setState(() {
         _controller = next;
-        _isPlaying = next.value.isPlaying;
         _error = null;
       });
     } catch (_) {
       if (mounted) setState(() => _error = 'Video preview unavailable');
     }
+  }
+
+  void _syncPlaybackState() {
+    if (mounted) setState(() {});
   }
 
   @override
@@ -2110,50 +2448,30 @@ class _ChatVideoPlayerState extends State<ChatVideoPlayer> {
   Widget build(BuildContext context) {
     final controller = _controller;
     if (_error != null) {
-      return SizedBox(
-        width: 220,
-        height: 120,
-        child: Center(child: Text(_error!, style: Theme.of(context).textTheme.bodySmall)),
-      );
+      return Center(child: Text(_error!, style: const TextStyle(color: Colors.white)));
     }
     if (controller == null || !controller.value.isInitialized) {
-      return const SizedBox(
-        width: 220,
-        height: 140,
-        child: Center(child: CircularProgressIndicator(strokeWidth: 2)),
-      );
+      return const Center(child: CircularProgressIndicator());
     }
     final ratio = controller.value.aspectRatio > 0 ? controller.value.aspectRatio : 16 / 9;
-    return ConstrainedBox(
-      constraints: const BoxConstraints(maxWidth: 260, maxHeight: 260),
-      child: AspectRatio(
-        aspectRatio: ratio,
-        child: ClipRRect(
-          borderRadius: BorderRadius.circular(10),
+    return Center(
+      child: ConstrainedBox(
+        constraints: const BoxConstraints(maxWidth: 900, maxHeight: 900),
+        child: AspectRatio(
+          aspectRatio: ratio,
           child: Stack(fit: StackFit.expand, children: [
             VideoPlayer(controller),
-            ColoredBox(
-              color: controller.value.isPlaying ? Colors.transparent : Colors.black26,
-              child: Center(
-                child: IconButton.filled(
-                  tooltip: controller.value.isPlaying ? 'Pause video' : 'Play video',
-                  onPressed: () => setState(() {
-                    controller.value.isPlaying ? controller.pause() : controller.play();
-                  }),
-                  icon: Icon(
-                    controller.value.isPlaying ? Icons.pause : Icons.play_arrow,
-                    size: 30,
-                  ),
-                ),
+            Center(
+              child: IconButton.filled(
+                tooltip: controller.value.isPlaying ? 'Pause video' : 'Play video',
+                onPressed: () => controller.value.isPlaying ? controller.pause() : controller.play(),
+                icon: Icon(controller.value.isPlaying ? Icons.pause : Icons.play_arrow, size: 36),
               ),
             ),
             Positioned(
-              left: 8,
-              right: 8,
-              bottom: 6,
+              left: 12, right: 12, bottom: 8,
               child: VideoProgressIndicator(
-                controller,
-                allowScrubbing: true,
+                controller, allowScrubbing: true,
                 colors: const VideoProgressColors(
                   playedColor: Colors.white,
                   bufferedColor: Colors.white38,
@@ -2369,7 +2687,7 @@ class _PostCommentsScreenState extends State<PostCommentsScreen> {
         })),
       if (error != null) Padding(padding: const EdgeInsets.all(8), child: Text(error!, style: const TextStyle(color: Colors.redAccent))),
       SafeArea(top: false, child: Padding(padding: const EdgeInsets.all(12), child: Row(children: [
-        Expanded(child: TextField(controller: input, decoration: const InputDecoration(hintText: 'Write a comment', border: OutlineInputBorder()))),
+        Expanded(child: NexoraInputField(controller: input, decoration: const InputDecoration(hintText: 'Write a comment', border: OutlineInputBorder()))),
         const SizedBox(width: 8),
         IconButton.filled(onPressed: sending ? null : send, icon: const Icon(Icons.send)),
       ]))),

@@ -1,4 +1,5 @@
 import 'package:material_ui/material_ui.dart';
+import 'nexora_keyboard.dart';
 import 'package:supabase_flutter/supabase_flutter.dart';
 
 class IdentityScreen extends StatefulWidget {
@@ -79,7 +80,7 @@ class _IdentityScreenState extends State<IdentityScreen> {
       if (!hasBusiness) ...[
         const Text('Create Business Profile', style: TextStyle(fontSize: 18, fontWeight: FontWeight.w700)),
         const SizedBox(height: 10),
-        TextField(controller: businessName, decoration: const InputDecoration(labelText: 'Business display name', border: OutlineInputBorder())),
+        NexoraInputField(controller: businessName, decoration: const InputDecoration(labelText: 'Business display name', border: OutlineInputBorder())),
         const SizedBox(height: 10),
         FilledButton(onPressed: createBusiness, child: const Text('Create and switch')),
       ] else

@@ -3,6 +3,7 @@ import 'package:material_ui/material_ui.dart';
 import 'package:supabase_flutter/supabase_flutter.dart';
 import 'auth/auth_gate.dart';
 import 'theme/nexora_theme_controller.dart';
+import 'home/nexora_keyboard.dart';
 
 Future<void> main() async {
   WidgetsFlutterBinding.ensureInitialized();
@@ -88,23 +89,63 @@ class _NexoraAppState extends State<NexoraApp> {
         theme: NexoraThemeController.instance.themeData,
         builder: (context, child) {
         final wallpaper = NexoraThemeController.instance.wallpaperBytes;
-        if (wallpaper == null) return child ?? const SizedBox.shrink();
         final light = NexoraThemeController.instance.isLightAppearance;
         return DecoratedBox(
           decoration: BoxDecoration(
-            color: light ? const Color(0xFFF4F2EE) : Colors.black,
-            image: DecorationImage(
-              image: MemoryImage(wallpaper),
-              fit: BoxFit.cover,
-              colorFilter: ColorFilter.mode(
-                light
-                    ? Colors.white.withValues(alpha: 0.78)
-                    : Colors.black.withValues(alpha: 0.56),
-                BlendMode.srcOver,
-              ),
-            ),
+            color: wallpaper == null
+                ? Colors.transparent
+                : (light ? const Color(0xFFF4F2EE) : Colors.black),
+            image: wallpaper == null
+                ? null
+                : DecorationImage(
+                    image: MemoryImage(wallpaper),
+                    fit: BoxFit.cover,
+                    colorFilter: ColorFilter.mode(
+                      light
+                          ? Colors.white.withValues(alpha: 0.78)
+                          : Colors.black.withValues(alpha: 0.56),
+                      BlendMode.srcOver,
+                    ),
+                  ),
           ),
-          child: child ?? const SizedBox.shrink(),
+          child: ValueListenableBuilder<NexoraKeyboardTarget?>(
+            valueListenable: NexoraKeyboardManager.active,
+            builder: (context, keyboardTarget, _) {
+              final media = MediaQuery.of(context);
+              final insets = media.viewInsets;
+              final adjustedInsets = keyboardTarget == null
+                  ? insets
+                  : EdgeInsets.fromLTRB(
+                      insets.left,
+                      insets.top,
+                      insets.right,
+                      NexoraKeyboardManager.keyboardHeight,
+                    );
+              return Stack(
+                fit: StackFit.expand,
+                children: [
+                  MediaQuery(
+                    data: media.copyWith(viewInsets: adjustedInsets),
+                    child: child ?? const SizedBox.shrink(),
+                  ),
+                  if (!showLaunch)
+                    Positioned.fill(
+                      child: IgnorePointer(
+                        child: DecoratedBox(
+                          decoration: BoxDecoration(
+                            border: Border.all(
+                              color: const Color(0xFFC9A96E),
+                              width: 1.25,
+                            ),
+                          ),
+                        ),
+                      ),
+                    ),
+                  const NexoraKeyboardOverlay(),
+                ],
+              );
+            },
+          ),
         );
       },
       home: AnimatedSwitcher(

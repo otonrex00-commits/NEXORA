@@ -3,6 +3,8 @@ import 'package:supabase_flutter/supabase_flutter.dart';
 import 'public_profile_screen.dart';
 import 'profile_privacy_screen.dart';
 import 'message_requests_screen.dart';
+import 'destination_screen.dart';
+import 'arcade_screen.dart';
 
 class NotificationScreen extends StatefulWidget {
   const NotificationScreen({super.key});
@@ -44,6 +46,36 @@ class _NotificationScreenState extends State<NotificationScreen> {
         builder: (_) => const ProfilePrivacyScreen()));
       return;
     }
+    if (type == 'game_challenge') {
+      final challengeId = item['entity_id']?.toString();
+      if (challengeId == null || challengeId.isEmpty) return;
+      try {
+        final challenge = await Supabase.instance.client.from('game_challenges')
+          .select('conversation_id,game_key').eq('id', challengeId).maybeSingle();
+        if (!mounted || challenge == null) return;
+        final conversationId = challenge['conversation_id']?.toString();
+        final gameKey = challenge['game_key']?.toString() ?? 'nexora_match';
+        if (conversationId != null && conversationId.isNotEmpty) {
+          final conversation = await Supabase.instance.client.from('conversations')
+            .select('title').eq('id', conversationId).maybeSingle();
+          if (!mounted) return;
+          await Navigator.of(context).push(MaterialPageRoute<void>(
+            builder: (_) => ConversationScreen(
+              conversationId: conversationId,
+              title: conversation?['title']?.toString() ?? 'Conversation',
+            ),
+          ));
+        } else {
+          await Navigator.of(context).push(MaterialPageRoute<void>(
+            builder: (_) => ArcadeScreen(initialGame: gameKey, challengeId: challengeId),
+          ));
+        }
+      } catch (e) {
+        if (mounted) setState(() => error = 'Unable to open game invitation: $e');
+      }
+      return;
+    }
+
     final actor = item['actor_user_id']?.toString();
     if (actor != null && actor.isNotEmpty) {
       await Navigator.of(context).push(MaterialPageRoute<void>(
