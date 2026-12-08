@@ -242,7 +242,7 @@ class _ShortsScreenState extends State<ShortsScreen> {
       if (!mounted) return;
       try {
         final row = await db.from('short_video_items')
-            .select('id,status,processing_error')
+            .select('id,owner_user_id,caption,created_at,status,mux_playback_id,thumbnail_path,processing_error,media_assets!short_video_items_media_asset_id_fkey(storage_path)')
             .eq('id', shortId)
             .maybeSingle();
         if (row == null) {
@@ -260,8 +260,7 @@ class _ShortsScreenState extends State<ShortsScreen> {
                 body: Stack(children: [
                   Positioned.fill(child: _ShortVideoPage(
                     key: ValueKey(shortId),
-                    item: {'id': shortId, 'owner_user_id': db.auth.currentUser!.id,
-                      'caption': caption.text.trim(), 'status': 'ready'},
+                    item: Map<String, dynamic>.from(row),
                   )),
                   Positioned(left: 8, top: 8, child: SafeArea(child: IconButton(
                     tooltip: 'Close video',
