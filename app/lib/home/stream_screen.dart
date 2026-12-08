@@ -7,6 +7,7 @@ import 'creator_verification_screen.dart';
 import '../services/mux_upload_service.dart';
 import '../services/video_edit_service.dart';
 import 'video_watch_screen.dart';
+import 'shorts_screen.dart' show nexoraActiveVideoUpload;
 
 class StreamScreen extends StatefulWidget {
   const StreamScreen({super.key});
@@ -98,6 +99,7 @@ class _StreamScreenState extends State<StreamScreen> {
       if (db.auth.currentSession == null) throw Exception('Your session expired. Sign in again.');
       final fileSize = await file.length();
       if (mounted) setState(() { uploadFileName = file.name; uploadStage = 'Preparing secure upload'; uploadProgress = 0; });
+      nexoraActiveVideoUpload.value = {'fileName': file.name, 'progress': 0.0, 'stage': 'Preparing secure upload'};
       final response = await db.functions.invoke('nexora-video-upload',
         body: {'title': name, 'fileSize': fileSize, 'fileName': file.name});
       if (response.status != 200 || response.data is! Map || response.data['uploadURL'] == null) {
@@ -133,16 +135,19 @@ class _StreamScreenState extends State<StreamScreen> {
             uploadProgress = total > 0 ? (sent / total).clamp(0.0, 1.0) : 0;
             uploadStage = uploadProgress >= 1 ? 'Upload complete · processing video' : 'Uploading video';
           });
+          nexoraActiveVideoUpload.value = {'fileName': file.name, 'progress': total > 0 ? (sent / total).clamp(0.0, 1.0) : 0.0, 'stage': uploadProgress >= 1 ? 'Upload complete · processing video' : 'Uploading video'};
         },
       );
-      if (mounted) setState(() { uploadProgress = 1; uploadStage = 'Upload complete · waiting for video processing'; });
+      if (mounted) setState(() { uploadProgress = 1; uploadStage = 'Upload complete · processing video'; busy = false; });
+      nexoraActiveVideoUpload.value = {'fileName': file.name, 'progress': 1.0, 'stage': 'Upload complete · processing video'};
       title.clear(); description.clear();
       await load();
       if (mounted) {
         ScaffoldMessenger.of(context).showSnackBar(
-          const SnackBar(content: Text('Upload complete. Mux is processing your video. It will enter NEXORA moderation after processing.')),
+          const SnackBar(content: Text('Upload received. Mux is processing your video. It will open automatically when ready for playback.')),
         );
       }
+      await _waitForVideoReadyAndPlay(videoId, file.name);
     } catch (e) {
       if (videoId != null) {
         try {
@@ -151,9 +156,50 @@ class _StreamScreenState extends State<StreamScreen> {
         } catch (_) {}
       }
       if (mounted) setState(() { error = e.toString(); uploadStage = 'Upload failed'; });
+      nexoraActiveVideoUpload.value = {'fileName': uploadFileName ?? 'Video upload', 'progress': uploadProgress, 'stage': 'Upload failed'};
     } finally {
       if (mounted) setState(() => busy = false);
     }
+  }
+
+  Future<void> _waitForVideoReadyAndPlay(String? videoId, String fileName) async {
+    if (videoId == null) return;
+    for (var attempt = 0; attempt < 120; attempt++) {
+      await Future<void>.delayed(const Duration(seconds: 5));
+      if (!mounted) return;
+      try {
+        final row = await db.from('video_library_items')
+            .select('id,status,processing_error')
+            .eq('id', videoId)
+            .maybeSingle();
+        final status = row?['status']?.toString();
+        if (status == 'ready') {
+          if (mounted) {
+            setState(() => uploadStage = 'Ready · opening your video');
+            nexoraActiveVideoUpload.value = {'fileName': fileName, 'progress': 1.0, 'stage': 'Ready · opening your video'};
+            await load();
+            await Navigator.of(context).push(MaterialPageRoute<void>(
+              builder: (_) => VideoWatchScreen(videoId: videoId),
+            ));
+          }
+          return;
+        }
+        if (status == 'failed' || status == 'rejected') {
+          if (mounted) setState(() => uploadStage = status == 'rejected'
+              ? 'Processing complete · review required' : 'Processing failed');
+          nexoraActiveVideoUpload.value = {'fileName': fileName, 'progress': 1.0, 'stage': status == 'rejected'
+              ? 'Processing complete · review required' : 'Processing failed'};
+          await load();
+          return;
+        }
+        nexoraActiveVideoUpload.value = {'fileName': fileName, 'progress': 1.0, 'stage': 'Processing video · checking status'};
+      } catch (e) {
+        debugPrint('Unable to refresh video processing status: $e');
+      }
+    }
+    if (mounted) setState(() => uploadStage = 'Still processing · check your video library shortly');
+    nexoraActiveVideoUpload.value = {'fileName': fileName, 'progress': 1.0, 'stage': 'Still processing · check your video library shortly'};
+    if (mounted) await load();
   }
 
   @override
