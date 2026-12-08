@@ -106,14 +106,14 @@ async function signPlaybackToken(playbackId: string): Promise<string> {
   let pkcs1Pem = false;
   if (keyText.includes("-----BEGIN")) {
     pkcs1Pem = keyText.includes("-----BEGIN RSA PRIVATE KEY-----");
-    const body = keyText.replace(/-----BEGIN [^-]+-----|-----END [^-]+-----|\\s/g, "");
+    const body = keyText.replace(/-----BEGIN [^-]+-----|-----END [^-]+-----|\s/g, "");
     keyBytes = decodeBase64Bytes(body);
   } else {
     const decoded = decodeBase64Bytes(keyText);
     const decodedText = new TextDecoder().decode(decoded);
     if (decodedText.includes("-----BEGIN")) {
       pkcs1Pem = decodedText.includes("-----BEGIN RSA PRIVATE KEY-----");
-      const body = decodedText.replace(/-----BEGIN [^-]+-----|-----END [^-]+-----|\\s/g, "");
+      const body = decodedText.replace(/-----BEGIN [^-]+-----|-----END [^-]+-----|\s/g, "");
       keyBytes = decodeBase64Bytes(body);
     } else {
       keyBytes = decoded;
