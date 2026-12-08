@@ -93,105 +93,77 @@ void main() {
     await controller.setLightMode(false);
   });
 
-  testWidgets('mobile sign-in opens the NEXORA keyboard and accepts input', (tester) async {
+  testWidgets('mobile sign-in uses the native keyboard and accepts input', (tester) async {
     debugDefaultTargetPlatformOverride = TargetPlatform.android;
     addTearDown(() => debugDefaultTargetPlatformOverride = null);
 
-    await tester.pumpWidget(const MaterialApp(
-      home: Stack(
-        fit: StackFit.expand,
-        children: [
-          PhoneAuthScreen(),
-          NexoraKeyboardOverlay(),
-        ],
-      ),
-    ));
-    await tester.tap(find.byType(TextField).first);
+    await tester.pumpWidget(const MaterialApp(home: PhoneAuthScreen()));
+    final fieldFinder = find.byType(TextField).first;
+    await tester.tap(fieldFinder);
     await tester.pumpAndSettle();
 
-    expect(find.byType(NexoraKeyboard), findsOneWidget);
-    await tester.tap(find.text('q').last);
+    final identifierField = tester.widget<TextField>(fieldFinder);
+    expect(identifierField.readOnly, isFalse);
+    expect(find.byType(NexoraKeyboard), findsNothing);
+    await tester.enterText(fieldFinder, 'Rex Oton');
     await tester.pump();
 
-    final identifierField = tester.widget<TextField>(find.byType(TextField).first);
-    expect(identifierField.controller?.text, 'Q');
+    expect(identifierField.controller?.text, 'Rex Oton');
   });
 
-  testWidgets('shared mobile keyboard handles all form fields and respects max length', (tester) async {
+  testWidgets('mobile input uses native keyboard and enforces max length', (tester) async {
     debugDefaultTargetPlatformOverride = TargetPlatform.android;
-    addTearDown(() {
-      debugDefaultTargetPlatformOverride = null;
-      NexoraKeyboardManager.hide();
-    });
+    addTearDown(() => debugDefaultTargetPlatformOverride = null);
     final controller = TextEditingController();
 
     await tester.pumpWidget(MaterialApp(
       home: Scaffold(
-        body: Stack(
-          fit: StackFit.expand,
-          children: [
-            Padding(
-              padding: const EdgeInsets.all(24),
-              child: NexoraInputField(
-                controller: controller,
-                maxLength: 2,
-                decoration: const InputDecoration(labelText: 'Test input'),
-              ),
-            ),
-            const NexoraKeyboardOverlay(),
-          ],
+        body: NexoraInputField(
+          controller: controller,
+          maxLength: 2,
+          decoration: const InputDecoration(labelText: 'Test input'),
         ),
       ),
     ));
 
-    await tester.tap(find.byType(TextField));
+    final fieldFinder = find.byType(TextField);
+    await tester.tap(fieldFinder);
     await tester.pumpAndSettle();
-    expect(find.byType(NexoraKeyboard), findsOneWidget);
-
-    await tester.tap(find.text('q').last);
-    await tester.tap(find.text('w').last);
-    await tester.tap(find.text('e').last);
+    expect(tester.widget<TextField>(fieldFinder).readOnly, isFalse);
+    expect(find.byType(NexoraKeyboard), findsNothing);
+    await tester.enterText(fieldFinder, 'Rex');
     await tester.pump();
 
-    expect(controller.text, 'Qw');
+    expect(controller.text, 'Re');
     await tester.pumpWidget(const SizedBox.shrink());
     controller.dispose();
   });
 
-  testWidgets('shared keyboard inserts line breaks in multiline fields', (tester) async {
+  testWidgets('mobile multiline input accepts line breaks with native keyboard', (tester) async {
     debugDefaultTargetPlatformOverride = TargetPlatform.android;
-    addTearDown(() {
-      debugDefaultTargetPlatformOverride = null;
-      NexoraKeyboardManager.hide();
-    });
+    addTearDown(() => debugDefaultTargetPlatformOverride = null);
     final controller = TextEditingController();
 
     await tester.pumpWidget(MaterialApp(
       home: Scaffold(
-        body: Stack(
-          children: [
-            Padding(
-              padding: const EdgeInsets.all(24),
-              child: NexoraInputField(
-                controller: controller,
-                minLines: 2,
-                maxLines: 4,
-                decoration: const InputDecoration(labelText: 'Message'),
-              ),
-            ),
-            const NexoraKeyboardOverlay(),
-          ],
+        body: NexoraInputField(
+          controller: controller,
+          minLines: 2,
+          maxLines: 4,
+          decoration: const InputDecoration(labelText: 'Message'),
         ),
       ),
     ));
 
-    await tester.tap(find.byType(TextField));
+    final fieldFinder = find.byType(TextField);
+    await tester.tap(fieldFinder);
     await tester.pumpAndSettle();
-    await tester.tap(find.text('↵'));
+    await tester.enterText(fieldFinder, 'First line\\nSecond line');
     await tester.pump();
 
-    expect(controller.text, '\n');
-    expect(NexoraKeyboardManager.active.value, isNotNull);
+    expect(controller.text, 'First line\\nSecond line');
+    expect(find.byType(NexoraKeyboard), findsNothing);
+    expect(NexoraKeyboardManager.active.value, isNull);
     await tester.pumpWidget(const SizedBox.shrink());
     controller.dispose();
   });
