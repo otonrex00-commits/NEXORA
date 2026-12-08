@@ -226,7 +226,7 @@ class NexoraKeyboardManager {
   static final ValueNotifier<NexoraKeyboardTarget?> active =
       ValueNotifier<NexoraKeyboardTarget?>(null);
 
-  static const double keyboardHeight = 236;
+  static const double keyboardHeight = 260;
 
   static void show(NexoraKeyboardTarget target) {
     active.value = target;
