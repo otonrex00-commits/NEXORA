@@ -166,40 +166,62 @@ class _AccountProfileScreenState extends State<AccountProfileScreen> {
           padding: const EdgeInsets.only(bottom: 28),
           children: [
             Padding(
-              padding: const EdgeInsets.fromLTRB(20, 20, 20, 16),
+              padding: const EdgeInsets.fromLTRB(0, 12, 0, 16),
               child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
-                if (coverUrl != null)
-                  ClipRRect(
-                    borderRadius: BorderRadius.circular(16),
-                    child: Image.network(
-                      coverUrl!, width: double.infinity, height: 150, fit: BoxFit.cover,
-                      errorBuilder: (_, __, ___) => const SizedBox.shrink(),
+                SizedBox(
+                  height: 252,
+                  width: double.infinity,
+                  child: Stack(fit: StackFit.expand, children: [
+                    if (coverUrl != null)
+                      Image.network(
+                        coverUrl!, fit: BoxFit.cover,
+                        errorBuilder: (_, __, ___) => const ColoredBox(color: Color(0xFF202631)),
+                      )
+                    else
+                      const ColoredBox(color: Color(0xFF202631)),
+                    const DecoratedBox(
+                      decoration: BoxDecoration(
+                        gradient: LinearGradient(
+                          begin: Alignment.topCenter,
+                          end: Alignment.bottomCenter,
+                          colors: [Color(0x12000000), Color(0xCC000000)],
+                        ),
+                      ),
                     ),
-                  )
-                else
-                  Container(
-                    height: 112, width: double.infinity,
-                    decoration: BoxDecoration(
-                      color: Theme.of(context).colorScheme.surfaceContainerHighest,
-                      borderRadius: BorderRadius.circular(16),
-                      border: Border.all(color: Theme.of(context).colorScheme.outlineVariant),
+                    Positioned(
+                      left: 18, bottom: 18,
+                      child: Container(
+                        padding: const EdgeInsets.all(3),
+                        decoration: BoxDecoration(
+                          shape: BoxShape.circle,
+                          border: Border.all(color: Colors.white, width: 2),
+                          boxShadow: const [BoxShadow(color: Colors.black45, blurRadius: 12)],
+                        ),
+                        child: CircleAvatar(
+                          radius: 43,
+                          backgroundColor: const Color(0xFF242A33),
+                          backgroundImage: avatarUrl == null ? null : NetworkImage(avatarUrl!),
+                          child: avatarUrl == null ? const Icon(Icons.person_outline, size: 40, color: Colors.white) : null,
+                        ),
+                      ),
                     ),
-                    child: Center(child: Text('Add a cover photo from Edit profile',
-                      style: TextStyle(color: Theme.of(context).colorScheme.onSurfaceVariant))),
-                  ),
-                const SizedBox(height: 18),
-                Row(crossAxisAlignment: CrossAxisAlignment.center, children: [
-                  CircleAvatar(radius: 48, backgroundImage: avatarUrl == null ? null : NetworkImage(avatarUrl!),
-                    child: avatarUrl == null ? const Icon(Icons.person_outline, size: 42) : null),
-                  const SizedBox(width: 22),
-                  Expanded(child: Row(mainAxisAlignment: MainAxisAlignment.spaceAround, children: [
-                    _stat('Following', following),
-                    _stat('Followers', followers),
-                    _stat('Likes', likes),
-                    _stat('Subscribers', videoSubscribers),
-                  ])),
-                ]),
-                const SizedBox(height: 14),
+                    Positioned(
+                      left: 118, right: 12, bottom: 24,
+                      child: Row(
+                        mainAxisAlignment: MainAxisAlignment.spaceBetween,
+                        children: [
+                          _coverStat('Following', following),
+                          _coverStat('Followers', followers),
+                          _coverStat('Likes', likes),
+                          _coverStat('Subscribers', videoSubscribers),
+                        ],
+                      ),
+                    ),
+                  ]),
+                ),
+                Padding(
+                  padding: const EdgeInsets.fromLTRB(18, 14, 18, 0),
+                  child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
                 Row(children: [
                   Flexible(child: Text(name, style: const TextStyle(fontSize: 20, fontWeight: FontWeight.w800))),
                   if (verifiedScopes.contains('shorts')) const Padding(
@@ -227,6 +249,8 @@ class _AccountProfileScreenState extends State<AccountProfileScreen> {
                     onPressed: () => openMenu('public'),
                     icon: const Icon(Icons.visibility_outlined), label: const Text('View profile'))),
                 ]),
+                  ]),
+                ),
               ]),
             ),
             const Divider(height: 1),
@@ -282,11 +306,23 @@ class _AccountProfileScreenState extends State<AccountProfileScreen> {
     },
   );
 
-  Widget _stat(String label, int value) => Column(children: [
-    Text(value.toString(), style: const TextStyle(fontSize: 19, fontWeight: FontWeight.w800)),
-    const SizedBox(height: 3),
-    Text(label, style: TextStyle(fontSize: 12, color: Theme.of(context).colorScheme.onSurfaceVariant)),
-  ]);
+  Widget _coverStat(String label, int value) => Expanded(
+    child: Column(mainAxisSize: MainAxisSize.min, children: [
+      Text(
+        value.toString(),
+        maxLines: 1,
+        overflow: TextOverflow.ellipsis,
+        style: const TextStyle(color: Colors.white, fontSize: 17, fontWeight: FontWeight.w900),
+      ),
+      const SizedBox(height: 3),
+      Text(
+        label,
+        maxLines: 1,
+        overflow: TextOverflow.ellipsis,
+        style: const TextStyle(color: Colors.white, fontSize: 9, fontWeight: FontWeight.w700),
+      ),
+    ]),
+  );
 
   Widget _tabButton(IconData icon, int value) => Expanded(child: InkWell(
     onTap: () => setState(() => tab = value),
@@ -296,6 +332,110 @@ class _AccountProfileScreenState extends State<AccountProfileScreen> {
         width: 2))),
       child: Icon(icon, color: tab == value ? Theme.of(context).colorScheme.primary : Theme.of(context).colorScheme.onSurfaceVariant)),
   ));
+
+  Future<void> _editPost(Map<String, dynamic> post) async {
+    final controller = TextEditingController(text: (post['body'] ?? '').toString());
+    final updated = await showDialog<bool>(
+      context: context,
+      builder: (ctx) => AlertDialog(
+        title: const Text('Edit post'),
+        content: TextField(
+          controller: controller,
+          autofocus: true,
+          minLines: 3,
+          maxLines: 7,
+          textCapitalization: TextCapitalization.sentences,
+          decoration: const InputDecoration(
+            hintText: 'What would you like to say?',
+            border: OutlineInputBorder(),
+          ),
+        ),
+        actions: [
+          TextButton(onPressed: () => Navigator.pop(ctx, false), child: const Text('Cancel')),
+          FilledButton(onPressed: () => Navigator.pop(ctx, true), child: const Text('Save changes')),
+        ],
+      ),
+    );
+    if (updated != true) { controller.dispose(); return; }
+    try {
+      final body = controller.text.trim();
+      if (body.isEmpty && List<dynamic>.from(post['media_paths'] ?? const []).isEmpty) {
+        throw Exception('A post must contain text or an image.');
+      }
+      await db.from('posts').update({
+        'body': body,
+        'updated_at': DateTime.now().toUtc().toIso8601String(),
+      }).eq('id', post['id']).eq('author_user_id', db.auth.currentUser!.id);
+      if (mounted) {
+        Navigator.of(context).pop();
+        await load();
+        ScaffoldMessenger.of(context).showSnackBar(const SnackBar(content: Text('Post updated.')));
+      }
+    } catch (e) {
+      if (mounted) ScaffoldMessenger.of(context).showSnackBar(SnackBar(content: Text('Could not edit post: $e')));
+    } finally {
+      controller.dispose();
+    }
+  }
+
+  Future<void> _deletePost(Map<String, dynamic> post) async {
+    final confirmed = await showDialog<bool>(
+      context: context,
+      builder: (ctx) => AlertDialog(
+        title: const Text('Delete this post?'),
+        content: const Text('This will permanently remove the post and its attached media.'),
+        actions: [
+          TextButton(onPressed: () => Navigator.pop(ctx, false), child: const Text('Cancel')),
+          FilledButton(
+            style: FilledButton.styleFrom(backgroundColor: Theme.of(ctx).colorScheme.error),
+            onPressed: () => Navigator.pop(ctx, true),
+            child: const Text('Delete'),
+          ),
+        ],
+      ),
+    );
+    if (confirmed != true) return;
+    try {
+      final paths = List<dynamic>.from(post['media_paths'] ?? const [])
+          .map((path) => path.toString()).where((path) => path.isNotEmpty).toList();
+      await db.from('posts').delete()
+          .eq('id', post['id']).eq('author_user_id', db.auth.currentUser!.id);
+      if (paths.isNotEmpty) {
+        try { await db.storage.from('nexora-media').remove(paths); } catch (_) {}
+      }
+      if (mounted) {
+        Navigator.of(context).pop();
+        await load();
+        ScaffoldMessenger.of(context).showSnackBar(const SnackBar(content: Text('Post deleted.')));
+      }
+    } catch (e) {
+      if (mounted) ScaffoldMessenger.of(context).showSnackBar(SnackBar(content: Text('Could not delete post: $e')));
+    }
+  }
+
+  Future<void> _togglePostLike(Map<String, dynamic> post) async {
+    final uid = db.auth.currentUser!.id;
+    try {
+      final existing = await db.from('post_reactions').select('post_id')
+          .eq('post_id', post['id']).eq('user_id', uid).maybeSingle();
+      if (existing != null) {
+        await db.from('post_reactions').delete()
+            .eq('post_id', post['id']).eq('user_id', uid);
+      } else {
+        await db.from('post_reactions').insert({
+          'post_id': post['id'], 'user_id': uid, 'reaction': 'like',
+        });
+      }
+      if (mounted) {
+        await load();
+        ScaffoldMessenger.of(context).showSnackBar(SnackBar(
+          content: Text(existing == null ? 'Post liked.' : 'Like removed.'),
+        ));
+      }
+    } catch (e) {
+      if (mounted) ScaffoldMessenger.of(context).showSnackBar(SnackBar(content: Text('Could not update like: $e')));
+    }
+  }
 
   Future<void> _openPost(Map<String, dynamic> post) async {
     final media = List<dynamic>.from(post['media_paths'] ?? const []);
@@ -330,13 +470,31 @@ class _AccountProfileScreenState extends State<AccountProfileScreen> {
                       ),
                     ),
                   )),
-                  const SizedBox(height: 12),
-                  Align(
-                    alignment: Alignment.centerRight,
-                    child: TextButton(
-                      onPressed: () => Navigator.pop(dialogContext),
-                      child: const Text('Close'),
-                    ),
+                  const SizedBox(height: 16),
+                  Wrap(
+                    spacing: 8,
+                    runSpacing: 8,
+                    children: [
+                      OutlinedButton.icon(
+                        onPressed: () => _togglePostLike(post),
+                        icon: const Icon(Icons.favorite_border),
+                        label: const Text('Like'),
+                      ),
+                      OutlinedButton.icon(
+                        onPressed: () => _editPost(post),
+                        icon: const Icon(Icons.edit_outlined),
+                        label: const Text('Edit'),
+                      ),
+                      OutlinedButton.icon(
+                        onPressed: () => _deletePost(post),
+                        icon: const Icon(Icons.delete_outline),
+                        label: const Text('Delete'),
+                      ),
+                      TextButton(
+                        onPressed: () => Navigator.pop(dialogContext),
+                        child: const Text('Close'),
+                      ),
+                    ],
                   ),
                 ],
               ),
