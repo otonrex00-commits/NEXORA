@@ -293,7 +293,7 @@ class NexoraInputField extends StatefulWidget {
     this.expands = false,
     this.textAlign = TextAlign.start,
     this.enableInteractiveSelection,
-    this.enableNexoraKeyboard = true,
+    this.enableNexoraKeyboard = false,
   });
 
   final TextEditingController? controller;
