@@ -83,13 +83,16 @@ class _NexoraHomeState extends State<NexoraHome> {
       final desktop = constraints.maxWidth >= 900;
       final compact = constraints.maxWidth < 430;
       final content = SafeArea(
-        child: switch (selected) {
-          0 => const ShortsScreen(key: ValueKey('shorts')),
-          1 => const DestinationScreen(key: ValueKey('home'), index: 0),
-          2 => const DestinationScreen(key: ValueKey('explore'), index: 5),
-          3 => const DestinationScreen(key: ValueKey('connect'), index: 2),
-          _ => const LensScreen(key: ValueKey('lens')),
-        },
+        child: IndexedStack(
+          index: selected,
+          children: const [
+            ShortsScreen(key: ValueKey('shorts')),
+            DestinationScreen(key: ValueKey('home'), index: 0),
+            DestinationScreen(key: ValueKey('explore'), index: 5),
+            DestinationScreen(key: ValueKey('connect'), index: 2),
+            LensScreen(key: ValueKey('lens')),
+          ],
+        ),
       );
       return Scaffold(
         appBar: AppBar(
