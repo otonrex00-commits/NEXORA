@@ -7,7 +7,7 @@ import 'creator_verification_screen.dart';
 import '../services/mux_upload_service.dart';
 import '../services/video_edit_service.dart';
 import 'video_watch_screen.dart';
-import 'shorts_screen.dart' show nexoraActiveVideoUpload;
+import '../services/video_upload_status.dart';
 
 class StreamScreen extends StatefulWidget {
   const StreamScreen({super.key});
