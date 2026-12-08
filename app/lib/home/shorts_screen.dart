@@ -260,6 +260,7 @@ class _ShortsScreenState extends State<ShortsScreen> {
             setState(() => uploadStage = 'Ready · opening your Short');
             nexoraActiveVideoUpload.value = {'fileName': uploadFileName ?? 'Short video', 'progress': 1.0, 'stage': 'Ready · opening your Short'};
             await load();
+            if (!mounted) return;
             await Navigator.of(context).push(MaterialPageRoute<void>(
               builder: (_) => Scaffold(
                 backgroundColor: Colors.black,
