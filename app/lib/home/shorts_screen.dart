@@ -13,6 +13,8 @@ import '../services/video_edit_service.dart';
 import 'destination_screen.dart';
 import 'creator_verification_screen.dart';
 
+final ValueNotifier<Map<String, dynamic>?> nexoraActiveVideoUpload = ValueNotifier(null);
+
 class ShortsScreen extends StatefulWidget {
   const ShortsScreen({super.key, this.initialShortId});
   final String? initialShortId;
@@ -185,6 +187,7 @@ class _ShortsScreenState extends State<ShortsScreen> {
       }).select('id').single();
       shortId = short['id'].toString();
       if (mounted) setState(() { uploadFileName = file.name; uploadProgress = 0; uploadStage = 'Uploading video'; });
+      nexoraActiveVideoUpload.value = {'fileName': file.name, 'progress': 0.0, 'stage': 'Uploading video'};
       await uploadToMux(
         uploadUri: Uri.parse(uploadUrl),
         file: file,
@@ -195,6 +198,7 @@ class _ShortsScreenState extends State<ShortsScreen> {
             uploadProgress = total > 0 ? (sent / total).clamp(0.0, 1.0) : 0;
             uploadStage = uploadProgress >= 1 ? 'Upload complete · processing video' : 'Uploading video';
           });
+          nexoraActiveVideoUpload.value = {'fileName': file.name, 'progress': total > 0 ? (sent / total).clamp(0.0, 1.0) : 0.0, 'stage': uploadProgress >= 1 ? 'Upload complete · processing video' : 'Uploading video'};
         },
       );
       if (mounted) {
@@ -204,6 +208,7 @@ class _ShortsScreenState extends State<ShortsScreen> {
           uploading = false;
         });
       }
+      nexoraActiveVideoUpload.value = {'fileName': file.name, 'progress': 1.0, 'stage': 'Upload complete · processing video'};
       caption.clear();
       _selectedCover = null;
       shortVisibility = 'public';
@@ -228,6 +233,7 @@ class _ShortsScreenState extends State<ShortsScreen> {
         } catch (_) {}
       }
       if (mounted) setState(() { error = 'Short upload failed: $e'; uploadStage = 'Upload failed'; });
+      nexoraActiveVideoUpload.value = {'fileName': uploadFileName ?? 'Short video', 'progress': uploadProgress, 'stage': 'Upload failed'};
       await load();
     } finally {
       if (mounted) setState(() => uploading = false);
@@ -253,6 +259,7 @@ class _ShortsScreenState extends State<ShortsScreen> {
         if (status == 'ready') {
           if (mounted) {
             setState(() => uploadStage = 'Ready · opening your Short');
+            nexoraActiveVideoUpload.value = {'fileName': uploadFileName ?? 'Short video', 'progress': 1.0, 'stage': 'Ready · opening your Short'};
             await load();
             await Navigator.of(context).push(MaterialPageRoute<void>(
               builder: (_) => Scaffold(
@@ -277,6 +284,7 @@ class _ShortsScreenState extends State<ShortsScreen> {
           final reason = row['processing_error']?.toString();
           if (mounted) setState(() => uploadStage =
               status == 'rejected' ? 'Processing complete · review required' : 'Processing failed');
+          nexoraActiveVideoUpload.value = {'fileName': uploadFileName ?? 'Short video', 'progress': 1.0, 'stage': status == 'rejected' ? 'Processing complete · review required' : 'Processing failed'};
           if (mounted && reason != null && reason.isNotEmpty) {
             ScaffoldMessenger.of(context).showSnackBar(
               SnackBar(content: Text('Short processing failed: $reason')),
@@ -286,12 +294,14 @@ class _ShortsScreenState extends State<ShortsScreen> {
           return;
         }
         if (mounted) setState(() => uploadStage = 'Processing video · checking status');
+        nexoraActiveVideoUpload.value = {'fileName': uploadFileName ?? 'Short video', 'progress': 1.0, 'stage': 'Processing video · checking status'};
       } catch (e) {
         debugPrint('Unable to refresh Short processing status: $e');
       }
     }
     if (mounted) {
       setState(() => uploadStage = 'Still processing · check My uploads shortly');
+      nexoraActiveVideoUpload.value = {'fileName': uploadFileName ?? 'Short video', 'progress': 1.0, 'stage': 'Still processing · check My uploads shortly'};
       await load();
     }
   }
