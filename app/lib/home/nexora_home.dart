@@ -250,7 +250,7 @@ class _NexoraHomeState extends State<NexoraHome> {
                               maxLines: 1, overflow: TextOverflow.ellipsis,
                               style: const TextStyle(fontSize: 12, fontWeight: FontWeight.w700),
                             )),
-                            Text('\${((upload['progress'] as num?)?.toDouble() ?? 0).round()}%',
+                            Text('${((upload['progress'] as num?)?.toDouble() ?? 0).round()}%',
                               style: const TextStyle(fontSize: 12, fontWeight: FontWeight.w800)),
                           ]),
                           const SizedBox(height: 5),
