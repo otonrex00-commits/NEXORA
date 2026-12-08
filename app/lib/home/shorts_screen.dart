@@ -567,6 +567,7 @@ class _ShortVideoPageState extends State<_ShortVideoPage> with WidgetsBindingObs
   }
 
   Future<void> load() async {
+    VideoPlayerController? nextPlayer;
     try {
       final thumbnailPath = widget.item['thumbnail_path']?.toString();
       if (thumbnailPath != null && thumbnailPath.isNotEmpty) {
@@ -595,11 +596,12 @@ class _ShortVideoPageState extends State<_ShortVideoPage> with WidgetsBindingObs
         url = await db.storage.from('nexora-media')
             .createSignedUrl(asset['storage_path'].toString(), 3600);
       }
-      final controller = VideoPlayerController.networkUrl(Uri.parse(url));
-      await controller.initialize();
-      await controller.setLooping(true);
-      final uid = db.auth.currentUser!.id;
-      if (uid != ownerId) {
+
+      nextPlayer = VideoPlayerController.networkUrl(Uri.parse(url));
+      await nextPlayer.initialize();
+      await nextPlayer.setLooping(true);
+      final uid = db.auth.currentUser?.id;
+      if (uid != null && uid != ownerId) {
         try {
           await db.from('short_video_views').upsert({
             'short_video_id': id,
@@ -609,41 +611,65 @@ class _ShortVideoPageState extends State<_ShortVideoPage> with WidgetsBindingObs
             'updated_at': DateTime.now().toUtc().toIso8601String(),
           }, onConflict: 'short_video_id,viewer_user_id');
         } catch (_) {
-          // Analytics tracking must never prevent the video from playing.
+          // Analytics must never block video playback.
         }
       }
-      final profile = await db.from('profiles').select('display_name,username,account_private').eq('id', ownerId).maybeSingle();
-      final likeRows = await db.from('video_engagement').select('id')
-        .eq('video_kind','short').eq('video_id',id).eq('reaction','like');
-      final commentRows = await db.from('video_comments').select('id')
-        .eq('video_kind','short').eq('video_id',id);
-      final ownReaction = await db.from('video_engagement').select('reaction')
-        .eq('video_kind','short').eq('video_id',id).eq('user_id',uid).maybeSingle();
-      final ownFollow = await db.from('follows').select('followed_user_id')
-        .eq('follower_user_id',uid).eq('followed_user_id',ownerId).maybeSingle();
-      final isPrivate = profile?['account_private'] == true;
-      final pendingRequest = isPrivate && ownFollow == null
-          ? await db.from('follow_requests').select('id').eq('requester_user_id', uid)
-              .eq('target_user_id', ownerId).eq('status', 'pending').maybeSingle()
-          : null;
-      if (!mounted) { await controller.dispose(); return; }
+      if (!mounted) {
+        await nextPlayer.dispose();
+        return;
+      }
       setState(() {
-        player = controller;
-        likes = List<Map<String,dynamic>>.from(likeRows).length;
-        comments = List<Map<String,dynamic>>.from(commentRows).length;
-        liked = ownReaction?['reaction'] == 'like';
-        following = ownFollow != null;
-        privateAccount = isPrivate;
-        requestSent = pendingRequest != null;
-        creatorName = (profile?['display_name'] ?? 'NEXORA creator').toString();
-        creatorHandle = profile?['username']?.toString();
+        player = nextPlayer;
+        error = null;
       });
-      await controller.play();
+      await nextPlayer.play();
+
+      // Creator details and engagement counts are secondary. A failed
+      // metadata request must not turn a successfully initialized video into
+      // a playback failure screen.
+      try {
+        if (uid == null) return;
+        final profile = await db.from('profiles')
+            .select('display_name,username,account_private')
+            .eq('id', ownerId).maybeSingle();
+        final likeRows = await db.from('video_engagement').select('id')
+            .eq('video_kind', 'short').eq('video_id', id).eq('reaction', 'like');
+        final commentRows = await db.from('video_comments').select('id')
+            .eq('video_kind', 'short').eq('video_id', id);
+        final ownReaction = await db.from('video_engagement').select('reaction')
+            .eq('video_kind', 'short').eq('video_id', id).eq('user_id', uid).maybeSingle();
+        final ownFollow = await db.from('follows').select('followed_user_id')
+            .eq('follower_user_id', uid).eq('followed_user_id', ownerId).maybeSingle();
+        final isPrivate = profile?['account_private'] == true;
+        final pendingRequest = isPrivate && ownFollow == null
+            ? await db.from('follow_requests').select('id')
+                .eq('requester_user_id', uid)
+                .eq('target_user_id', ownerId).eq('status', 'pending').maybeSingle()
+            : null;
+        if (!mounted) return;
+        setState(() {
+          likes = List<Map<String, dynamic>>.from(likeRows).length;
+          comments = List<Map<String, dynamic>>.from(commentRows).length;
+          liked = ownReaction?['reaction'] == 'like';
+          following = ownFollow != null;
+          privateAccount = isPrivate;
+          requestSent = pendingRequest != null;
+          creatorName = (profile?['display_name'] ?? 'NEXORA creator').toString();
+          creatorHandle = profile?['username']?.toString();
+        });
+      } catch (e) {
+        debugPrint('Short metadata unavailable for $id: $e');
+      }
     } catch (e) {
       debugPrint('Short playback failed for $id: $e');
+      if (nextPlayer != null && player != nextPlayer) {
+        await nextPlayer.dispose();
+      }
       if (mounted) {
-        setState(() => error =
-            'This Short could not be played right now. Check your connection and try again.');
+        setState(() {
+          player = null;
+          error = 'This Short could not be played right now. Check your connection and try again.';
+        });
       }
     }
   }
