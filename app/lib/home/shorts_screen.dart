@@ -9,11 +9,10 @@ import 'package:share_plus/share_plus.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 import '../services/video_download_service.dart';
 import '../services/mux_upload_service.dart';
+import '../services/video_upload_status.dart';
 import '../services/video_edit_service.dart';
 import 'destination_screen.dart';
 import 'creator_verification_screen.dart';
-
-final ValueNotifier<Map<String, dynamic>?> nexoraActiveVideoUpload = ValueNotifier(null);
 
 class ShortsScreen extends StatefulWidget {
   const ShortsScreen({super.key, this.initialShortId});
