@@ -1,7 +1,7 @@
 import 'dart:ui' show Brightness, Size;
 import 'package:flutter/foundation.dart' show debugDefaultTargetPlatformOverride, TargetPlatform;
 import 'dart:typed_data';
-import 'package:material_ui/material_ui.dart' show Colors, Image, MaterialApp, TextField, Scrollable, TextEditingController, Scaffold, Stack, Padding, EdgeInsets, InputDecoration, SizedBox, StackFit;
+import 'package:material_ui/material_ui.dart' show Colors, Image, MaterialApp, TextField, Scrollable, TextEditingController, Scaffold, InputDecoration, SizedBox;
 import 'package:flutter_test/flutter_test.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 import 'package:nexora/main.dart';
