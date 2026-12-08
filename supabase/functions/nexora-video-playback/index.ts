@@ -48,14 +48,43 @@ const base64url = (value: Uint8Array | string) => {
   return btoa(binary).replace(/=/g, "").replace(/\+/g, "-").replace(/\//g, "_");
 };
 
+function decodeBase64Bytes(value: string): Uint8Array {
+  const normalized = value.replace(/\s/g, "").replace(/-/g, "+").replace(/_/g, "/");
+  if (!/^[A-Za-z0-9+/]*={0,2}$/.test(normalized)) {
+    throw new Error("Mux signing private key must be PEM or base64-encoded PKCS#8.");
+  }
+  const padded = normalized + "=".repeat((4 - normalized.length % 4) % 4);
+  const binary = atob(padded);
+  return Uint8Array.from(binary, (character) => character.charCodeAt(0));
+}
+
 async function signPlaybackToken(playbackId: string): Promise<string> {
   const keyId = Deno.env.get("MUX_SIGNING_KEY_ID");
-  const encodedPrivateKey = Deno.env.get("MUX_SIGNING_KEY_PRIVATE");
-  if (!keyId || !encodedPrivateKey) throw new Error("Mux signing key is not configured.");
-  const pem = encodedPrivateKey.includes("-----BEGIN") ? encodedPrivateKey : atob(encodedPrivateKey.trim());
-  const body = pem.replace(/-----BEGIN PRIVATE KEY-----|-----END PRIVATE KEY-----|\s/g, "");
-  const binary = atob(body);
-  const keyBytes = Uint8Array.from(binary, (char) => char.charCodeAt(0));
+  const configuredKey = Deno.env.get("MUX_SIGNING_KEY_PRIVATE");
+  if (!keyId || !configuredKey) throw new Error("Mux signing key is not configured.");
+
+  // Accept PEM with real or escaped newlines, base64-wrapped PEM, and raw
+  // base64 PKCS#8 DER. Dashboard secrets are often pasted in either format.
+  let keyText = configuredKey.trim().replace(/\\r?\\n/g, "\n");
+  if ((keyText.startsWith('"') && keyText.endsWith('"')) ||
+      (keyText.startsWith("'") && keyText.endsWith("'"))) {
+    keyText = keyText.slice(1, -1).trim();
+  }
+
+  let keyBytes: Uint8Array;
+  if (keyText.includes("-----BEGIN")) {
+    const body = keyText.replace(/-----BEGIN [^-]+-----|-----END [^-]+-----|\\s/g, "");
+    keyBytes = decodeBase64Bytes(body);
+  } else {
+    const decoded = decodeBase64Bytes(keyText);
+    const decodedText = new TextDecoder().decode(decoded);
+    if (decodedText.includes("-----BEGIN")) {
+      const body = decodedText.replace(/-----BEGIN [^-]+-----|-----END [^-]+-----|\\s/g, "");
+      keyBytes = decodeBase64Bytes(body);
+    } else {
+      keyBytes = decoded;
+    }
+  }
   const privateKey = await crypto.subtle.importKey(
     "pkcs8", keyBytes, { name: "RSASSA-PKCS1-v1_5", hash: "SHA-256" }, false, ["sign"],
   );
