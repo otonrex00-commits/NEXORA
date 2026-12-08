@@ -1125,34 +1125,113 @@ class _PostDetailScreenState extends State<PostDetailScreen> {
   }
 
   Future<void> load() async {
+    if (mounted) setState(() { loading = true; error = null; });
     try {
+      // Load the post itself first. Optional profile, media and engagement
+      // requests must not turn a valid post into a full-screen error state.
       final row = await db.from('posts').select(
         'id,author_user_id,body,media_paths,created_at,profiles!posts_author_profile_fkey(username,display_name,avatar_path),identities!posts_identity_id_fkey(display_name,identity_type)',
       ).eq('id', widget.postId).single();
-      final paths = List<dynamic>.from(row['media_paths'] ?? const []);
-      String? signed;
-      if (paths.isNotEmpty) {
-        signed = await db.storage.from('nexora-media')
-            .createSignedUrl(paths.first.toString(), 1800);
-      }
-      final reactionRows = await db.from('post_reactions').select('id')
-          .eq('post_id', widget.postId).eq('reaction', 'like');
-      final commentRows = await db.from('post_comments').select('id')
-          .eq('post_id', widget.postId);
-      final own = await db.from('post_reactions').select('reaction')
-          .eq('post_id', widget.postId)
-          .eq('user_id', db.auth.currentUser!.id).maybeSingle();
       if (!mounted) return;
-      setState(() {
-        post = Map<String, dynamic>.from(row);
-        mediaUrl = signed;
-        likes = List<Map<String, dynamic>>.from(reactionRows).length;
-        comments = List<Map<String, dynamic>>.from(commentRows).length;
-        liked = own?['reaction'] == 'like';
-        loading = false;
-      });
+      setState(() { post = Map<String, dynamic>.from(row); loading = false; });
+
+      final paths = List<dynamic>.from(row['media_paths'] ?? const []);
+      if (paths.isNotEmpty) {
+        try {
+          final signed = await db.storage.from('nexora-media')
+              .createSignedUrl(paths.first.toString(), 1800);
+          if (mounted) setState(() => mediaUrl = signed);
+        } catch (mediaError) {
+          if (mounted) setState(() => error = 'Post loaded, but its image could not be opened: $mediaError');
+        }
+      }
+
+      try {
+        final reactionRows = await db.from('post_reactions').select('id')
+            .eq('post_id', widget.postId).eq('reaction', 'like');
+        final own = await db.from('post_reactions').select('reaction')
+            .eq('post_id', widget.postId)
+            .eq('user_id', db.auth.currentUser!.id).maybeSingle();
+        if (mounted) setState(() {
+          likes = List<Map<String, dynamic>>.from(reactionRows).length;
+          liked = own?['reaction'] == 'like';
+        });
+      } catch (_) {}
+
+      try {
+        final commentRows = await db.from('post_comments').select('id')
+            .eq('post_id', widget.postId);
+        if (mounted) setState(() => comments = List<Map<String, dynamic>>.from(commentRows).length);
+      } catch (_) {}
     } catch (e) {
       if (mounted) setState(() { error = e.toString(); loading = false; });
+    }
+  }
+
+  Future<void> _editOwnPost() async {
+    final current = post;
+    if (current == null || current['author_user_id'] != db.auth.currentUser?.id) return;
+    final controller = TextEditingController(text: (current['body'] ?? '').toString());
+    final save = await showDialog<bool>(
+      context: context,
+      builder: (ctx) => AlertDialog(
+        title: const Text('Edit post'),
+        content: TextField(
+          controller: controller, autofocus: true, minLines: 3, maxLines: 7,
+          textCapitalization: TextCapitalization.sentences,
+          decoration: const InputDecoration(border: OutlineInputBorder()),
+        ),
+        actions: [
+          TextButton(onPressed: () => Navigator.pop(ctx, false), child: const Text('Cancel')),
+          FilledButton(onPressed: () => Navigator.pop(ctx, true), child: const Text('Save')),
+        ],
+      ),
+    );
+    if (save != true) { controller.dispose(); return; }
+    try {
+      await db.from('posts').update({
+        'body': controller.text.trim(),
+        'updated_at': DateTime.now().toUtc().toIso8601String(),
+      }).eq('id', widget.postId).eq('author_user_id', db.auth.currentUser!.id);
+      if (mounted) {
+        setState(() => post = {...current, 'body': controller.text.trim()});
+        ScaffoldMessenger.of(context).showSnackBar(const SnackBar(content: Text('Post updated.')));
+      }
+    } catch (e) {
+      if (mounted) ScaffoldMessenger.of(context).showSnackBar(SnackBar(content: Text('Could not edit post: $e')));
+    } finally { controller.dispose(); }
+  }
+
+  Future<void> _deleteOwnPost() async {
+    final current = post;
+    if (current == null || current['author_user_id'] != db.auth.currentUser?.id) return;
+    final confirm = await showDialog<bool>(
+      context: context,
+      builder: (ctx) => AlertDialog(
+        title: const Text('Delete this post?'),
+        content: const Text('This action cannot be undone.'),
+        actions: [
+          TextButton(onPressed: () => Navigator.pop(ctx, false), child: const Text('Cancel')),
+          FilledButton(
+            style: FilledButton.styleFrom(backgroundColor: Theme.of(ctx).colorScheme.error),
+            onPressed: () => Navigator.pop(ctx, true),
+            child: const Text('Delete'),
+          ),
+        ],
+      ),
+    );
+    if (confirm != true) return;
+    try {
+      final paths = List<dynamic>.from(current['media_paths'] ?? const [])
+          .map((value) => value.toString()).where((value) => value.isNotEmpty).toList();
+      await db.from('posts').delete()
+          .eq('id', widget.postId).eq('author_user_id', db.auth.currentUser!.id);
+      if (paths.isNotEmpty) {
+        try { await db.storage.from('nexora-media').remove(paths); } catch (_) {}
+      }
+      if (mounted) Navigator.of(context).pop();
+    } catch (e) {
+      if (mounted) ScaffoldMessenger.of(context).showSnackBar(SnackBar(content: Text('Could not delete post: $e')));
     }
   }
 
@@ -1230,6 +1309,21 @@ class _PostDetailScreenState extends State<PostDetailScreen> {
                     SafeArea(
                       child: Stack(
                         children: [
+                          if (post?['author_user_id'] == db.auth.currentUser?.id)
+                            Positioned(
+                              top: 8, right: 12,
+                              child: PopupMenuButton<String>(
+                                icon: const Icon(Icons.more_vert, color: Colors.white),
+                                onSelected: (value) {
+                                  if (value == 'edit') _editOwnPost();
+                                  if (value == 'delete') _deleteOwnPost();
+                                },
+                                itemBuilder: (_) => const [
+                                  PopupMenuItem(value: 'edit', child: Text('Edit post')),
+                                  PopupMenuItem(value: 'delete', child: Text('Delete post')),
+                                ],
+                              ),
+                            ),
                           Positioned(
                             top: 8, left: 12, right: 88,
                             child: Row(children: [
