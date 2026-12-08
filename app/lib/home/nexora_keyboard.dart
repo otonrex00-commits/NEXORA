@@ -134,6 +134,22 @@ class _NexoraKeyboardState extends State<NexoraKeyboard> {
         child: Column(
           mainAxisSize: MainAxisSize.min,
           children: [
+            SizedBox(
+              height: 26,
+              child: Row(
+                mainAxisAlignment: MainAxisAlignment.end,
+                children: [
+                  IconButton(
+                    tooltip: 'Hide keyboard',
+                    visualDensity: VisualDensity.compact,
+                    padding: EdgeInsets.zero,
+                    constraints: const BoxConstraints(minWidth: 44, minHeight: 26),
+                    onPressed: NexoraKeyboardManager.hide,
+                    icon: const Icon(Icons.keyboard_hide_outlined, size: 19),
+                  ),
+                ],
+              ),
+            ),
             _row(rows[0]),
             _row(rows[1]),
             Row(
