@@ -1112,6 +1112,7 @@ class _PostDetailScreenState extends State<PostDetailScreen> {
   final db = Supabase.instance.client;
   Map<String, dynamic>? post;
   String? mediaUrl;
+  String? mediaError;
   bool loading = true;
   bool liked = false;
   int likes = 0;
@@ -1129,11 +1130,26 @@ class _PostDetailScreenState extends State<PostDetailScreen> {
     try {
       // Load the post itself first. Optional profile, media and engagement
       // requests must not turn a valid post into a full-screen error state.
-      final row = await db.from('posts').select(
-        'id,author_user_id,body,media_paths,created_at,profiles!posts_author_profile_fkey(username,display_name,avatar_path),identities!posts_identity_id_fkey(display_name,identity_type)',
+      final rawRow = await db.from('posts').select(
+        'id,author_user_id,identity_id,body,media_paths,created_at',
       ).eq('id', widget.postId).single();
+      final row = Map<String, dynamic>.from(rawRow);
+      // Fetch display metadata separately so a missing optional relation never
+      // prevents the actual post from opening.
+      try {
+        final profileRow = await db.from('profiles')
+            .select('username,display_name,avatar_path')
+            .eq('id', row['author_user_id']).maybeSingle();
+        row['profiles'] = profileRow;
+      } catch (_) { row['profiles'] = null; }
+      try {
+        final identityId = row['identity_id']?.toString();
+        row['identities'] = identityId == null ? null
+            : await db.from('identities').select('display_name,identity_type')
+                .eq('id', identityId).maybeSingle();
+      } catch (_) { row['identities'] = null; }
       if (!mounted) return;
-      setState(() { post = Map<String, dynamic>.from(row); loading = false; });
+      setState(() { post = row; loading = false; });
 
       final paths = List<dynamic>.from(row['media_paths'] ?? const []);
       if (paths.isNotEmpty) {
@@ -1142,7 +1158,7 @@ class _PostDetailScreenState extends State<PostDetailScreen> {
               .createSignedUrl(paths.first.toString(), 1800);
           if (mounted) setState(() => mediaUrl = signed);
         } catch (mediaError) {
-          if (mounted) setState(() => error = 'Post loaded, but its image could not be opened: $mediaError');
+          if (mounted) setState(() => this.mediaError = mediaError.toString());
         }
       }
 
@@ -1296,6 +1312,17 @@ class _PostDetailScreenState extends State<PostDetailScreen> {
                       )
                     else
                       const ColoredBox(color: Color(0xFF111111)),
+                    if (mediaError != null)
+                      Positioned(
+                        left: 18, right: 18, bottom: 12,
+                        child: SafeArea(
+                          child: Text(
+                            'Image unavailable. The post is still open.',
+                            textAlign: TextAlign.center,
+                            style: const TextStyle(color: Colors.white70, fontSize: 12),
+                          ),
+                        ),
+                      ),
                     const DecoratedBox(
                       decoration: BoxDecoration(
                         gradient: LinearGradient(
