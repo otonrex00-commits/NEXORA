@@ -37,7 +37,7 @@ class _PublicProfileScreenState extends State<PublicProfileScreen> {
     setState(() { loading = true; error = null; isOnline = false; });
     try {
       final data = await db.from('profiles')
-        .select('id,username,display_name,bio,website_url,avatar_path,cover_path,profile_theme,pinned_post_ids,account_private')
+        .select('id,username,display_name,bio,website_url,avatar_path,cover_path,profile_theme,pinned_post_ids,pinned_content_ids,account_private')
         .eq('id', widget.userId).single();
       profile = Map<String, dynamic>.from(data);
       final channelRows = await db.from('video_channels').select('id')
@@ -78,12 +78,19 @@ class _PublicProfileScreenState extends State<PublicProfileScreen> {
       highlights = List<Map<String, dynamic>>.from(highlightRows);
       shorts = List<Map<String, dynamic>>.from(shortRows);
       videos = List<Map<String, dynamic>>.from(videoRows);
-      pinnedIds = Set<String>.from(List<dynamic>.from(profile?['pinned_post_ids'] ?? []).map((v) => v.toString()));
-      posts.sort((a, b) {
+      pinnedIds = <String>{
+        ...List<dynamic>.from(profile?['pinned_post_ids'] ?? []).map((v) => v.toString()),
+        ...List<dynamic>.from(profile?['pinned_content_ids'] ?? []).map((v) => v.toString()),
+      };
+      int pinnedFirst(Map<String, dynamic> a, Map<String, dynamic> b) {
         final ap = pinnedIds.contains(a['id'].toString()) ? 0 : 1;
         final bp = pinnedIds.contains(b['id'].toString()) ? 0 : 1;
-        return ap.compareTo(bp);
-      });
+        if (ap != bp) return ap.compareTo(bp);
+        return DateTime.parse(b['created_at'].toString()).compareTo(DateTime.parse(a['created_at'].toString()));
+      }
+      posts.sort(pinnedFirst);
+      shorts.sort(pinnedFirst);
+      videos.sort(pinnedFirst);
       final cover = profile?['cover_path']?.toString();
       if (cover != null && cover.isNotEmpty) {
         coverUrl = await db.storage.from('nexora-media').createSignedUrl(cover, 1800);
