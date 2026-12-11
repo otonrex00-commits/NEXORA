@@ -228,6 +228,18 @@ class _PublicProfileScreenState extends State<PublicProfileScreen> {
       'violet' => const Color(0xFFC3A4FF),
       _ => const Color(0xFF9CA8C7),
     };
+    final contentItems = <Map<String, dynamic>>[
+      ...shorts.map((item) => {...item, '_kind': 'short'}),
+      ...videos.map((item) => {...item, '_kind': 'video'}),
+      ...posts.map((item) => {...item, '_kind': 'post'}),
+    ]..sort((a, b) {
+      final ap = pinnedIds.contains(a['id'].toString()) ? 0 : 1;
+      final bp = pinnedIds.contains(b['id'].toString()) ? 0 : 1;
+      if (ap != bp) return ap.compareTo(bp);
+      return DateTime.tryParse(b['created_at']?.toString() ?? '')?.compareTo(
+        DateTime.tryParse(a['created_at']?.toString() ?? '') ?? DateTime.fromMillisecondsSinceEpoch(0),
+      ) ?? 0;
+    });
     return Scaffold(
       appBar: AppBar(title: const Text('Profile'), actions: [
         if (!isMe) PopupMenuButton<String>(
@@ -363,16 +375,13 @@ class _PublicProfileScreenState extends State<PublicProfileScreen> {
                 GridView.builder(
                   shrinkWrap: true,
                   physics: const NeverScrollableScrollPhysics(),
-                  itemCount: posts.length + shorts.length + videos.length,
+                  itemCount: contentItems.length,
                   gridDelegate: const SliverGridDelegateWithFixedCrossAxisCount(
                     crossAxisCount: 3, crossAxisSpacing: 2, mainAxisSpacing: 2, childAspectRatio: 0.68,
                   ),
                   itemBuilder: (context, index) {
-                    final kind = index < shorts.length ? 'short' :
-                      index < shorts.length + videos.length ? 'video' : 'post';
-                    final item = kind == 'short' ? shorts[index] :
-                      kind == 'video' ? videos[index - shorts.length] :
-                      posts[index - shorts.length - videos.length];
+                    final item = contentItems[index];
+                    final kind = item['_kind'].toString();
                     String? imagePath;
                     if (kind == 'short') imagePath = item['thumbnail_path']?.toString();
                     if (kind == 'post') {
