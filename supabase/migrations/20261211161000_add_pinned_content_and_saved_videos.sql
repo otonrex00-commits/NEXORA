@@ -33,9 +33,15 @@ create policy saved_video_items_visible_insert on public.saved_video_items
       (video_kind = 'short' and exists (
         select 1 from public.short_video_items s
         where s.id = video_id and s.status = 'ready'
-          and (s.visibility in ('public','unlisted')
+          and (
+            s.visibility in ('public','unlisted')
             or s.owner_user_id = (select auth.uid())
-)
+            or (s.visibility = 'followers' and exists (
+              select 1 from public.follows f
+              where f.follower_user_id = (select auth.uid())
+                and f.followed_user_id = s.owner_user_id
+            ))
+          )
       ))
       or
       (video_kind = 'full' and exists (
