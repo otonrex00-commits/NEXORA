@@ -400,7 +400,7 @@ class _PublicProfileScreenState extends State<PublicProfileScreen> {
                         else
                           const ColoredBox(color: Color(0xFF20242B),
                             child: Center(child: Icon(Icons.play_circle_fill, color: Colors.white, size: 34))),
-                        if (kind == 'post' && pinnedIds.contains(item['id'].toString()))
+                        if (pinnedIds.contains(item['id'].toString()))
                           const Positioned(left: 5, top: 5, child: DecoratedBox(
                             decoration: BoxDecoration(color: Color(0xFFE52D55), borderRadius: BorderRadius.all(Radius.circular(4))),
                             child: Padding(padding: EdgeInsets.symmetric(horizontal: 6, vertical: 3),
