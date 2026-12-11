@@ -1496,18 +1496,19 @@ class _ConversationScreenState extends State<ConversationScreen> {
 
 
   String get _wallpaperKey => 'nexora_chat_wallpaper_${db.auth.currentUser?.id}_${widget.conversationId}';
+  String get _allChatsWallpaperKey => 'nexora_chat_wallpaper_all_${db.auth.currentUser?.id}';
 
   Future<void> _loadChatWallpaper() async {
     try {
       final prefs = await SharedPreferences.getInstance();
-      final encoded = prefs.getString(_wallpaperKey);
+      final encoded = prefs.getString(_wallpaperKey) ?? prefs.getString(_allChatsWallpaperKey);
       if (encoded == null || encoded.isEmpty) return;
       final bytes = base64Decode(encoded);
       if (mounted) setState(() => _chatWallpaperBytes = bytes);
     } catch (_) {}
   }
 
-  Future<void> _chooseChatWallpaper() async {
+  Future<void> _chooseChatWallpaper({required bool allChats}) async {
     try {
       final image = await ImagePicker().pickImage(source: ImageSource.gallery, imageQuality: 82, maxWidth: 1600);
       if (image == null) return;
@@ -1516,17 +1517,20 @@ class _ConversationScreenState extends State<ConversationScreen> {
         throw Exception('Choose a chat wallpaper smaller than 3 MB.');
       }
       final prefs = await SharedPreferences.getInstance();
-      await prefs.setString(_wallpaperKey, base64Encode(bytes));
+      await prefs.setString(allChats ? _allChatsWallpaperKey : _wallpaperKey, base64Encode(bytes));
       if (mounted) setState(() => _chatWallpaperBytes = bytes);
     } catch (e) {
       if (mounted) ScaffoldMessenger.of(context).showSnackBar(SnackBar(content: Text('Unable to set chat wallpaper: $e')));
     }
   }
 
-  Future<void> _clearChatWallpaper() async {
+  Future<void> _clearChatWallpaper({required bool allChats}) async {
     final prefs = await SharedPreferences.getInstance();
-    await prefs.remove(_wallpaperKey);
-    if (mounted) setState(() => _chatWallpaperBytes = null);
+    await prefs.remove(allChats ? _allChatsWallpaperKey : _wallpaperKey);
+    if (mounted) {
+      final fallback = allChats ? null : prefs.getString(_allChatsWallpaperKey);
+      setState(() => _chatWallpaperBytes = fallback == null ? null : base64Decode(fallback));
+    }
   }
 
   Future<void> _loadConversationTitle() async {
@@ -2488,13 +2492,17 @@ class _ConversationScreenState extends State<ConversationScreen> {
             tooltip: 'Chat appearance',
             icon: const Icon(Icons.wallpaper_outlined),
             onSelected: (value) {
-              if (value == 'choose') unawaited(_chooseChatWallpaper());
-              if (value == 'clear') unawaited(_clearChatWallpaper());
+              if (value == 'this') unawaited(_chooseChatWallpaper(allChats: false));
+              if (value == 'all') unawaited(_chooseChatWallpaper(allChats: true));
+              if (value == 'clear_this') unawaited(_clearChatWallpaper(allChats: false));
+              if (value == 'clear_all') unawaited(_clearChatWallpaper(allChats: true));
             },
             itemBuilder: (_) => [
-              const PopupMenuItem(value: 'choose', child: Text('Choose chat wallpaper')),
-              if (_chatWallpaperBytes != null)
-                const PopupMenuItem(value: 'clear', child: Text('Remove wallpaper')),
+              const PopupMenuItem(value: 'this', child: Text('Set wallpaper for this chat')),
+              const PopupMenuItem(value: 'all', child: Text('Set wallpaper for all chats')),
+              const PopupMenuDivider(),
+              const PopupMenuItem(value: 'clear_this', child: Text('Reset this chat')),
+              const PopupMenuItem(value: 'clear_all', child: Text('Reset all chats')),
             ],
           ),
           IconButton(tooltip: 'Challenge a friend', onPressed: _startChatGameChallenge,
@@ -2503,23 +2511,23 @@ class _ConversationScreenState extends State<ConversationScreen> {
             icon: const Icon(Icons.group_outlined)),
         ],
       ),
-      body: Column(children: [
+      body: DecoratedBox(
+        decoration: BoxDecoration(
+          color: Theme.of(context).scaffoldBackgroundColor,
+          image: _chatWallpaperBytes == null ? null : DecorationImage(
+            image: MemoryImage(_chatWallpaperBytes!),
+            fit: BoxFit.cover,
+            colorFilter: ColorFilter.mode(Colors.black.withValues(alpha: 0.42), BlendMode.darken),
+          ),
+        ),
+        child: Column(children: [
         if (error != null)
           MaterialBanner(
             content: Text(error!),
             actions: [TextButton(onPressed: () => setState(() => error = null), child: const Text('Dismiss'))],
           ),
         Expanded(
-          child: DecoratedBox(
-            decoration: BoxDecoration(
-              color: Theme.of(context).scaffoldBackgroundColor,
-              image: _chatWallpaperBytes == null ? null : DecorationImage(
-                image: MemoryImage(_chatWallpaperBytes!),
-                fit: BoxFit.cover,
-                colorFilter: ColorFilter.mode(Colors.black.withValues(alpha: 0.42), BlendMode.darken),
-              ),
-            ),
-            child: StreamBuilder<List<Map<String, dynamic>>>(
+          child: StreamBuilder<List<Map<String, dynamic>>>(
             stream: _messageStream,
             builder: (context, snapshot) {
               if (snapshot.hasError) return Center(child: Text('Unable to load messages: ${snapshot.error}'));
@@ -2552,7 +2560,6 @@ class _ConversationScreenState extends State<ConversationScreen> {
                 },
               );
             },
-          ),
           ),
         ),
         if (_replyTo != null)
@@ -2603,7 +2610,8 @@ class _ConversationScreenState extends State<ConversationScreen> {
             ]),
           ),
         ),
-      ]),
+        ]),
+      ),
     );
   }
 }
