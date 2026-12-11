@@ -50,15 +50,27 @@ class _RexAssistantScreenState extends State<RexAssistantScreen> {
           });
         },
       );
+      if (mounted) setState(() => _speechAvailable = available);
+      if (!available && mounted) {
+        setState(() => _voiceError = 'Speech recognition is not supported or permission was denied.');
+      }
+    } catch (_) {
+      if (mounted) {
+        setState(() {
+          _speechAvailable = false;
+          _voiceError = 'Speech recognition is unavailable. Check microphone and speech permissions.';
+        });
+      }
+    }
+    // Keep speech input independent from text-to-speech: a device may support
+    // recognition even when its selected TTS engine cannot initialize.
+    try {
       await _tts.setLanguage('en-US');
       await _tts.setSpeechRate(0.48);
       await _tts.setVolume(1.0);
       await _tts.awaitSpeakCompletion(true);
-      if (mounted) setState(() => _speechAvailable = available);
     } catch (_) {
-      if (mounted) {
-        setState(() => _voiceError = 'Voice features are unavailable on this device.');
-      }
+      if (mounted) setState(() => _voiceError = 'Spoken replies are unavailable on this device.');
     }
   }
 
@@ -221,7 +233,11 @@ class _RexAssistantScreenState extends State<RexAssistantScreen> {
           )),
           IconButton(
             tooltip: _speakReplies ? 'Turn spoken replies off' : 'Turn spoken replies on',
-            onPressed: () => setState(() => _speakReplies = !_speakReplies),
+            onPressed: () {
+              final enabled = !_speakReplies;
+              setState(() => _speakReplies = enabled);
+              if (!enabled) _stopSpeaking();
+            },
             icon: Icon(_speakReplies ? Icons.volume_up_outlined : Icons.volume_off_outlined),
           ),
           if (_speaking)
