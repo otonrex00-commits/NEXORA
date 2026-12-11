@@ -255,9 +255,35 @@ class _PublicProfileScreenState extends State<PublicProfileScreen> {
         : RefreshIndicator(onRefresh: load, child: ListView(
             padding: const EdgeInsets.fromLTRB(20, 24, 20, 32),
             children: [
-              if (coverUrl != null) ClipRRect(
-                borderRadius: BorderRadius.circular(18),
-                child: Image.network(coverUrl!, height: 150, width: double.infinity, fit: BoxFit.cover),
+              SizedBox(
+                height: 176,
+                width: double.infinity,
+                child: Stack(fit: StackFit.expand, children: [
+                  if (coverUrl != null)
+                    Image.network(coverUrl!, fit: BoxFit.cover,
+                      errorBuilder: (_, __, ___) => const ColoredBox(color: Color(0xFF202631)))
+                  else
+                    const ColoredBox(color: Color(0xFF202631)),
+                  const DecoratedBox(decoration: BoxDecoration(
+                    gradient: LinearGradient(
+                      begin: Alignment.topCenter, end: Alignment.bottomCenter,
+                      colors: [Color(0x10000000), Color(0x99000000)],
+                    ),
+                  )),
+                  Positioned(left: 18, bottom: 12, child: Container(
+                    padding: const EdgeInsets.all(3),
+                    decoration: BoxDecoration(
+                      shape: BoxShape.circle,
+                      border: Border.all(color: Colors.white, width: 2),
+                      boxShadow: const [BoxShadow(color: Colors.black45, blurRadius: 12)],
+                    ),
+                    child: CircleAvatar(radius: 42,
+                      backgroundColor: const Color(0xFF242A33),
+                      backgroundImage: avatarUrl == null ? null : NetworkImage(avatarUrl!),
+                      child: avatarUrl == null ? const Icon(Icons.person_outline, size: 38, color: Colors.white) : null,
+                    ),
+                  )),
+                ]),
               ),
               const SizedBox(height: 14),
               Container(
@@ -268,9 +294,6 @@ class _PublicProfileScreenState extends State<PublicProfileScreen> {
                   border: Border.all(color: themeAccent.withValues(alpha: 0.28)),
                 ),
                 child: Center(child: Column(children: [
-                CircleAvatar(radius: 46, backgroundImage: avatarUrl == null ? null : NetworkImage(avatarUrl!),
-                  child: avatarUrl == null ? const Icon(Icons.person_outline, size: 42) : null),
-                const SizedBox(height: 14),
                 Row(mainAxisAlignment: MainAxisAlignment.center, children: [
                   Flexible(child: Text(name, style: TextStyle(fontSize: 22, fontWeight: FontWeight.w800, color: themeAccent))),
                   if (verifiedScopes.isNotEmpty) ...[
