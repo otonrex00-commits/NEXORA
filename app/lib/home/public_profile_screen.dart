@@ -107,7 +107,7 @@ class _PublicProfileScreenState extends State<PublicProfileScreen> {
           requestSent = request?['status'] == 'pending';
         }
       }
-      if (privateAccount && !following && me != widget.userId) {
+      if (privateAccount && !following && db.auth.currentUser?.id != widget.userId) {
         posts = [];
         shorts = [];
         videos = [];
