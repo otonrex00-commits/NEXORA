@@ -324,10 +324,14 @@ class _AccountProfileScreenState extends State<AccountProfileScreen> {
         final column = kind == 'post' ? 'pinned_post_ids' : 'pinned_content_ids';
         final current = List<dynamic>.from(profile?[column] ?? const [])
           .map((value) => value.toString()).toSet();
+        final allPinned = <String>{
+          ...List<dynamic>.from(profile?['pinned_post_ids'] ?? const []).map((value) => value.toString()),
+          ...List<dynamic>.from(profile?['pinned_content_ids'] ?? const []).map((value) => value.toString()),
+        };
         if (current.contains(id)) {
           current.remove(id);
         } else {
-          if (current.length >= 3) {
+          if (allPinned.length >= 3) {
             if (mounted) ScaffoldMessenger.of(context).showSnackBar(
               const SnackBar(content: Text('You can pin up to three items to your profile.')),
             );
