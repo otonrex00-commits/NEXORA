@@ -2480,8 +2480,21 @@ class _ConversationScreenState extends State<ConversationScreen> {
   Widget build(BuildContext context) {
     return Scaffold(
       appBar: AppBar(
-        title: Text(widget.title),
+        title: Text(_resolvedTitle ?? widget.title),
         actions: [
+          PopupMenuButton<String>(
+            tooltip: 'Chat appearance',
+            icon: const Icon(Icons.wallpaper_outlined),
+            onSelected: (value) {
+              if (value == 'choose') unawaited(_chooseChatWallpaper());
+              if (value == 'clear') unawaited(_clearChatWallpaper());
+            },
+            itemBuilder: (_) => [
+              const PopupMenuItem(value: 'choose', child: Text('Choose chat wallpaper')),
+              if (_chatWallpaperBytes != null)
+                const PopupMenuItem(value: 'clear', child: Text('Remove wallpaper')),
+            ],
+          ),
           IconButton(tooltip: 'Challenge a friend', onPressed: _startChatGameChallenge,
             icon: const Icon(Icons.sports_esports_outlined)),
           IconButton(tooltip: 'Conversation members', onPressed: showMembers,
@@ -2495,7 +2508,16 @@ class _ConversationScreenState extends State<ConversationScreen> {
             actions: [TextButton(onPressed: () => setState(() => error = null), child: const Text('Dismiss'))],
           ),
         Expanded(
-          child: StreamBuilder<List<Map<String, dynamic>>>(
+          child: DecoratedBox(
+            decoration: BoxDecoration(
+              color: Theme.of(context).scaffoldBackgroundColor,
+              image: _chatWallpaperBytes == null ? null : DecorationImage(
+                image: MemoryImage(_chatWallpaperBytes!),
+                fit: BoxFit.cover,
+                colorFilter: ColorFilter.mode(Colors.black.withValues(alpha: 0.42), BlendMode.darken),
+              ),
+            ),
+            child: StreamBuilder<List<Map<String, dynamic>>>(
             stream: _messageStream,
             builder: (context, snapshot) {
               if (snapshot.hasError) return Center(child: Text('Unable to load messages: ${snapshot.error}'));
@@ -2528,6 +2550,7 @@ class _ConversationScreenState extends State<ConversationScreen> {
                 },
               );
             },
+          ),
           ),
         ),
         if (_replyTo != null)
