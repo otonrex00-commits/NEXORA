@@ -32,6 +32,7 @@ class _AccountProfileScreenState extends State<AccountProfileScreen> {
   List<Map<String, dynamic>> profileShorts = [];
   List<Map<String, dynamic>> fullVideos = [];
   List<Map<String, dynamic>> highlights = [];
+  List<Map<String, dynamic>> savedVideos = [];
   String? avatarUrl;
   String? coverUrl;
   final Set<String> verifiedScopes = {};
@@ -48,7 +49,7 @@ class _AccountProfileScreenState extends State<AccountProfileScreen> {
     try {
       final uid = db.auth.currentUser!.id;
       profile = Map<String, dynamic>.from(await db.from('profiles')
-        .select('id,username,display_name,bio,website_url,avatar_path,cover_path,pinned_post_ids')
+        .select('id,username,display_name,bio,website_url,avatar_path,cover_path,pinned_post_ids,pinned_content_ids')
         .eq('id', uid).single());
       final coverPath = profile?['cover_path']?.toString();
       coverUrl = coverPath == null || coverPath.isEmpty
@@ -91,6 +92,24 @@ class _AccountProfileScreenState extends State<AccountProfileScreen> {
       highlights = List<Map<String, dynamic>>.from(await db.from('story_highlights')
         .select('id,title,cover_path,created_at')
         .eq('owner_user_id', uid).order('created_at', ascending: false).limit(20));
+      final savedVideoRows = List<Map<String, dynamic>>.from(await db.from('saved_video_items')
+        .select('video_kind,video_id,created_at')
+        .eq('user_id', uid).order('created_at', ascending: false).limit(100));
+      final savedShortIds = savedVideoRows.where((row) => row['video_kind'] == 'short').map((row) => row['video_id'].toString()).toList();
+      final savedFullIds = savedVideoRows.where((row) => row['video_kind'] == 'full').map((row) => row['video_id'].toString()).toList();
+      savedVideos = [];
+      if (savedShortIds.isNotEmpty) {
+        final rows = await db.from('short_video_items')
+          .select('id,caption,thumbnail_path,status,visibility,created_at')
+          .inFilter('id', savedShortIds);
+        savedVideos.addAll(List<Map<String, dynamic>>.from(rows).map((row) => {...row, '_kind': 'short'}));
+      }
+      if (savedFullIds.isNotEmpty) {
+        final rows = await db.from('video_library_items')
+          .select('id,title,status,visibility,created_at,mux_playback_id')
+          .inFilter('id', savedFullIds);
+        savedVideos.addAll(List<Map<String, dynamic>>.from(rows).map((row) => {...row, '_kind': 'video'}));
+      }
       final savedIds = (results[5] as List).map((row) => row['post_id'].toString()).toList();
       if (savedIds.isNotEmpty) {
         final savedRows = await db.from('posts').select('id,body,media_paths,created_at').inFilter('id', savedIds);
@@ -283,6 +302,40 @@ class _AccountProfileScreenState extends State<AccountProfileScreen> {
     );
   }
 
+  Future<void> _profileContentAction(Map<String, dynamic> item, String kind, String action) async {
+    final id = item['id'].toString();
+    final uid = db.auth.currentUser!.id;
+    try {
+      if (action == 'pin') {
+        final current = <String>{
+          ...List<dynamic>.from(profile?['pinned_post_ids'] ?? const []).map((v) => v.toString()),
+          ...List<dynamic>.from(profile?['pinned_content_ids'] ?? const []).map((v) => v.toString()),
+        };
+        if (current.contains(id)) {
+          current.remove(id);
+        } else {
+          current.add(id);
+        }
+        await db.from('profiles').update({'pinned_content_ids': current.toList()}).eq('id', uid);
+        profile?['pinned_content_ids'] = current.toList();
+      } else if (action == 'favorite' && kind != 'post') {
+        final videoKind = kind == 'short' ? 'short' : 'full';
+        final existing = await db.from('saved_video_items').select('id')
+          .eq('user_id', uid).eq('video_kind', videoKind).eq('video_id', id).maybeSingle();
+        if (existing == null) {
+          await db.from('saved_video_items').insert({
+            'user_id': uid, 'video_kind': videoKind, 'video_id': id,
+          });
+        }
+      }
+      await load();
+    } catch (e) {
+      if (mounted) ScaffoldMessenger.of(context).showSnackBar(
+        SnackBar(content: Text('Could not update this item: $e')),
+      );
+    }
+  }
+
   Widget _profileTab(String label, int value) => InkWell(
     onTap: () => setState(() => tab = value),
     child: Container(
@@ -360,6 +413,7 @@ class _AccountProfileScreenState extends State<AccountProfileScreen> {
     }
     if (tab == 3) {
       items.addAll(savedPosts.map((item) => {...item, '_kind': 'post'}));
+      items.addAll(savedVideos);
     }
     if (tab == 4) {
       items.removeWhere((item) => item['visibility'] != 'private');
@@ -367,10 +421,12 @@ class _AccountProfileScreenState extends State<AccountProfileScreen> {
         !privatePosts.any((post) => post['id'].toString() == item['id'].toString()));
     }
     items.sort((a, b) {
-      final ap = a['_kind'] == 'post' &&
-        List<dynamic>.from(profile?['pinned_post_ids'] ?? const []).contains(a['id']) ? 0 : 1;
-      final bp = b['_kind'] == 'post' &&
-        List<dynamic>.from(profile?['pinned_post_ids'] ?? const []).contains(b['id']) ? 0 : 1;
+      final pinnedIds = <String>{
+        ...List<dynamic>.from(profile?['pinned_post_ids'] ?? const []).map((v) => v.toString()),
+        ...List<dynamic>.from(profile?['pinned_content_ids'] ?? const []).map((v) => v.toString()),
+      };
+      final ap = pinnedIds.contains(a['id'].toString()) ? 0 : 1;
+      final bp = pinnedIds.contains(b['id'].toString()) ? 0 : 1;
       if (tab == 0 && ap != bp) return ap.compareTo(bp);
       return DateTime.tryParse(b['created_at']?.toString() ?? '')?.compareTo(
         DateTime.tryParse(a['created_at']?.toString() ?? '') ?? DateTime.fromMillisecondsSinceEpoch(0),
@@ -385,7 +441,7 @@ class _AccountProfileScreenState extends State<AccountProfileScreen> {
       final message = switch (tab) {
         1 => 'Your Shorts will appear here.',
         2 => 'Your long videos will appear here.',
-        3 => 'Your saved posts will appear here.',
+        3 => 'Your favorite posts and videos will appear here.',
         4 => 'Your private posts and videos will appear here. Only you can see them.',
         _ => 'Your posts and videos will appear here.',
       };
@@ -406,8 +462,11 @@ class _AccountProfileScreenState extends State<AccountProfileScreen> {
         final item = items[index];
         final kind = item['_kind'].toString();
         final isPrivate = item['visibility'] == 'private';
-        final isPinned = kind == 'post' &&
-          List<dynamic>.from(profile?['pinned_post_ids'] ?? const []).contains(item['id']);
+        final pinnedIds = <String>{
+          ...List<dynamic>.from(profile?['pinned_post_ids'] ?? const []).map((v) => v.toString()),
+          ...List<dynamic>.from(profile?['pinned_content_ids'] ?? const []).map((v) => v.toString()),
+        };
+        final isPinned = pinnedIds.contains(item['id'].toString());
         String? imagePath;
         if (kind == 'short') imagePath = item['thumbnail_path']?.toString();
         if (kind == 'post') {
@@ -465,6 +524,18 @@ class _AccountProfileScreenState extends State<AccountProfileScreen> {
               child: CircleAvatar(
                 radius: 12, backgroundColor: Color(0xCC000000),
                 child: Icon(Icons.lock, size: 13, color: Colors.white),
+              ),
+            ),
+            Positioned(
+              right: 2, top: 2,
+              child: PopupMenuButton<String>(
+                icon: const Icon(Icons.more_horiz, color: Colors.white, size: 20),
+                color: const Color(0xFF20242B),
+                onSelected: (action) => _profileContentAction(item, kind, action),
+                itemBuilder: (_) => [
+                  PopupMenuItem(value: 'pin', child: Text(isPinned ? 'Unpin' : 'Pin to profile')),
+                  if (kind != 'post') const PopupMenuItem(value: 'favorite', child: Text('Add to favorites')),
+                ],
               ),
             ),
             if (kind == 'video' || kind == 'short') Positioned(
