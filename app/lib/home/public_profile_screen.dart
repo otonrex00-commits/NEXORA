@@ -85,7 +85,7 @@ class _PublicProfileScreenState extends State<PublicProfileScreen> {
       final videoIds = videos.map((row) => row['id'].toString()).toList();
       final likeCounts = await Future.wait([
         postIds.isEmpty ? Future.value(<dynamic>[]) : db.from('post_reactions')
-          .select('post_id').inFilter('post_id', postIds),
+          .select('post_id').eq('reaction', 'like').inFilter('post_id', postIds),
         shortIds.isEmpty ? Future.value(<dynamic>[]) : db.from('video_engagement')
           .select('video_id').eq('video_kind', 'short').eq('reaction', 'like').inFilter('video_id', shortIds),
         videoIds.isEmpty ? Future.value(<dynamic>[]) : db.from('video_engagement')
