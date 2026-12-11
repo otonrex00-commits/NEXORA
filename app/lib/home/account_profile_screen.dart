@@ -307,17 +307,16 @@ class _AccountProfileScreenState extends State<AccountProfileScreen> {
     final uid = db.auth.currentUser!.id;
     try {
       if (action == 'pin') {
-        final current = <String>{
-          ...List<dynamic>.from(profile?['pinned_post_ids'] ?? const []).map((v) => v.toString()),
-          ...List<dynamic>.from(profile?['pinned_content_ids'] ?? const []).map((v) => v.toString()),
-        };
+        final column = kind == 'post' ? 'pinned_post_ids' : 'pinned_content_ids';
+        final current = List<dynamic>.from(profile?[column] ?? const [])
+          .map((value) => value.toString()).toSet();
         if (current.contains(id)) {
           current.remove(id);
         } else {
           current.add(id);
         }
-        await db.from('profiles').update({'pinned_content_ids': current.toList()}).eq('id', uid);
-        profile?['pinned_content_ids'] = current.toList();
+        await db.from('profiles').update({column: current.toList()}).eq('id', uid);
+        if (profile != null) profile![column] = current.toList();
       } else if (action == 'favorite' && kind != 'post') {
         final videoKind = kind == 'short' ? 'short' : 'full';
         final existing = await db.from('saved_video_items').select('id')
@@ -326,6 +325,8 @@ class _AccountProfileScreenState extends State<AccountProfileScreen> {
           await db.from('saved_video_items').insert({
             'user_id': uid, 'video_kind': videoKind, 'video_id': id,
           });
+        } else {
+          await db.from('saved_video_items').delete().eq('id', existing['id']).eq('user_id', uid);
         }
       }
       await load();
@@ -534,7 +535,11 @@ class _AccountProfileScreenState extends State<AccountProfileScreen> {
                 onSelected: (action) => _profileContentAction(item, kind, action),
                 itemBuilder: (_) => [
                   PopupMenuItem(value: 'pin', child: Text(isPinned ? 'Unpin' : 'Pin to profile')),
-                  if (kind != 'post') const PopupMenuItem(value: 'favorite', child: Text('Add to favorites')),
+                  if (kind != 'post') PopupMenuItem(
+                    value: 'favorite',
+                    child: Text(savedVideos.any((saved) => saved['id'].toString() == item['id'].toString())
+                      ? 'Remove from favorites' : 'Add to favorites'),
+                  ),
                 ],
               ),
             ),
