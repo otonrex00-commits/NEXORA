@@ -71,7 +71,7 @@ class _PublicProfileScreenState extends State<PublicProfileScreen> {
         .eq('owner_user_id', widget.userId).eq('status', 'ready').eq('visibility', 'public')
         .order('created_at', ascending: false).limit(60);
       final videoRows = await db.from('video_library_items')
-        .select('id,title,created_at,mux_playback_id')
+        .select('id,title,created_at,mux_playback_id,thumbnail_url')
         .eq('owner_user_id', widget.userId).eq('status', 'ready').eq('visibility', 'public')
         .order('created_at', ascending: false).limit(60);
       followers = List<Map<String, dynamic>>.from(followerRows).length;
@@ -445,7 +445,10 @@ class _PublicProfileScreenState extends State<PublicProfileScreen> {
                         }
                       },
                       child: Stack(fit: StackFit.expand, children: [
-                        if (imagePath != null && imagePath.isNotEmpty)
+                        if (kind == 'video' && (item['thumbnail_url'] ?? '').toString().isNotEmpty)
+                          Image.network(item['thumbnail_url'].toString(), fit: BoxFit.cover,
+                            errorBuilder: (_, __, ___) => const ColoredBox(color: Color(0xFF20242B)))
+                        else if (imagePath != null && imagePath.isNotEmpty)
                           FutureBuilder<String>(
                             future: db.storage.from('nexora-media').createSignedUrl(imagePath, 900),
                             builder: (_, snap) => snap.hasData
