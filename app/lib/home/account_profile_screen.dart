@@ -377,6 +377,56 @@ class _AccountProfileScreenState extends State<AccountProfileScreen> {
     ),
   );
 
+  Future<void> _viewOwnHighlight(Map<String, dynamic> highlight) async {
+    try {
+      final result = await db.from('story_highlight_items')
+        .select('media_path,caption,sort_order')
+        .eq('highlight_id', highlight['id'])
+        .order('sort_order', ascending: true);
+      final items = List<Map<String, dynamic>>.from(result);
+      if (!mounted) return;
+      await showModalBottomSheet<void>(
+        context: context,
+        isScrollControlled: true,
+        showDragHandle: true,
+        builder: (ctx) => SafeArea(child: SizedBox(
+          height: MediaQuery.of(ctx).size.height * 0.78,
+          child: ListView(
+            padding: const EdgeInsets.all(16),
+            children: [
+              Text(highlight['title'].toString(),
+                style: const TextStyle(fontSize: 20, fontWeight: FontWeight.w800)),
+              const SizedBox(height: 12),
+              if (items.isEmpty) const Text('This highlight has no stories yet.'),
+              ...items.map((item) => Padding(
+                padding: const EdgeInsets.only(bottom: 14),
+                child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
+                  FutureBuilder<String>(
+                    future: db.storage.from('nexora-media').createSignedUrl(item['media_path'].toString(), 1800),
+                    builder: (_, snap) => snap.hasData
+                      ? ClipRRect(borderRadius: BorderRadius.circular(14),
+                          child: Image.network(snap.data!, width: double.infinity, fit: BoxFit.contain,
+                            errorBuilder: (_, __, ___) => const SizedBox(height: 120,
+                              child: Center(child: Text('Media unavailable')))))
+                      : const SizedBox(height: 140,
+                          child: Center(child: CircularProgressIndicator())),
+                  ),
+                  if ((item['caption'] ?? '').toString().isNotEmpty)
+                    Padding(padding: const EdgeInsets.only(top: 6),
+                      child: Text(item['caption'].toString())),
+                ]),
+              )),
+            ],
+          ),
+        )),
+      );
+    } catch (e) {
+      if (mounted) ScaffoldMessenger.of(context).showSnackBar(
+        SnackBar(content: Text('Unable to open highlight: $e')),
+      );
+    }
+  }
+
   Widget _profileHighlights() => SizedBox(
     height: 112,
     child: ListView(
@@ -399,7 +449,7 @@ class _AccountProfileScreenState extends State<AccountProfileScreen> {
           ),
         ),
         ...highlights.map((item) => InkWell(
-          onTap: () => openMenu('highlights'),
+          onTap: () => _viewOwnHighlight(item),
           child: Padding(
             padding: const EdgeInsets.only(right: 14),
             child: Column(children: [
