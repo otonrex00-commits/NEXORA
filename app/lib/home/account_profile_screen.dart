@@ -117,10 +117,24 @@ class _AccountProfileScreenState extends State<AccountProfileScreen> {
         savedPosts = savedIds.map((id) => byId[id]).whereType<Map<String, dynamic>>().toList();
       } else { savedPosts = []; }
       final ids = allPostIds;
+      likes = 0;
       if (ids.isNotEmpty) {
-        final reactions = await db.from('post_reactions').select('post_id').eq('reaction', 'like').inFilter('post_id', ids);
-        likes = (reactions as List).length;
-      } else { likes = 0; }
+        final reactions = await db.from('post_reactions').select('post_id')
+          .eq('reaction', 'like').inFilter('post_id', ids);
+        likes += (reactions as List).length;
+      }
+      final shortIdsForLikes = profileShorts.map((item) => item['id'].toString()).toList();
+      final videoIdsForLikes = fullVideos.map((item) => item['id'].toString()).toList();
+      if (shortIdsForLikes.isNotEmpty) {
+        final reactions = await db.from('video_engagement').select('video_id')
+          .eq('video_kind', 'short').eq('reaction', 'like').inFilter('video_id', shortIdsForLikes);
+        likes += (reactions as List).length;
+      }
+      if (videoIdsForLikes.isNotEmpty) {
+        final reactions = await db.from('video_engagement').select('video_id')
+          .eq('video_kind', 'full').eq('reaction', 'like').inFilter('video_id', videoIdsForLikes);
+        likes += (reactions as List).length;
+      }
       final path = profile?['avatar_path']?.toString();
       avatarUrl = path == null || path.isEmpty ? null
         : await db.storage.from('nexora-media').createSignedUrl(path, 3600);
