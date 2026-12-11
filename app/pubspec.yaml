@@ -30,6 +30,8 @@ dependencies:
   video_player: ^2.9.2
   filmkit: ^0.7.1
   share_plus: ^10.1.4
+  speech_to_text: ^7.3.0
+  flutter_tts: ^4.2.3
 dev_dependencies:
   flutter_test:
     sdk: flutter
