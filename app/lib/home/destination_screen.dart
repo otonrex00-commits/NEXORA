@@ -1990,9 +1990,13 @@ class _ConversationScreenState extends State<ConversationScreen> {
       setState(() { sending = true; error = null; });
       final userId = db.auth.currentUser?.id;
       if (userId == null) throw Exception('Sign in again before sharing media.');
-      final bytes = await file.readAsBytes();
-      if (bytes.isEmpty || bytes.length > 50 * 1024 * 1024) {
+      final fileSize = await file.length();
+      if (fileSize <= 0 || fileSize > 50 * 1024 * 1024) {
         throw Exception('Chat media must be smaller than 50 MB.');
+      }
+      final bytes = await file.readAsBytes();
+      if (bytes.isEmpty || bytes.length != fileSize) {
+        throw Exception('The selected media could not be read completely. Choose it again and retry.');
       }
       final extension = file.name.contains('.')
           ? file.name.split('.').last.toLowerCase()
