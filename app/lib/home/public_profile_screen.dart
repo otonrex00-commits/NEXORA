@@ -1,6 +1,8 @@
 import 'package:material_ui/material_ui.dart';
 import 'package:supabase_flutter/supabase_flutter.dart';
 import 'package:url_launcher/url_launcher.dart';
+import 'shorts_screen.dart';
+import 'video_watch_screen.dart';
 
 class PublicProfileScreen extends StatefulWidget {
   const PublicProfileScreen({super.key, required this.userId});
@@ -12,7 +14,7 @@ class PublicProfileScreen extends StatefulWidget {
 class _PublicProfileScreenState extends State<PublicProfileScreen> {
   final db = Supabase.instance.client;
   Map<String, dynamic>? profile;
-  List<Map<String, dynamic>> posts = [], highlights = [];
+  List<Map<String, dynamic>> posts = [], highlights = [], shorts = [], videos = [];
   Set<String> pinnedIds = {};
   String? coverUrl;
   String? avatarUrl;
@@ -62,10 +64,20 @@ class _PublicProfileScreenState extends State<PublicProfileScreen> {
         .order('created_at', ascending: false).limit(30);
       final highlightRows = await db.from('story_highlights').select('id,title,cover_path')
         .eq('owner_user_id', widget.userId).order('created_at', ascending: false);
+      final shortRows = await db.from('short_video_items')
+        .select('id,caption,thumbnail_path,created_at')
+        .eq('owner_user_id', widget.userId).eq('status', 'ready').eq('visibility', 'public')
+        .order('created_at', ascending: false).limit(60);
+      final videoRows = await db.from('video_library_items')
+        .select('id,title,created_at,mux_playback_id')
+        .eq('owner_user_id', widget.userId).eq('status', 'ready').eq('visibility', 'public')
+        .order('created_at', ascending: false).limit(60);
       followers = List<Map<String, dynamic>>.from(followerRows).length;
       followingCount = List<Map<String, dynamic>>.from(followingRows).length;
       posts = List<Map<String, dynamic>>.from(postRows);
       highlights = List<Map<String, dynamic>>.from(highlightRows);
+      shorts = List<Map<String, dynamic>>.from(shortRows);
+      videos = List<Map<String, dynamic>>.from(videoRows);
       pinnedIds = Set<String>.from(List<dynamic>.from(profile?['pinned_post_ids'] ?? []).map((v) => v.toString()));
       posts.sort((a, b) {
         final ap = pinnedIds.contains(a['id'].toString()) ? 0 : 1;
@@ -312,36 +324,81 @@ class _PublicProfileScreenState extends State<PublicProfileScreen> {
                   )).toList(),
                 )),
               ],
-              const SizedBox(height: 28),
-              const Text('Posts', style: TextStyle(fontSize: 18, fontWeight: FontWeight.w800)),
+              const SizedBox(height: 24),
+              const Text('Videos & posts', style: TextStyle(fontSize: 18, fontWeight: FontWeight.w800)),
               const SizedBox(height: 12),
-              if (posts.isEmpty) Padding(
-                padding: EdgeInsets.symmetric(vertical: 32),
-                child: Center(child: Text(privateAccount && !isMe && !following
-                  ? 'This account is private. Request to follow to see posts.'
-                  : 'No public posts yet')),
-              ),
-              ...posts.map((post) => Card(
-                margin: const EdgeInsets.only(bottom: 12),
-                child: Padding(padding: const EdgeInsets.all(16), child: Column(
-                  crossAxisAlignment: CrossAxisAlignment.start,
-                  children: [
-                    if (pinnedIds.contains(post['id'].toString()))
-                      const Padding(padding: EdgeInsets.only(bottom: 8),
-                        child: Row(children: [Icon(Icons.push_pin, size: 14), SizedBox(width: 5), Text('Pinned', style: TextStyle(fontSize: 12))])),
-
-                    if ((post['body'] ?? '').toString().isNotEmpty) Text(post['body'].toString()),
-                    ...((post['media_paths'] as List<dynamic>? ?? const []).map((path) =>
-                      Padding(padding: const EdgeInsets.only(top: 10), child: FutureBuilder<String>(
-                        future: db.storage.from('nexora-media').createSignedUrl(path.toString(), 900),
-                        builder: (_, snap) => snap.hasData
-                          ? ClipRRect(borderRadius: BorderRadius.circular(12), child: Image.network(snap.data!, width: double.infinity, fit: BoxFit.cover))
-                          : const SizedBox(height: 120, child: Center(child: CircularProgressIndicator(strokeWidth: 2))),
-                      )),
-                    )),
-                  ],
-                )),
-              )),
+              if (privateAccount && !isMe && !following)
+                const Padding(
+                  padding: EdgeInsets.symmetric(vertical: 32),
+                  child: Center(child: Text('This account is private. Request to follow to see posts and videos.')),
+                )
+              else if (posts.isEmpty && shorts.isEmpty && videos.isEmpty)
+                const Padding(
+                  padding: EdgeInsets.symmetric(vertical: 32),
+                  child: Center(child: Text('No public posts or videos yet')),
+                )
+              else
+                GridView.builder(
+                  shrinkWrap: true,
+                  physics: const NeverScrollableScrollPhysics(),
+                  itemCount: posts.length + shorts.length + videos.length,
+                  gridDelegate: const SliverGridDelegateWithFixedCrossAxisCount(
+                    crossAxisCount: 3, crossAxisSpacing: 2, mainAxisSpacing: 2, childAspectRatio: 0.68,
+                  ),
+                  itemBuilder: (context, index) {
+                    final kind = index < shorts.length ? 'short' :
+                      index < shorts.length + videos.length ? 'video' : 'post';
+                    final item = kind == 'short' ? shorts[index] :
+                      kind == 'video' ? videos[index - shorts.length] :
+                      posts[index - shorts.length - videos.length];
+                    String? imagePath;
+                    if (kind == 'short') imagePath = item['thumbnail_path']?.toString();
+                    if (kind == 'post') {
+                      final paths = List<dynamic>.from(item['media_paths'] ?? const []);
+                      if (paths.isNotEmpty) imagePath = paths.first.toString();
+                    }
+                    return InkWell(
+                      onTap: () {
+                        if (kind == 'short') {
+                          Navigator.of(context).push(MaterialPageRoute<void>(
+                            builder: (_) => ShortsScreen(initialShortId: item['id'].toString()),
+                          ));
+                        } else if (kind == 'video') {
+                          Navigator.of(context).push(MaterialPageRoute<void>(
+                            builder: (_) => VideoWatchScreen(videoId: item['id'].toString()),
+                          ));
+                        } else {
+                          final body = (item['body'] ?? '').toString();
+                          showDialog<void>(context: context, builder: (ctx) => AlertDialog(
+                            content: SingleChildScrollView(child: Text(body.isEmpty ? 'Post' : body)),
+                            actions: [TextButton(onPressed: () => Navigator.pop(ctx), child: const Text('Close'))],
+                          ));
+                        }
+                      },
+                      child: Stack(fit: StackFit.expand, children: [
+                        if (imagePath != null && imagePath.isNotEmpty)
+                          FutureBuilder<String>(
+                            future: db.storage.from('nexora-media').createSignedUrl(imagePath, 900),
+                            builder: (_, snap) => snap.hasData
+                              ? Image.network(snap.data!, fit: BoxFit.cover,
+                                  errorBuilder: (_, __, ___) => const ColoredBox(color: Color(0xFF20242B)))
+                              : const ColoredBox(color: Color(0xFF20242B)),
+                          )
+                        else
+                          const ColoredBox(color: Color(0xFF20242B),
+                            child: Center(child: Icon(Icons.play_circle_fill, color: Colors.white, size: 34))),
+                        if (kind == 'post' && pinnedIds.contains(item['id'].toString()))
+                          const Positioned(left: 5, top: 5, child: DecoratedBox(
+                            decoration: BoxDecoration(color: Color(0xFFE52D55), borderRadius: BorderRadius.all(Radius.circular(4))),
+                            child: Padding(padding: EdgeInsets.symmetric(horizontal: 6, vertical: 3),
+                              child: Text('Pinned', style: TextStyle(color: Colors.white, fontSize: 10, fontWeight: FontWeight.w800))),
+                          )),
+                        if (kind != 'post') const Positioned(left: 5, bottom: 5,
+                          child: Icon(Icons.play_arrow_rounded, color: Colors.white, size: 22)),
+                      ]),
+                    );
+                  },
+                ),
             ],
           )),
     );
