@@ -684,6 +684,7 @@ class _AccountProfileScreenState extends State<AccountProfileScreen> {
     ]),
   );
 
+  // ignore: unused_element
   Widget _tabButton(IconData icon, int value) => Expanded(child: InkWell(
     onTap: () => setState(() => tab = value),
     child: Container(height: 48, decoration: BoxDecoration(
@@ -871,6 +872,7 @@ class _AccountProfileScreenState extends State<AccountProfileScreen> {
     }
   }
 
+  // ignore: unused_element
   Widget _shortsProfileSection() {
     return Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
       Container(
@@ -941,6 +943,7 @@ class _AccountProfileScreenState extends State<AccountProfileScreen> {
     ]);
   }
 
+  // ignore: unused_element
   Widget _postGrid(List<Map<String, dynamic>> items, {required String emptyMessage}) {
     if (items.isEmpty) {
       return Padding(
