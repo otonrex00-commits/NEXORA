@@ -327,6 +327,12 @@ class _AccountProfileScreenState extends State<AccountProfileScreen> {
         if (current.contains(id)) {
           current.remove(id);
         } else {
+          if (current.length >= 3) {
+            if (mounted) ScaffoldMessenger.of(context).showSnackBar(
+              const SnackBar(content: Text('You can pin up to three items to your profile.')),
+            );
+            return;
+          }
           current.add(id);
         }
         await db.from('profiles').update({column: current.toList()}).eq('id', uid);
