@@ -110,6 +110,7 @@ class DestinationScreen extends StatefulWidget {
 }
 
 class _DestinationScreenState extends State<DestinationScreen> {
+  static final Map<String, List<Map<String, dynamic>>> _homeFeedCache = {};
   bool loading = false;
   String? error;
   List<Map<String, dynamic>> rows = [];
@@ -155,7 +156,15 @@ class _DestinationScreenState extends State<DestinationScreen> {
 
   Future<void> load() async {
     if (!mounted) return;
-    setState(() { loading = true; error = null; });
+    final cacheUserId = db.auth.currentUser?.id;
+    final cachedFeed = widget.index == 0 && cacheUserId != null
+        ? _homeFeedCache[cacheUserId]
+        : null;
+    setState(() {
+      loading = cachedFeed == null;
+      error = null;
+      if (cachedFeed != null) rows = List<Map<String, dynamic>>.from(cachedFeed);
+    });
     try {
       switch (widget.index) {
         case 0:
@@ -280,6 +289,9 @@ class _DestinationScreenState extends State<DestinationScreen> {
           break;
         default:
           rows = [];
+      }
+      if (widget.index == 0 && cacheUserId != null) {
+        _homeFeedCache[cacheUserId] = List<Map<String, dynamic>>.from(rows);
       }
     } catch (e) {
       error = e.toString();
