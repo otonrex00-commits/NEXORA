@@ -85,8 +85,10 @@ class _WalletScreenState extends State<WalletScreen> {
 
   Future<void> _prepareAccess() async {
     try {
-      final configured = await WalletAccessService.isConfigured();
-      final biometricEnabled = await WalletAccessService.biometricEnabled();
+      final userId = Supabase.instance.client.auth.currentUser?.id;
+      if (userId == null) throw Exception('Sign in to access your wallet.');
+      final configured = await WalletAccessService.isConfigured(userId: userId);
+      final biometricEnabled = await WalletAccessService.biometricEnabled(userId: userId);
       var biometricAvailable = false;
       try {
         biometricAvailable = await _localAuth.isDeviceSupported() &&
@@ -143,7 +145,9 @@ class _WalletScreenState extends State<WalletScreen> {
     }
     setState(() { _savingPassword = true; _accessError = null; });
     try {
-      await WalletAccessService.configurePassword(password);
+      final userId = Supabase.instance.client.auth.currentUser?.id;
+      if (userId == null) throw Exception('Sign in to secure your wallet.');
+      await WalletAccessService.configurePassword(userId: userId, password: password);
       var biometricEnabled = false;
       if (_enableBiometricOnSetup && _biometricAvailable) {
         try {
@@ -158,7 +162,7 @@ class _WalletScreenState extends State<WalletScreen> {
           biometricEnabled = false;
         }
       }
-      await WalletAccessService.setBiometricEnabled(biometricEnabled);
+      await WalletAccessService.setBiometricEnabled(userId: userId, enabled: biometricEnabled);
       if (!mounted) return;
       setState(() {
         _configured = true;
@@ -178,7 +182,9 @@ class _WalletScreenState extends State<WalletScreen> {
   Future<void> _unlockWithPassword() async {
     setState(() { _savingPassword = true; _accessError = null; });
     try {
-      final valid = await WalletAccessService.verifyPassword(_unlockPassword.text);
+      final userId = Supabase.instance.client.auth.currentUser?.id;
+      if (userId == null) throw Exception('Sign in to unlock your wallet.');
+      final valid = await WalletAccessService.verifyPassword(userId: userId, password: _unlockPassword.text);
       if (!mounted) return;
       if (!valid) {
         setState(() => _accessError = 'That wallet password is incorrect.');
