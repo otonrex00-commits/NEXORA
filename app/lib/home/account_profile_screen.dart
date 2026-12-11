@@ -12,6 +12,8 @@ import 'profile_privacy_screen.dart';
 import 'story_highlights_screen.dart';
 import 'support_screen.dart';
 import 'stream_screen.dart';
+import 'shorts_screen.dart';
+import 'video_watch_screen.dart';
 import '../../theme/theme_settings_screen.dart';
 
 class AccountProfileScreen extends StatefulWidget {
@@ -28,6 +30,8 @@ class _AccountProfileScreenState extends State<AccountProfileScreen> {
   List<Map<String, dynamic>> privatePosts = [];
   List<Map<String, dynamic>> savedPosts = [];
   List<Map<String, dynamic>> profileShorts = [];
+  List<Map<String, dynamic>> fullVideos = [];
+  List<Map<String, dynamic>> highlights = [];
   String? avatarUrl;
   String? coverUrl;
   final Set<String> verifiedScopes = {};
@@ -44,7 +48,7 @@ class _AccountProfileScreenState extends State<AccountProfileScreen> {
     try {
       final uid = db.auth.currentUser!.id;
       profile = Map<String, dynamic>.from(await db.from('profiles')
-        .select('id,username,display_name,bio,avatar_path,cover_path')
+        .select('id,username,display_name,bio,website_url,avatar_path,cover_path,pinned_post_ids')
         .eq('id', uid).single());
       final coverPath = profile?['cover_path']?.toString();
       coverUrl = coverPath == null || coverPath.isEmpty
@@ -79,8 +83,14 @@ class _AccountProfileScreenState extends State<AccountProfileScreen> {
       postCount = allPostIds.length;
       privatePosts = List<Map<String, dynamic>>.from(results[4] as List);
       profileShorts = List<Map<String, dynamic>>.from(await db.from('short_video_items')
-        .select('id,caption,thumbnail_path,status,created_at')
+        .select('id,caption,thumbnail_path,status,visibility,created_at')
         .eq('owner_user_id', uid).order('created_at', ascending: false).limit(60));
+      fullVideos = List<Map<String, dynamic>>.from(await db.from('video_library_items')
+        .select('id,title,status,visibility,created_at,mux_playback_id')
+        .eq('owner_user_id', uid).order('created_at', ascending: false).limit(60));
+      highlights = List<Map<String, dynamic>>.from(await db.from('story_highlights')
+        .select('id,title,cover_path,created_at')
+        .eq('owner_user_id', uid).order('created_at', ascending: false).limit(20));
       final savedIds = (results[5] as List).map((row) => row['post_id'].toString()).toList();
       if (savedIds.isNotEmpty) {
         final savedRows = await db.from('posts').select('id,body,media_paths,created_at').inFilter('id', savedIds);
@@ -254,19 +264,219 @@ class _AccountProfileScreenState extends State<AccountProfileScreen> {
               ]),
             ),
             const Divider(height: 1),
-            Row(children: [
-              _tabButton(Icons.grid_on_outlined, 0),
-              _tabButton(Icons.lock_outline, 1),
-              _tabButton(Icons.bookmark_border, 2),
-              _tabButton(Icons.play_circle_outline, 3),
-            ]),
+            if (highlights.isNotEmpty) _profileHighlights(),
             const Divider(height: 1),
-            if (tab == 0) _postGrid(posts, emptyMessage: 'You have not posted anything yet.'),
-            if (tab == 1) _postGrid(privatePosts, emptyMessage: 'You have no private posts yet.'),
-            if (tab == 2) _postGrid(savedPosts, emptyMessage: 'You have not saved any posts yet.'),
-            if (tab == 3) _shortsProfileSection(),
+            SingleChildScrollView(
+              scrollDirection: Axis.horizontal,
+              child: Row(children: [
+                _profileTab('All', 0),
+                _profileTab('Shorts', 1),
+                _profileTab('Videos', 2),
+                _profileTab('Favorites', 3),
+                _profileTab('Private', 4),
+              ]),
+            ),
+            const Divider(height: 1),
+            _profileContentGrid(),
           ],
         )),
+    );
+  }
+
+  Widget _profileTab(String label, int value) => InkWell(
+    onTap: () => setState(() => tab = value),
+    child: Container(
+      constraints: const BoxConstraints(minWidth: 68, minHeight: 48),
+      alignment: Alignment.center,
+      padding: const EdgeInsets.symmetric(horizontal: 14),
+      decoration: BoxDecoration(
+        border: Border(bottom: BorderSide(
+          color: tab == value ? Theme.of(context).colorScheme.primary : Colors.transparent,
+          width: 2,
+        )),
+      ),
+      child: Text(label, style: TextStyle(
+        fontSize: 13,
+        fontWeight: tab == value ? FontWeight.w800 : FontWeight.w500,
+        color: tab == value ? Theme.of(context).colorScheme.primary : Theme.of(context).colorScheme.onSurfaceVariant,
+      )),
+    ),
+  );
+
+  Widget _profileHighlights() => SizedBox(
+    height: 112,
+    child: ListView(
+      scrollDirection: Axis.horizontal,
+      padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 10),
+      children: [
+        InkWell(
+          onTap: () => openMenu('highlights'),
+          child: Padding(
+            padding: const EdgeInsets.only(right: 14),
+            child: Column(children: [
+              CircleAvatar(
+                radius: 30,
+                backgroundColor: Theme.of(context).colorScheme.surfaceContainerHighest,
+                child: const Icon(Icons.add, size: 28),
+              ),
+              const SizedBox(height: 5),
+              const Text('New', style: TextStyle(fontSize: 11)),
+            ]),
+          ),
+        ),
+        ...highlights.map((item) => InkWell(
+          onTap: () => openMenu('highlights'),
+          child: Padding(
+            padding: const EdgeInsets.only(right: 14),
+            child: Column(children: [
+              CircleAvatar(
+                radius: 30,
+                backgroundColor: Theme.of(context).colorScheme.surfaceContainerHighest,
+                child: const Icon(Icons.auto_awesome_outlined),
+              ),
+              const SizedBox(height: 5),
+              SizedBox(width: 68, child: Text(item['title'].toString(),
+                maxLines: 1, overflow: TextOverflow.ellipsis,
+                textAlign: TextAlign.center, style: const TextStyle(fontSize: 11))),
+            ]),
+          ),
+        )),
+      ],
+    ),
+  );
+
+  List<Map<String, dynamic>> _visibleProfileItems() {
+    final items = <Map<String, dynamic>>[];
+    if (tab == 0 || tab == 1 || tab == 4) {
+      items.addAll(profileShorts.where((item) => tab != 1 || item['status'] == 'ready')
+        .map((item) => {...item, '_kind': 'short'}));
+    }
+    if (tab == 0 || tab == 2 || tab == 4) {
+      items.addAll(fullVideos.map((item) => {...item, '_kind': 'video'}));
+    }
+    if (tab == 0 || tab == 4) {
+      items.addAll((tab == 4 ? privatePosts : posts)
+        .map((item) => {...item, '_kind': 'post'}));
+    }
+    if (tab == 3) {
+      items.addAll(savedPosts.map((item) => {...item, '_kind': 'post'}));
+    }
+    if (tab == 4) {
+      items.removeWhere((item) => item['visibility'] != 'private');
+      items.removeWhere((item) => item['_kind'] == 'post' &&
+        !privatePosts.any((post) => post['id'].toString() == item['id'].toString()));
+    }
+    items.sort((a, b) {
+      final ap = a['_kind'] == 'post' &&
+        List<dynamic>.from(profile?['pinned_post_ids'] ?? const []).contains(a['id']) ? 0 : 1;
+      final bp = b['_kind'] == 'post' &&
+        List<dynamic>.from(profile?['pinned_post_ids'] ?? const []).contains(b['id']) ? 0 : 1;
+      if (tab == 0 && ap != bp) return ap.compareTo(bp);
+      return DateTime.tryParse(b['created_at']?.toString() ?? '')?.compareTo(
+        DateTime.tryParse(a['created_at']?.toString() ?? '') ?? DateTime.fromMillisecondsSinceEpoch(0),
+      ) ?? 0;
+    });
+    return items;
+  }
+
+  Widget _profileContentGrid() {
+    final items = _visibleProfileItems();
+    if (items.isEmpty) {
+      final message = switch (tab) {
+        1 => 'Your Shorts will appear here.',
+        2 => 'Your long videos will appear here.',
+        3 => 'Your saved posts will appear here.',
+        4 => 'Your private posts and videos will appear here. Only you can see them.',
+        _ => 'Your posts and videos will appear here.',
+      };
+      return Padding(
+        padding: const EdgeInsets.symmetric(vertical: 48, horizontal: 24),
+        child: Center(child: Text(message, textAlign: TextAlign.center)),
+      );
+    }
+    return GridView.builder(
+      shrinkWrap: true,
+      physics: const NeverScrollableScrollPhysics(),
+      padding: const EdgeInsets.all(2),
+      itemCount: items.length,
+      gridDelegate: const SliverGridDelegateWithFixedCrossAxisCount(
+        crossAxisCount: 3, crossAxisSpacing: 2, mainAxisSpacing: 2, childAspectRatio: 0.68,
+      ),
+      itemBuilder: (context, index) {
+        final item = items[index];
+        final kind = item['_kind'].toString();
+        final isPrivate = item['visibility'] == 'private';
+        final isPinned = kind == 'post' &&
+          List<dynamic>.from(profile?['pinned_post_ids'] ?? const []).contains(item['id']);
+        String? imagePath;
+        if (kind == 'short') imagePath = item['thumbnail_path']?.toString();
+        if (kind == 'post') {
+          final paths = List<dynamic>.from(item['media_paths'] ?? const []);
+          if (paths.isNotEmpty) imagePath = paths.first.toString();
+        }
+        return InkWell(
+          onTap: () {
+            if (kind == 'short') {
+              Navigator.of(context).push(MaterialPageRoute<void>(
+                builder: (_) => ShortsScreen(initialShortId: item['id'].toString()),
+              ));
+            } else if (kind == 'video') {
+              Navigator.of(context).push(MaterialPageRoute<void>(
+                builder: (_) => VideoWatchScreen(videoId: item['id'].toString()),
+              ));
+            } else {
+              _openPost(item);
+            }
+          },
+          child: Stack(fit: StackFit.expand, children: [
+            if (imagePath != null && imagePath.isNotEmpty)
+              FutureBuilder<String>(
+                future: db.storage.from('nexora-media').createSignedUrl(imagePath, 900),
+                builder: (_, snap) => snap.hasData
+                  ? Image.network(snap.data!, fit: BoxFit.cover,
+                    errorBuilder: (_, __, ___) => const ColoredBox(color: Color(0xFF20242B)))
+                  : const ColoredBox(color: Color(0xFF20242B),
+                    child: Center(child: CircularProgressIndicator(strokeWidth: 2))),
+              )
+            else
+              ColoredBox(
+                color: const Color(0xFF20242B),
+                child: Center(child: Icon(
+                  kind == 'video' ? Icons.play_circle_fill : Icons.article_outlined,
+                  color: Colors.white, size: 34,
+                )),
+              ),
+            if (kind != 'post') const Positioned(
+              left: 6, bottom: 6,
+              child: Icon(Icons.play_arrow_rounded, color: Colors.white, size: 22),
+            ),
+            if (isPinned) const Positioned(
+              left: 5, top: 5,
+              child: DecoratedBox(
+                decoration: BoxDecoration(color: Color(0xFFE52D55), borderRadius: BorderRadius.all(Radius.circular(4))),
+                child: Padding(
+                  padding: EdgeInsets.symmetric(horizontal: 6, vertical: 3),
+                  child: Text('Pinned', style: TextStyle(color: Colors.white, fontSize: 10, fontWeight: FontWeight.w800)),
+                ),
+              ),
+            ),
+            if (isPrivate) const Positioned(
+              right: 5, top: 5,
+              child: CircleAvatar(
+                radius: 12, backgroundColor: Color(0xCC000000),
+                child: Icon(Icons.lock, size: 13, color: Colors.white),
+              ),
+            ),
+            if (kind == 'video' || kind == 'short') Positioned(
+              left: 5, right: 5, bottom: 5,
+              child: Text((item['title'] ?? item['caption'] ?? '').toString(),
+                maxLines: 2, overflow: TextOverflow.ellipsis,
+                style: const TextStyle(color: Colors.white, fontSize: 10, fontWeight: FontWeight.w700,
+                  shadows: [Shadow(color: Colors.black, blurRadius: 5)])),
+            ),
+          ]),
+        );
+      },
     );
   }
 
