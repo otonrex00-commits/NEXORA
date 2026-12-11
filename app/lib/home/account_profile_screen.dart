@@ -87,7 +87,7 @@ class _AccountProfileScreenState extends State<AccountProfileScreen> {
         .select('id,caption,thumbnail_path,status,visibility,created_at')
         .eq('owner_user_id', uid).order('created_at', ascending: false).limit(60));
       fullVideos = List<Map<String, dynamic>>.from(await db.from('video_library_items')
-        .select('id,title,status,visibility,created_at,mux_playback_id')
+        .select('id,title,status,visibility,created_at,mux_playback_id,thumbnail_url')
         .eq('owner_user_id', uid).order('created_at', ascending: false).limit(60));
       highlights = List<Map<String, dynamic>>.from(await db.from('story_highlights')
         .select('id,title,cover_path,created_at')
@@ -563,7 +563,10 @@ class _AccountProfileScreenState extends State<AccountProfileScreen> {
             }
           },
           child: Stack(fit: StackFit.expand, children: [
-            if (imagePath != null && imagePath.isNotEmpty)
+            if (kind == 'video' && (item['thumbnail_url'] ?? '').toString().isNotEmpty)
+              Image.network(item['thumbnail_url'].toString(), fit: BoxFit.cover,
+                errorBuilder: (_, __, ___) => const ColoredBox(color: Color(0xFF20242B)))
+            else if (imagePath != null && imagePath.isNotEmpty)
               FutureBuilder<String>(
                 future: db.storage.from('nexora-media').createSignedUrl(imagePath, 900),
                 builder: (_, snap) => snap.hasData
