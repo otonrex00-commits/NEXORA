@@ -9,6 +9,7 @@ import 'package:record/record.dart';
 import 'package:share_plus/share_plus.dart';
 import 'package:supabase_flutter/supabase_flutter.dart';
 import 'package:video_player/video_player.dart';
+import 'package:shared_preferences/shared_preferences.dart';
 
 import 'arcade_screen.dart';
 import 'creator_analytics_screen.dart';
@@ -1467,14 +1468,72 @@ class _ConversationScreenState extends State<ConversationScreen> {
   Completer<void>? voiceStreamDone;
   final BytesBuilder voiceBuffer = BytesBuilder();
   late final Stream<List<Map<String, dynamic>>> _messageStream;
+  Uint8List? _chatWallpaperBytes;
+  String? _resolvedTitle;
 
   @override
   void initState() {
     super.initState();
+    unawaited(_loadChatWallpaper());
+    unawaited(_loadConversationTitle());
     _messageStream = db.from('messages').stream(primaryKey: ['id'])
       .eq('conversation_id', widget.conversationId)
       .order('created_at', ascending: false)
       .limit(100);
+  }
+
+
+  String get _wallpaperKey => 'nexora_chat_wallpaper_${db.auth.currentUser?.id}_${widget.conversationId}';
+
+  Future<void> _loadChatWallpaper() async {
+    try {
+      final prefs = await SharedPreferences.getInstance();
+      final encoded = prefs.getString(_wallpaperKey);
+      if (encoded == null || encoded.isEmpty) return;
+      final bytes = base64Decode(encoded);
+      if (mounted) setState(() => _chatWallpaperBytes = bytes);
+    } catch (_) {}
+  }
+
+  Future<void> _chooseChatWallpaper() async {
+    try {
+      final image = await ImagePicker().pickImage(source: ImageSource.gallery, imageQuality: 82, maxWidth: 1600);
+      if (image == null) return;
+      final bytes = await image.readAsBytes();
+      if (bytes.isEmpty || bytes.length > 3 * 1024 * 1024) {
+        throw Exception('Choose a chat wallpaper smaller than 3 MB.');
+      }
+      final prefs = await SharedPreferences.getInstance();
+      await prefs.setString(_wallpaperKey, base64Encode(bytes));
+      if (mounted) setState(() => _chatWallpaperBytes = bytes);
+    } catch (e) {
+      if (mounted) ScaffoldMessenger.of(context).showSnackBar(SnackBar(content: Text('Unable to set chat wallpaper: $e')));
+    }
+  }
+
+  Future<void> _clearChatWallpaper() async {
+    final prefs = await SharedPreferences.getInstance();
+    await prefs.remove(_wallpaperKey);
+    if (mounted) setState(() => _chatWallpaperBytes = null);
+  }
+
+  Future<void> _loadConversationTitle() async {
+    try {
+      final me = db.auth.currentUser?.id;
+      if (me == null) return;
+      final conversation = await db.from('conversations').select('conversation_type')
+        .eq('id', widget.conversationId).maybeSingle();
+      if (conversation?['conversation_type'] != 'direct') return;
+      final members = await db.from('conversation_members').select('user_id')
+        .eq('conversation_id', widget.conversationId);
+      final others = List<Map<String, dynamic>>.from(members)
+        .map((row) => row['user_id'].toString()).where((id) => id != me).toList();
+      if (others.isEmpty) return;
+      final profile = await db.from('profiles').select('display_name')
+        .eq('id', others.first).maybeSingle();
+      final name = profile?['display_name']?.toString().trim();
+      if (mounted) setState(() => _resolvedTitle = name != null && name.isNotEmpty ? name : 'NEXORA member');
+    } catch (_) {}
   }
 
   @override
