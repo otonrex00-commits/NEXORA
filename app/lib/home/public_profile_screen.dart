@@ -1,5 +1,6 @@
 import 'package:material_ui/material_ui.dart';
 import 'package:supabase_flutter/supabase_flutter.dart';
+import 'package:url_launcher/url_launcher.dart';
 
 class PublicProfileScreen extends StatefulWidget {
   const PublicProfileScreen({super.key, required this.userId});
@@ -34,7 +35,7 @@ class _PublicProfileScreenState extends State<PublicProfileScreen> {
     setState(() { loading = true; error = null; isOnline = false; });
     try {
       final data = await db.from('profiles')
-        .select('id,username,display_name,bio,avatar_path,cover_path,profile_theme,pinned_post_ids,account_private')
+        .select('id,username,display_name,bio,website_url,avatar_path,cover_path,profile_theme,pinned_post_ids,account_private')
         .eq('id', widget.userId).single();
       profile = Map<String, dynamic>.from(data);
       final channelRows = await db.from('video_channels').select('id')
@@ -258,6 +259,19 @@ class _PublicProfileScreenState extends State<PublicProfileScreen> {
                 if ((profile?['bio'] ?? '').toString().isNotEmpty) ...[
                   const SizedBox(height: 10),
                   Text(profile!['bio'].toString(), textAlign: TextAlign.center),
+                ],
+                if ((profile?['website_url'] ?? '').toString().trim().isNotEmpty) ...[
+                  const SizedBox(height: 8),
+                  TextButton.icon(
+                    onPressed: () async {
+                      final raw = profile!['website_url'].toString().trim();
+                      final uri = Uri.tryParse(raw);
+                      if (uri == null || !uri.hasAuthority) return;
+                      await launchUrl(uri, mode: LaunchMode.externalApplication);
+                    },
+                    icon: const Icon(Icons.link, size: 17),
+                    label: Text(profile!['website_url'].toString(), maxLines: 1, overflow: TextOverflow.ellipsis),
+                  ),
                 ],
                 const SizedBox(height: 18),
                 Row(mainAxisAlignment: MainAxisAlignment.center, children: [
