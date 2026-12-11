@@ -29,6 +29,7 @@ class _PublicProfileScreenState extends State<PublicProfileScreen> {
   int followers = 0;
   int followingCount = 0;
   int videoSubscribers = 0;
+  int likes = 0;
   String? error;
 
   @override
@@ -79,6 +80,18 @@ class _PublicProfileScreenState extends State<PublicProfileScreen> {
       highlights = List<Map<String, dynamic>>.from(highlightRows);
       shorts = List<Map<String, dynamic>>.from(shortRows);
       videos = List<Map<String, dynamic>>.from(videoRows);
+      final postIds = posts.map((row) => row['id'].toString()).toList();
+      final shortIds = shorts.map((row) => row['id'].toString()).toList();
+      final videoIds = videos.map((row) => row['id'].toString()).toList();
+      final likeCounts = await Future.wait([
+        postIds.isEmpty ? Future.value(<dynamic>[]) : db.from('post_reactions')
+          .select('post_id').inFilter('post_id', postIds),
+        shortIds.isEmpty ? Future.value(<dynamic>[]) : db.from('video_engagement')
+          .select('video_id').eq('video_kind', 'short').eq('reaction', 'like').inFilter('video_id', shortIds),
+        videoIds.isEmpty ? Future.value(<dynamic>[]) : db.from('video_engagement')
+          .select('video_id').eq('video_kind', 'full').eq('reaction', 'like').inFilter('video_id', videoIds),
+      ]);
+      likes = likeCounts.fold<int>(0, (sum, rows) => sum + (rows as List).length);
       pinnedIds = <String>{
         ...List<dynamic>.from(profile?['pinned_post_ids'] ?? []).map((v) => v.toString()),
         ...List<dynamic>.from(profile?['pinned_content_ids'] ?? []).map((v) => v.toString()),
@@ -336,11 +349,11 @@ class _PublicProfileScreenState extends State<PublicProfileScreen> {
                 ],
                 const SizedBox(height: 18),
                 Row(mainAxisAlignment: MainAxisAlignment.center, children: [
-                  _stat('Posts', posts.length),
-                  const SizedBox(width: 28),
                   _stat('Followers', followers),
                   const SizedBox(width: 28),
                   _stat('Following', followingCount),
+                  const SizedBox(width: 28),
+                  _stat('Likes', likes),
                   const SizedBox(width: 28),
                   _stat('Subscribers', videoSubscribers),
                 ]),
