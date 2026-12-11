@@ -106,7 +106,7 @@ class _AccountProfileScreenState extends State<AccountProfileScreen> {
       }
       if (savedFullIds.isNotEmpty) {
         final rows = await db.from('video_library_items')
-          .select('id,title,status,visibility,created_at,mux_playback_id,thumbnail_url')
+          .select('id,title,status,visibility,created_at,mux_playback_id')
           .inFilter('id', savedFullIds);
         savedVideos.addAll(List<Map<String, dynamic>>.from(rows).map((row) => {...row, '_kind': 'video'}));
       }
