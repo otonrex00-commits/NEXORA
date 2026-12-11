@@ -107,6 +107,12 @@ class _PublicProfileScreenState extends State<PublicProfileScreen> {
           requestSent = request?['status'] == 'pending';
         }
       }
+      if (privateAccount && !following && me != widget.userId) {
+        posts = [];
+        shorts = [];
+        videos = [];
+        highlights = [];
+      }
       final path = profile?['avatar_path']?.toString();
       if (path != null && path.isNotEmpty) {
         avatarUrl = await db.storage.from('nexora-media').createSignedUrl(path, 3600);
