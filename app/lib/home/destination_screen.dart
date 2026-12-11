@@ -2213,18 +2213,8 @@ class _ConversationScreenState extends State<ConversationScreen> {
       final memberIds = List<Map<String, dynamic>>.from(members)
           .map((r) => r['user_id'].toString()).where((id) => id != me).toSet().toList();
       if (memberIds.isEmpty) throw Exception('There are no other people in this chat.');
-      final outgoing = await db.from('follows').select('followed_user_id')
-          .eq('follower_user_id', me).inFilter('followed_user_id', memberIds);
-      final followed = List<Map<String, dynamic>>.from(outgoing)
-          .map((r) => r['followed_user_id'].toString()).toList();
-      if (followed.isEmpty) throw Exception('You can challenge mutual friends in this chat only.');
-      final incoming = await db.from('follows').select('follower_user_id')
-          .eq('followed_user_id', me).inFilter('follower_user_id', followed);
-      final friendIds = List<Map<String, dynamic>>.from(incoming)
-          .map((r) => r['follower_user_id'].toString()).toList();
-      if (friendIds.isEmpty) throw Exception('No mutual friends from this chat are available.');
       final profiles = List<Map<String, dynamic>>.from(await db.from('profiles')
-          .select('id,username,display_name').inFilter('id', friendIds));
+          .select('id,username,display_name').inFilter('id', memberIds));
       if (profiles.isEmpty) throw Exception('Friend profiles are not available right now.');
       if (!mounted) return;
       String friendId = friendIds.first;
