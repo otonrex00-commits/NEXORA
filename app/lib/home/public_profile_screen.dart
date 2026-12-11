@@ -3,6 +3,7 @@ import 'package:supabase_flutter/supabase_flutter.dart';
 import 'package:url_launcher/url_launcher.dart';
 import 'shorts_screen.dart';
 import 'video_watch_screen.dart';
+import 'destination_screen.dart';
 
 class PublicProfileScreen extends StatefulWidget {
   const PublicProfileScreen({super.key, required this.userId});
@@ -310,9 +311,17 @@ class _PublicProfileScreenState extends State<PublicProfileScreen> {
                 ]),
                 if (!isMe) ...[
                   const SizedBox(height: 18),
-                  SizedBox(width: 180, child: FilledButton(
+                  Expanded(child: FilledButton(
                     onPressed: updatingFollow ? null : toggleFollow,
                     child: Text(updatingFollow ? 'Please wait...' : following ? 'Following' : requestSent ? 'Requested' : privateAccount ? 'Request to follow' : 'Follow'),
+                  )),
+                  const SizedBox(width: 10),
+                  Expanded(child: OutlinedButton.icon(
+                    onPressed: () => Navigator.of(context).push(MaterialPageRoute<void>(
+                      builder: (_) => const DestinationScreen(index: 2),
+                    )),
+                    icon: const Icon(Icons.message_outlined, size: 18),
+                    label: const Text('Message'),
                   )),
                 ],
               ])),
