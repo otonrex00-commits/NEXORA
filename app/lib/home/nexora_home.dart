@@ -407,7 +407,7 @@ class _NexoraHomeState extends State<NexoraHome> {
     if (!mounted || choice == null) return;
     switch (choice) {
       case 'pulse':
-        setState(() => selected = 1);
+        setState(() => selected = 0);
         break;
       case 'stream':
         await Navigator.of(context).push(MaterialPageRoute<void>(builder: (_) => const StreamScreen()));
