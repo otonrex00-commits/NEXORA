@@ -62,7 +62,7 @@ class _PublicProfileScreenState extends State<PublicProfileScreen> {
       final followingRows = await db.from('follows').select('followed_user_id')
         .eq('follower_user_id', widget.userId);
       final postRows = await db.from('posts').select('id,body,media_paths,created_at')
-        .eq('author_user_id', widget.userId)
+        .eq('author_user_id', widget.userId).eq('visibility', 'public')
         .order('created_at', ascending: false).limit(30);
       final highlightRows = await db.from('story_highlights').select('id,title,cover_path')
         .eq('owner_user_id', widget.userId).order('created_at', ascending: false);
