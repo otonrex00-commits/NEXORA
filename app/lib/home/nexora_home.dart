@@ -204,14 +204,26 @@ class _NexoraHomeState extends State<NexoraHome> {
           ],
         ),
       ),
-        floatingActionButton: desktop ? FloatingActionButton(
+        floatingActionButton: desktop ? FloatingActionButton.extended(
           tooltip: 'Create',
           onPressed: _openCreateSheet,
-          child: const Icon(Icons.add),
+          backgroundColor: const Color(0xFFC9A96E),
+          foregroundColor: const Color(0xFF080808),
+          icon: const Icon(Icons.add, size: 24),
+          label: const Text('CREATE', style: TextStyle(fontWeight: FontWeight.w900, letterSpacing: 1.1)),
         ) : null,
         body: desktop
             ? Row(children: [
                 NavigationRail(
+                  backgroundColor: const Color(0xFF080808),
+                  minWidth: 92,
+                  groupAlignment: -0.82,
+                  useIndicator: true,
+                  indicatorColor: const Color(0xFF3A2F1D),
+                  selectedIconTheme: const IconThemeData(color: Color(0xFFE5D3AC), size: 25),
+                  unselectedIconTheme: const IconThemeData(color: Color(0xFF777777), size: 23),
+                  selectedLabelTextStyle: const TextStyle(color: Color(0xFFE5D3AC), fontSize: 12, fontWeight: FontWeight.w800),
+                  unselectedLabelTextStyle: const TextStyle(color: Color(0xFF929292), fontSize: 11, fontWeight: FontWeight.w600),
                   selectedIndex: selected,
                   onDestinationSelected: (value) =>
                       setState(() => selected = value),
