@@ -1526,7 +1526,14 @@ class _ConversationScreenState extends State<ConversationScreen> {
 
   Future<void> _clearChatWallpaper({required bool allChats}) async {
     final prefs = await SharedPreferences.getInstance();
-    await prefs.remove(allChats ? _allChatsWallpaperKey : _wallpaperKey);
+    if (allChats) {
+      final prefix = 'nexora_chat_wallpaper_${db.auth.currentUser?.id}_';
+      for (final key in prefs.getKeys().where((key) => key.startsWith(prefix)).toList()) {
+        await prefs.remove(key);
+      }
+    } else {
+      await prefs.remove(_wallpaperKey);
+    }
     if (mounted) {
       final fallback = allChats ? null : prefs.getString(_allChatsWallpaperKey);
       setState(() => _chatWallpaperBytes = fallback == null ? null : base64Decode(fallback));
