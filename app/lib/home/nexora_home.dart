@@ -71,11 +71,11 @@ class _NexoraHomeState extends State<NexoraHome> {
     super.dispose();
   }
   static const sections = [
-    ('Shorts', Icons.smart_display_outlined),
     ('Home', Icons.home_outlined),
+    ('Shorts', Icons.smart_display_outlined),
     ('Explore', Icons.explore_outlined),
     ('Connect', Icons.forum_outlined),
-    ('Lens', Icons.camera_alt_outlined),
+    ('Snapshot', Icons.camera_alt_outlined),
   ];
 
   @override
@@ -87,8 +87,8 @@ class _NexoraHomeState extends State<NexoraHome> {
         child: IndexedStack(
           index: selected,
           children: const [
-            ShortsScreen(key: ValueKey('shorts')),
             DestinationScreen(key: ValueKey('home'), index: 0),
+            ShortsScreen(key: ValueKey('shorts')),
             DestinationScreen(key: ValueKey('explore'), index: 5),
             DestinationScreen(key: ValueKey('connect'), index: 2),
             LensScreen(key: ValueKey('lens')),
@@ -286,8 +286,8 @@ class _NexoraHomeState extends State<NexoraHome> {
                 ],
               ),
               child: Row(children: [
-                _mobileItem(0, Icons.smart_display_outlined, 'Shorts'),
-                _mobileItem(1, Icons.home_outlined, 'Home'),
+                _mobileItem(0, Icons.home_outlined, 'Home'),
+                _mobileItem(1, Icons.smart_display_outlined, 'Shorts'),
                 _mobileItem(2, Icons.explore_outlined, 'Explore'),
                 Expanded(child: Center(child: SizedBox(
                   width: 48, height: 44,
@@ -303,7 +303,7 @@ class _NexoraHomeState extends State<NexoraHome> {
                   ),
                 ))),
                 _mobileItem(3, Icons.chat_bubble_outline, 'Connect'),
-                _mobileItem(4, Icons.camera_alt_outlined, 'Lens'),
+                _mobileItem(4, Icons.camera_alt_outlined, 'Snapshot'),
               ]),
             ),
           ),
