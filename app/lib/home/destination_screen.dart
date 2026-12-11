@@ -1784,11 +1784,14 @@ class _ConversationScreenState extends State<ConversationScreen> {
     if (confirm != true) return;
     try {
       final mediaPath = item['media_path']?.toString();
-      if (mediaPath != null && mediaPath.isNotEmpty) {
-        await db.storage.from('nexora-media').remove([mediaPath]);
-      }
       await db.from('messages').delete()
         .eq('id', item['id']).eq('sender_user_id', db.auth.currentUser!.id);
+      // Remove the media only after the message row is deleted successfully.
+      // A cleanup failure may leave an inaccessible orphan, but never a live
+      // message whose attachment has already disappeared.
+      if (mediaPath != null && mediaPath.isNotEmpty) {
+        try { await db.storage.from('nexora-media').remove([mediaPath]); } catch (_) {}
+      }
     } catch (e) { if (mounted) setState(() => error = e.toString()); }
   }
 
