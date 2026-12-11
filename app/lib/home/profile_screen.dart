@@ -14,6 +14,7 @@ class _ProfileScreenState extends State<ProfileScreen> {
   final username = TextEditingController();
   final displayName = TextEditingController();
   final bio = TextEditingController();
+  final website = TextEditingController();
   bool loading = true;
   bool saving = false;
   bool uploadingAvatar = false;
@@ -27,17 +28,18 @@ class _ProfileScreenState extends State<ProfileScreen> {
   @override
   void initState() { super.initState(); load(); }
   @override
-  void dispose() { username.dispose(); displayName.dispose(); bio.dispose(); super.dispose(); }
+  void dispose() { username.dispose(); displayName.dispose(); bio.dispose(); website.dispose(); super.dispose(); }
 
   Future<void> load() async {
     setState(() { loading = true; error = null; });
     try {
       final id = Supabase.instance.client.auth.currentUser!.id;
       final data = await Supabase.instance.client.from('profiles')
-        .select('username,display_name,bio,avatar_path,cover_path').eq('id', id).single();
+        .select('username,display_name,bio,website_url,avatar_path,cover_path').eq('id', id).single();
       username.text = (data['username'] ?? '').toString();
       displayName.text = (data['display_name'] ?? '').toString();
       bio.text = (data['bio'] ?? '').toString();
+      website.text = (data['website_url'] ?? '').toString();
       avatarPath = data['avatar_path']?.toString();
       coverPath = data['cover_path']?.toString();
       if (coverPath != null && coverPath!.isNotEmpty) {
@@ -136,14 +138,18 @@ class _ProfileScreenState extends State<ProfileScreen> {
       setState(() => error = 'Username must be 3–30 letters, numbers, dots or underscores.');
       return;
     }
-    if (name.length < 2 || name.length > 60 || bio.text.length > 160) {
-      setState(() => error = 'Check your display name and keep your bio under 160 characters.');
+    final websiteValue = website.text.trim();
+    final normalizedWebsite = websiteValue.isEmpty ? null : (websiteValue.startsWith('https://') || websiteValue.startsWith('http://') ? websiteValue : 'https://$websiteValue');
+    final websiteUri = normalizedWebsite == null ? null : Uri.tryParse(normalizedWebsite);
+    if (name.length < 2 || name.length > 60 || bio.text.length > 160 ||
+        (normalizedWebsite != null && (websiteUri == null || !websiteUri.hasAuthority || websiteUri.host.isEmpty || normalizedWebsite.length > 2048))) {
+      setState(() => error = 'Check your display name, bio length and website link.');
       return;
     }
     setState(() { saving = true; error = null; });
     try {
       await Supabase.instance.client.from('profiles').update({
-        'username': handle, 'display_name': name, 'bio': bio.text.trim(),
+        'username': handle, 'display_name': name, 'bio': bio.text.trim(), 'website_url': normalizedWebsite,
         'updated_at': DateTime.now().toUtc().toIso8601String(),
       }).eq('id', Supabase.instance.client.auth.currentUser!.id);
       if (mounted) ScaffoldMessenger.of(context).showSnackBar(const SnackBar(content: Text('Profile updated.')));
@@ -208,7 +214,10 @@ class _ProfileScreenState extends State<ProfileScreen> {
       NexoraInputField(controller: username, decoration: const InputDecoration(labelText: 'Username', prefixText: '@', border: OutlineInputBorder())),
       const SizedBox(height: 12),
       NexoraInputField(controller: bio, minLines: 3, maxLines: 4, maxLength: 160,
-        decoration: const InputDecoration(labelText: 'Bio', border: OutlineInputBorder())),
+        decoration: const InputDecoration(labelText: 'About you / Bio', border: OutlineInputBorder())),
+      const SizedBox(height: 12),
+      NexoraInputField(controller: website, keyboardType: TextInputType.url,
+        decoration: const InputDecoration(labelText: 'Website or external link', hintText: 'yourwebsite.com', prefixIcon: Icon(Icons.link), border: OutlineInputBorder())),
       const SizedBox(height: 14),
       FilledButton(onPressed: saving ? null : save, child: Text(saving ? 'Saving...' : 'Save profile')),
       if (error != null) Padding(padding: const EdgeInsets.only(top: 12), child: Text(error!, style: TextStyle(color: Theme.of(context).colorScheme.error))),
