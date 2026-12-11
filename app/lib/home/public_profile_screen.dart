@@ -91,7 +91,7 @@ class _PublicProfileScreenState extends State<PublicProfileScreen> {
         videoIds.isEmpty ? Future.value(<dynamic>[]) : db.from('video_engagement')
           .select('video_id').eq('video_kind', 'full').eq('reaction', 'like').inFilter('video_id', videoIds),
       ]);
-      likes = likeCounts.fold<int>(0, (sum, rows) => sum + (rows as List).length);
+      likes = likeCounts.fold<int>(0, (sum, rows) => sum + rows.length);
       pinnedIds = <String>{
         ...List<dynamic>.from(profile?['pinned_post_ids'] ?? []).map((v) => v.toString()),
         ...List<dynamic>.from(profile?['pinned_content_ids'] ?? []).map((v) => v.toString()),
