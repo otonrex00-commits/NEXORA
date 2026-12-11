@@ -10,38 +10,38 @@ class WalletAccessService {
   WalletAccessService._();
 
   static const _storage = FlutterSecureStorage();
-  static const _saltKey = 'nexora.wallet.password.salt';
-  static const _hashKey = 'nexora.wallet.password.hash';
-  static const _biometricKey = 'nexora.wallet.biometric.enabled';
+  static String _saltKey(String userId) => 'nexora.wallet.password.salt.$userId';
+  static String _hashKey(String userId) => 'nexora.wallet.password.hash.$userId';
+  static String _biometricKey(String userId) => 'nexora.wallet.biometric.enabled.$userId';
   static final _kdf = Pbkdf2(
     macAlgorithm: Hmac.sha256(),
     iterations: 210000,
     bits: 256,
   );
 
-  static Future<bool> isConfigured() async =>
-      (await _storage.read(key: _saltKey)) != null &&
-      (await _storage.read(key: _hashKey)) != null;
+  static Future<bool> isConfigured({required String userId}) async =>
+      (await _storage.read(key: _saltKey(userId))) != null &&
+      (await _storage.read(key: _hashKey(userId))) != null;
 
-  static Future<bool> biometricEnabled() async =>
-      (await _storage.read(key: _biometricKey)) == 'true';
+  static Future<bool> biometricEnabled({required String userId}) async =>
+      (await _storage.read(key: _biometricKey(userId))) == 'true';
 
-  static Future<void> setBiometricEnabled(bool enabled) =>
-      _storage.write(key: _biometricKey, value: enabled ? 'true' : 'false');
+  static Future<void> setBiometricEnabled({required String userId, required bool enabled}) =>
+      _storage.write(key: _biometricKey(userId), value: enabled ? 'true' : 'false');
 
-  static Future<void> configurePassword(String password) async {
+  static Future<void> configurePassword({required String userId, required String password}) async {
     final salt = List<int>.generate(16, (_) => Random.secure().nextInt(256));
     final key = await _kdf.deriveKey(
       secretKey: SecretKey(utf8.encode(password)),
       nonce: salt,
     );
-    await _storage.write(key: _saltKey, value: base64Encode(salt));
-    await _storage.write(key: _hashKey, value: base64Encode(await key.extractBytes()));
+    await _storage.write(key: _saltKey(userId), value: base64Encode(salt));
+    await _storage.write(key: _hashKey(userId), value: base64Encode(await key.extractBytes()));
   }
 
-  static Future<bool> verifyPassword(String password) async {
-    final saltValue = await _storage.read(key: _saltKey);
-    final hashValue = await _storage.read(key: _hashKey);
+  static Future<bool> verifyPassword({required String userId, required String password}) async {
+    final saltValue = await _storage.read(key: _saltKey(userId));
+    final hashValue = await _storage.read(key: _hashKey(userId));
     if (saltValue == null || hashValue == null) return false;
     final salt = base64Decode(saltValue);
     final expected = base64Decode(hashValue);

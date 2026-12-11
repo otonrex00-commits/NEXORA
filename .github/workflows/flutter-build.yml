@@ -101,6 +101,7 @@ jobs:
           <key>NSCameraUsageDescription</key><string>NEXORA Lens uses the camera to capture photos and videos you choose to save.</string>
           <key>NSPhotoLibraryUsageDescription</key><string>NEXORA Lens lets you choose photos and videos to add to your private media library.</string>
           <key>NSMicrophoneUsageDescription</key><string>NEXORA Lens records audio when you capture videos.</string>
+          <key>NSSpeechRecognitionUsageDescription</key><string>NEXORA uses speech recognition only when you choose to speak to Rex. Speech is processed by the device speech service.</string>
           '''
           if 'NSCameraUsageDescription' not in text:
               text = text.replace(marker, entries + '\n' + marker)
@@ -208,6 +209,7 @@ jobs:
           <key>NSCameraUsageDescription</key><string>NEXORA Lens uses the camera to capture photos and videos you choose to save.</string>
           <key>NSPhotoLibraryUsageDescription</key><string>NEXORA Lens lets you choose photos and videos to add to your private media library.</string>
           <key>NSMicrophoneUsageDescription</key><string>NEXORA Lens records audio when you capture videos.</string>
+          <key>NSSpeechRecognitionUsageDescription</key><string>NEXORA uses speech recognition only when you choose to speak to Rex. Speech is processed by the device speech service.</string>
           '''
           if 'NSCameraUsageDescription' not in text:
               text = text.replace(marker, entries + '\n' + marker)

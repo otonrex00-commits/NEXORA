@@ -1784,11 +1784,14 @@ class _ConversationScreenState extends State<ConversationScreen> {
     if (confirm != true) return;
     try {
       final mediaPath = item['media_path']?.toString();
-      if (mediaPath != null && mediaPath.isNotEmpty) {
-        await db.storage.from('nexora-media').remove([mediaPath]);
-      }
       await db.from('messages').delete()
         .eq('id', item['id']).eq('sender_user_id', db.auth.currentUser!.id);
+      // Remove the media only after the message row is deleted successfully.
+      // A cleanup failure may leave an inaccessible orphan, but never a live
+      // message whose attachment has already disappeared.
+      if (mediaPath != null && mediaPath.isNotEmpty) {
+        try { await db.storage.from('nexora-media').remove([mediaPath]); } catch (_) {}
+      }
     } catch (e) { if (mounted) setState(() => error = e.toString()); }
   }
 
@@ -1990,9 +1993,13 @@ class _ConversationScreenState extends State<ConversationScreen> {
       setState(() { sending = true; error = null; });
       final userId = db.auth.currentUser?.id;
       if (userId == null) throw Exception('Sign in again before sharing media.');
-      final bytes = await file.readAsBytes();
-      if (bytes.isEmpty || bytes.length > 50 * 1024 * 1024) {
+      final fileSize = await file.length();
+      if (fileSize <= 0 || fileSize > 50 * 1024 * 1024) {
         throw Exception('Chat media must be smaller than 50 MB.');
+      }
+      final bytes = await file.readAsBytes();
+      if (bytes.isEmpty || bytes.length != fileSize) {
+        throw Exception('The selected media could not be read completely. Choose it again and retry.');
       }
       final extension = file.name.contains('.')
           ? file.name.split('.').last.toLowerCase()

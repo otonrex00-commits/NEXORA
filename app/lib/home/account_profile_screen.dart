@@ -12,6 +12,8 @@ import 'profile_privacy_screen.dart';
 import 'story_highlights_screen.dart';
 import 'support_screen.dart';
 import 'stream_screen.dart';
+import 'shorts_screen.dart';
+import 'video_watch_screen.dart';
 import '../../theme/theme_settings_screen.dart';
 
 class AccountProfileScreen extends StatefulWidget {
@@ -28,6 +30,9 @@ class _AccountProfileScreenState extends State<AccountProfileScreen> {
   List<Map<String, dynamic>> privatePosts = [];
   List<Map<String, dynamic>> savedPosts = [];
   List<Map<String, dynamic>> profileShorts = [];
+  List<Map<String, dynamic>> fullVideos = [];
+  List<Map<String, dynamic>> highlights = [];
+  List<Map<String, dynamic>> savedVideos = [];
   String? avatarUrl;
   String? coverUrl;
   final Set<String> verifiedScopes = {};
@@ -44,7 +49,7 @@ class _AccountProfileScreenState extends State<AccountProfileScreen> {
     try {
       final uid = db.auth.currentUser!.id;
       profile = Map<String, dynamic>.from(await db.from('profiles')
-        .select('id,username,display_name,bio,avatar_path,cover_path')
+        .select('id,username,display_name,bio,website_url,avatar_path,cover_path,pinned_post_ids,pinned_content_ids')
         .eq('id', uid).single());
       final coverPath = profile?['cover_path']?.toString();
       coverUrl = coverPath == null || coverPath.isEmpty
@@ -79,8 +84,32 @@ class _AccountProfileScreenState extends State<AccountProfileScreen> {
       postCount = allPostIds.length;
       privatePosts = List<Map<String, dynamic>>.from(results[4] as List);
       profileShorts = List<Map<String, dynamic>>.from(await db.from('short_video_items')
-        .select('id,caption,thumbnail_path,status,created_at')
+        .select('id,caption,thumbnail_path,status,visibility,created_at')
         .eq('owner_user_id', uid).order('created_at', ascending: false).limit(60));
+      fullVideos = List<Map<String, dynamic>>.from(await db.from('video_library_items')
+        .select('id,title,status,visibility,created_at,mux_playback_id')
+        .eq('owner_user_id', uid).order('created_at', ascending: false).limit(60));
+      highlights = List<Map<String, dynamic>>.from(await db.from('story_highlights')
+        .select('id,title,cover_path,created_at')
+        .eq('owner_user_id', uid).order('created_at', ascending: false).limit(20));
+      final savedVideoRows = List<Map<String, dynamic>>.from(await db.from('saved_video_items')
+        .select('video_kind,video_id,created_at')
+        .eq('user_id', uid).order('created_at', ascending: false).limit(100));
+      final savedShortIds = savedVideoRows.where((row) => row['video_kind'] == 'short').map((row) => row['video_id'].toString()).toList();
+      final savedFullIds = savedVideoRows.where((row) => row['video_kind'] == 'full').map((row) => row['video_id'].toString()).toList();
+      savedVideos = [];
+      if (savedShortIds.isNotEmpty) {
+        final rows = await db.from('short_video_items')
+          .select('id,caption,thumbnail_path,status,visibility,created_at')
+          .inFilter('id', savedShortIds);
+        savedVideos.addAll(List<Map<String, dynamic>>.from(rows).map((row) => {...row, '_kind': 'short'}));
+      }
+      if (savedFullIds.isNotEmpty) {
+        final rows = await db.from('video_library_items')
+          .select('id,title,status,visibility,created_at,mux_playback_id')
+          .inFilter('id', savedFullIds);
+        savedVideos.addAll(List<Map<String, dynamic>>.from(rows).map((row) => {...row, '_kind': 'video'}));
+      }
       final savedIds = (results[5] as List).map((row) => row['post_id'].toString()).toList();
       if (savedIds.isNotEmpty) {
         final savedRows = await db.from('posts').select('id,body,media_paths,created_at').inFilter('id', savedIds);
@@ -88,10 +117,24 @@ class _AccountProfileScreenState extends State<AccountProfileScreen> {
         savedPosts = savedIds.map((id) => byId[id]).whereType<Map<String, dynamic>>().toList();
       } else { savedPosts = []; }
       final ids = allPostIds;
+      likes = 0;
       if (ids.isNotEmpty) {
-        final reactions = await db.from('post_reactions').select('post_id').eq('reaction', 'like').inFilter('post_id', ids);
-        likes = (reactions as List).length;
-      } else { likes = 0; }
+        final reactions = await db.from('post_reactions').select('post_id')
+          .eq('reaction', 'like').inFilter('post_id', ids);
+        likes += (reactions as List).length;
+      }
+      final shortIdsForLikes = profileShorts.map((item) => item['id'].toString()).toList();
+      final videoIdsForLikes = fullVideos.map((item) => item['id'].toString()).toList();
+      if (shortIdsForLikes.isNotEmpty) {
+        final reactions = await db.from('video_engagement').select('video_id')
+          .eq('video_kind', 'short').eq('reaction', 'like').inFilter('video_id', shortIdsForLikes);
+        likes += (reactions as List).length;
+      }
+      if (videoIdsForLikes.isNotEmpty) {
+        final reactions = await db.from('video_engagement').select('video_id')
+          .eq('video_kind', 'full').eq('reaction', 'like').inFilter('video_id', videoIdsForLikes);
+        likes += (reactions as List).length;
+      }
       final path = profile?['avatar_path']?.toString();
       avatarUrl = path == null || path.isEmpty ? null
         : await db.storage.from('nexora-media').createSignedUrl(path, 3600);
@@ -254,19 +297,336 @@ class _AccountProfileScreenState extends State<AccountProfileScreen> {
               ]),
             ),
             const Divider(height: 1),
-            Row(children: [
-              _tabButton(Icons.grid_on_outlined, 0),
-              _tabButton(Icons.lock_outline, 1),
-              _tabButton(Icons.bookmark_border, 2),
-              _tabButton(Icons.play_circle_outline, 3),
-            ]),
+            if (highlights.isNotEmpty) _profileHighlights(),
             const Divider(height: 1),
-            if (tab == 0) _postGrid(posts, emptyMessage: 'You have not posted anything yet.'),
-            if (tab == 1) _postGrid(privatePosts, emptyMessage: 'You have no private posts yet.'),
-            if (tab == 2) _postGrid(savedPosts, emptyMessage: 'You have not saved any posts yet.'),
-            if (tab == 3) _shortsProfileSection(),
+            SingleChildScrollView(
+              scrollDirection: Axis.horizontal,
+              child: Row(children: [
+                _profileTab('All', 0),
+                _profileTab('Shorts', 1),
+                _profileTab('Videos', 2),
+                _profileTab('Favorites', 3),
+                _profileTab('Private', 4),
+              ]),
+            ),
+            const Divider(height: 1),
+            _profileContentGrid(),
           ],
         )),
+    );
+  }
+
+  Future<void> _profileContentAction(Map<String, dynamic> item, String kind, String action) async {
+    final id = item['id'].toString();
+    final uid = db.auth.currentUser!.id;
+    try {
+      if (action == 'pin') {
+        final column = kind == 'post' ? 'pinned_post_ids' : 'pinned_content_ids';
+        final current = List<dynamic>.from(profile?[column] ?? const [])
+          .map((value) => value.toString()).toSet();
+        final allPinned = <String>{
+          ...List<dynamic>.from(profile?['pinned_post_ids'] ?? const []).map((value) => value.toString()),
+          ...List<dynamic>.from(profile?['pinned_content_ids'] ?? const []).map((value) => value.toString()),
+        };
+        if (current.contains(id)) {
+          current.remove(id);
+        } else {
+          if (allPinned.length >= 3) {
+            if (mounted) ScaffoldMessenger.of(context).showSnackBar(
+              const SnackBar(content: Text('You can pin up to three items to your profile.')),
+            );
+            return;
+          }
+          current.add(id);
+        }
+        await db.from('profiles').update({column: current.toList()}).eq('id', uid);
+        if (profile != null) profile![column] = current.toList();
+      } else if (action == 'favorite' && kind != 'post') {
+        final videoKind = kind == 'short' ? 'short' : 'full';
+        final existing = await db.from('saved_video_items').select('id')
+          .eq('user_id', uid).eq('video_kind', videoKind).eq('video_id', id).maybeSingle();
+        if (existing == null) {
+          await db.from('saved_video_items').insert({
+            'user_id': uid, 'video_kind': videoKind, 'video_id': id,
+          });
+        } else {
+          await db.from('saved_video_items').delete().eq('id', existing['id']).eq('user_id', uid);
+        }
+      }
+      await load();
+    } catch (e) {
+      if (mounted) ScaffoldMessenger.of(context).showSnackBar(
+        SnackBar(content: Text('Could not update this item: $e')),
+      );
+    }
+  }
+
+  Widget _profileTab(String label, int value) => InkWell(
+    onTap: () => setState(() => tab = value),
+    child: Container(
+      constraints: const BoxConstraints(minWidth: 68, minHeight: 48),
+      alignment: Alignment.center,
+      padding: const EdgeInsets.symmetric(horizontal: 14),
+      decoration: BoxDecoration(
+        border: Border(bottom: BorderSide(
+          color: tab == value ? Theme.of(context).colorScheme.primary : Colors.transparent,
+          width: 2,
+        )),
+      ),
+      child: Text(label, style: TextStyle(
+        fontSize: 13,
+        fontWeight: tab == value ? FontWeight.w800 : FontWeight.w500,
+        color: tab == value ? Theme.of(context).colorScheme.primary : Theme.of(context).colorScheme.onSurfaceVariant,
+      )),
+    ),
+  );
+
+  Future<void> _viewOwnHighlight(Map<String, dynamic> highlight) async {
+    try {
+      final result = await db.from('story_highlight_items')
+        .select('media_path,caption,sort_order')
+        .eq('highlight_id', highlight['id'])
+        .order('sort_order', ascending: true);
+      final items = List<Map<String, dynamic>>.from(result);
+      if (!mounted) return;
+      await showModalBottomSheet<void>(
+        context: context,
+        isScrollControlled: true,
+        showDragHandle: true,
+        builder: (ctx) => SafeArea(child: SizedBox(
+          height: MediaQuery.of(ctx).size.height * 0.78,
+          child: ListView(
+            padding: const EdgeInsets.all(16),
+            children: [
+              Text(highlight['title'].toString(),
+                style: const TextStyle(fontSize: 20, fontWeight: FontWeight.w800)),
+              const SizedBox(height: 12),
+              if (items.isEmpty) const Text('This highlight has no stories yet.'),
+              ...items.map((item) => Padding(
+                padding: const EdgeInsets.only(bottom: 14),
+                child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
+                  FutureBuilder<String>(
+                    future: db.storage.from('nexora-media').createSignedUrl(item['media_path'].toString(), 1800),
+                    builder: (_, snap) => snap.hasData
+                      ? ClipRRect(borderRadius: BorderRadius.circular(14),
+                          child: Image.network(snap.data!, width: double.infinity, fit: BoxFit.contain,
+                            errorBuilder: (_, __, ___) => const SizedBox(height: 120,
+                              child: Center(child: Text('Media unavailable')))))
+                      : const SizedBox(height: 140,
+                          child: Center(child: CircularProgressIndicator())),
+                  ),
+                  if ((item['caption'] ?? '').toString().isNotEmpty)
+                    Padding(padding: const EdgeInsets.only(top: 6),
+                      child: Text(item['caption'].toString())),
+                ]),
+              )),
+            ],
+          ),
+        )),
+      );
+    } catch (e) {
+      if (mounted) ScaffoldMessenger.of(context).showSnackBar(
+        SnackBar(content: Text('Unable to open highlight: $e')),
+      );
+    }
+  }
+
+  Widget _profileHighlights() => SizedBox(
+    height: 112,
+    child: ListView(
+      scrollDirection: Axis.horizontal,
+      padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 10),
+      children: [
+        InkWell(
+          onTap: () => openMenu('highlights'),
+          child: Padding(
+            padding: const EdgeInsets.only(right: 14),
+            child: Column(children: [
+              CircleAvatar(
+                radius: 30,
+                backgroundColor: Theme.of(context).colorScheme.surfaceContainerHighest,
+                child: const Icon(Icons.add, size: 28),
+              ),
+              const SizedBox(height: 5),
+              const Text('New', style: TextStyle(fontSize: 11)),
+            ]),
+          ),
+        ),
+        ...highlights.map((item) => InkWell(
+          onTap: () => _viewOwnHighlight(item),
+          child: Padding(
+            padding: const EdgeInsets.only(right: 14),
+            child: Column(children: [
+              CircleAvatar(
+                radius: 30,
+                backgroundColor: Theme.of(context).colorScheme.surfaceContainerHighest,
+                child: const Icon(Icons.auto_awesome_outlined),
+              ),
+              const SizedBox(height: 5),
+              SizedBox(width: 68, child: Text(item['title'].toString(),
+                maxLines: 1, overflow: TextOverflow.ellipsis,
+                textAlign: TextAlign.center, style: const TextStyle(fontSize: 11))),
+            ]),
+          ),
+        )),
+      ],
+    ),
+  );
+
+  List<Map<String, dynamic>> _visibleProfileItems() {
+    final items = <Map<String, dynamic>>[];
+    if (tab == 0 || tab == 1 || tab == 4) {
+      items.addAll(profileShorts.where((item) => tab != 1 || item['status'] == 'ready')
+        .map((item) => {...item, '_kind': 'short'}));
+    }
+    if (tab == 0 || tab == 2 || tab == 4) {
+      items.addAll(fullVideos.map((item) => {...item, '_kind': 'video'}));
+    }
+    if (tab == 0 || tab == 4) {
+      items.addAll((tab == 4 ? privatePosts : posts)
+        .map((item) => {...item, '_kind': 'post'}));
+    }
+    if (tab == 3) {
+      items.addAll(savedPosts.map((item) => {...item, '_kind': 'post'}));
+      items.addAll(savedVideos);
+    }
+    if (tab == 4) {
+      items.removeWhere((item) => item['visibility'] != 'private');
+      items.removeWhere((item) => item['_kind'] == 'post' &&
+        !privatePosts.any((post) => post['id'].toString() == item['id'].toString()));
+    }
+    items.sort((a, b) {
+      final pinnedIds = <String>{
+        ...List<dynamic>.from(profile?['pinned_post_ids'] ?? const []).map((v) => v.toString()),
+        ...List<dynamic>.from(profile?['pinned_content_ids'] ?? const []).map((v) => v.toString()),
+      };
+      final ap = pinnedIds.contains(a['id'].toString()) ? 0 : 1;
+      final bp = pinnedIds.contains(b['id'].toString()) ? 0 : 1;
+      if (tab == 0 && ap != bp) return ap.compareTo(bp);
+      return DateTime.tryParse(b['created_at']?.toString() ?? '')?.compareTo(
+        DateTime.tryParse(a['created_at']?.toString() ?? '') ?? DateTime.fromMillisecondsSinceEpoch(0),
+      ) ?? 0;
+    });
+    return items;
+  }
+
+  Widget _profileContentGrid() {
+    final items = _visibleProfileItems();
+    if (items.isEmpty) {
+      final message = switch (tab) {
+        1 => 'Your Shorts will appear here.',
+        2 => 'Your long videos will appear here.',
+        3 => 'Your favorite posts and videos will appear here.',
+        4 => 'Your private posts and videos will appear here. Only you can see them.',
+        _ => 'Your posts and videos will appear here.',
+      };
+      return Padding(
+        padding: const EdgeInsets.symmetric(vertical: 48, horizontal: 24),
+        child: Center(child: Text(message, textAlign: TextAlign.center)),
+      );
+    }
+    return GridView.builder(
+      shrinkWrap: true,
+      physics: const NeverScrollableScrollPhysics(),
+      padding: const EdgeInsets.all(2),
+      itemCount: items.length,
+      gridDelegate: const SliverGridDelegateWithFixedCrossAxisCount(
+        crossAxisCount: 3, crossAxisSpacing: 2, mainAxisSpacing: 2, childAspectRatio: 0.68,
+      ),
+      itemBuilder: (context, index) {
+        final item = items[index];
+        final kind = item['_kind'].toString();
+        final isPrivate = item['visibility'] == 'private';
+        final pinnedIds = <String>{
+          ...List<dynamic>.from(profile?['pinned_post_ids'] ?? const []).map((v) => v.toString()),
+          ...List<dynamic>.from(profile?['pinned_content_ids'] ?? const []).map((v) => v.toString()),
+        };
+        final isPinned = pinnedIds.contains(item['id'].toString());
+        String? imagePath;
+        if (kind == 'short') imagePath = item['thumbnail_path']?.toString();
+        if (kind == 'post') {
+          final paths = List<dynamic>.from(item['media_paths'] ?? const []);
+          if (paths.isNotEmpty) imagePath = paths.first.toString();
+        }
+        return InkWell(
+          onTap: () {
+            if (kind == 'short') {
+              Navigator.of(context).push(MaterialPageRoute<void>(
+                builder: (_) => ShortsScreen(initialShortId: item['id'].toString()),
+              ));
+            } else if (kind == 'video') {
+              Navigator.of(context).push(MaterialPageRoute<void>(
+                builder: (_) => VideoWatchScreen(videoId: item['id'].toString()),
+              ));
+            } else {
+              _openPost(item);
+            }
+          },
+          child: Stack(fit: StackFit.expand, children: [
+            if (imagePath != null && imagePath.isNotEmpty)
+              FutureBuilder<String>(
+                future: db.storage.from('nexora-media').createSignedUrl(imagePath, 900),
+                builder: (_, snap) => snap.hasData
+                  ? Image.network(snap.data!, fit: BoxFit.cover,
+                    errorBuilder: (_, __, ___) => const ColoredBox(color: Color(0xFF20242B)))
+                  : const ColoredBox(color: Color(0xFF20242B),
+                    child: Center(child: CircularProgressIndicator(strokeWidth: 2))),
+              )
+            else
+              ColoredBox(
+                color: const Color(0xFF20242B),
+                child: Center(child: Icon(
+                  kind == 'video' ? Icons.play_circle_fill : Icons.article_outlined,
+                  color: Colors.white, size: 34,
+                )),
+              ),
+            if (kind != 'post') const Positioned(
+              left: 6, bottom: 6,
+              child: Icon(Icons.play_arrow_rounded, color: Colors.white, size: 22),
+            ),
+            if (isPinned) const Positioned(
+              left: 5, top: 5,
+              child: DecoratedBox(
+                decoration: BoxDecoration(color: Color(0xFFE52D55), borderRadius: BorderRadius.all(Radius.circular(4))),
+                child: Padding(
+                  padding: EdgeInsets.symmetric(horizontal: 6, vertical: 3),
+                  child: Text('Pinned', style: TextStyle(color: Colors.white, fontSize: 10, fontWeight: FontWeight.w800)),
+                ),
+              ),
+            ),
+            if (isPrivate) const Positioned(
+              right: 5, top: 5,
+              child: CircleAvatar(
+                radius: 12, backgroundColor: Color(0xCC000000),
+                child: Icon(Icons.lock, size: 13, color: Colors.white),
+              ),
+            ),
+            Positioned(
+              right: 2, top: 2,
+              child: PopupMenuButton<String>(
+                icon: const Icon(Icons.more_horiz, color: Colors.white, size: 20),
+                color: const Color(0xFF20242B),
+                onSelected: (action) => _profileContentAction(item, kind, action),
+                itemBuilder: (_) => [
+                  PopupMenuItem(value: 'pin', child: Text(isPinned ? 'Unpin' : 'Pin to profile')),
+                  if (kind != 'post') PopupMenuItem(
+                    value: 'favorite',
+                    child: Text(savedVideos.any((saved) => saved['id'].toString() == item['id'].toString())
+                      ? 'Remove from favorites' : 'Add to favorites'),
+                  ),
+                ],
+              ),
+            ),
+            if (kind == 'video' || kind == 'short') Positioned(
+              left: 5, right: 5, bottom: 5,
+              child: Text((item['title'] ?? item['caption'] ?? '').toString(),
+                maxLines: 2, overflow: TextOverflow.ellipsis,
+                style: const TextStyle(color: Colors.white, fontSize: 10, fontWeight: FontWeight.w700,
+                  shadows: [Shadow(color: Colors.black, blurRadius: 5)])),
+            ),
+          ]),
+        );
+      },
     );
   }
 
@@ -324,6 +684,7 @@ class _AccountProfileScreenState extends State<AccountProfileScreen> {
     ]),
   );
 
+  // ignore: unused_element
   Widget _tabButton(IconData icon, int value) => Expanded(child: InkWell(
     onTap: () => setState(() => tab = value),
     child: Container(height: 48, decoration: BoxDecoration(
@@ -511,6 +872,7 @@ class _AccountProfileScreenState extends State<AccountProfileScreen> {
     }
   }
 
+  // ignore: unused_element
   Widget _shortsProfileSection() {
     return Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
       Container(
@@ -581,6 +943,7 @@ class _AccountProfileScreenState extends State<AccountProfileScreen> {
     ]);
   }
 
+  // ignore: unused_element
   Widget _postGrid(List<Map<String, dynamic>> items, {required String emptyMessage}) {
     if (items.isEmpty) {
       return Padding(

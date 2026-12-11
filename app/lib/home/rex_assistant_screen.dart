@@ -1,6 +1,9 @@
+import 'dart:async';
 import 'dart:convert';
+import 'package:flutter_tts/flutter_tts.dart';
 import 'package:http/http.dart' as http;
 import 'package:material_ui/material_ui.dart';
+import 'package:speech_to_text/speech_to_text.dart' as stt;
 import 'nexora_keyboard.dart';
 import 'package:supabase_flutter/supabase_flutter.dart';
 
@@ -14,16 +17,127 @@ class RexAssistantScreen extends StatefulWidget {
 class _RexAssistantScreenState extends State<RexAssistantScreen> {
   final _controller = TextEditingController();
   final _scroll = ScrollController();
+  final stt.SpeechToText _speech = stt.SpeechToText();
+  final FlutterTts _tts = FlutterTts();
   final List<_RexMessage> _messages = [
-    const _RexMessage(
-      text: 'Hi, I’m Rex. What can I do for you?',
-      fromRex: true,
-    ),
+    const _RexMessage(text: 'Hi, I’m Rex. What can I do for you?', fromRex: true),
   ];
   bool _sending = false;
+  bool _speechAvailable = false;
+  bool _listening = false;
+  bool _speaking = false;
+  bool _speakReplies = true;
+  String? _voiceError;
+
+  @override
+  void initState() {
+    super.initState();
+    _initializeVoice();
+  }
+
+  Future<void> _initializeVoice() async {
+    try {
+      final available = await _speech.initialize(
+        onStatus: (status) {
+          if (!mounted) return;
+          setState(() => _listening = status == 'listening');
+        },
+        onError: (error) {
+          if (!mounted) return;
+          setState(() {
+            _listening = false;
+            _voiceError = error.errorMsg;
+          });
+        },
+      );
+      if (mounted) setState(() => _speechAvailable = available);
+      if (!available && mounted) {
+        setState(() => _voiceError = 'Speech recognition is not supported or permission was denied.');
+      }
+    } catch (_) {
+      if (mounted) {
+        setState(() {
+          _speechAvailable = false;
+          _voiceError = 'Speech recognition is unavailable. Check microphone and speech permissions.';
+        });
+      }
+    }
+    // Keep speech input independent from text-to-speech: a device may support
+    // recognition even when its selected TTS engine cannot initialize.
+    try {
+      await _tts.setLanguage('en-US');
+      await _tts.setSpeechRate(0.48);
+      await _tts.setVolume(1.0);
+      await _tts.awaitSpeakCompletion(true);
+    } catch (_) {
+      if (mounted) setState(() => _voiceError = 'Spoken replies are unavailable on this device.');
+    }
+  }
+
+  Future<void> _toggleListening() async {
+    if (_sending) return;
+    if (_listening) {
+      await _speech.stop();
+      if (mounted) setState(() => _listening = false);
+      return;
+    }
+    if (!_speechAvailable) {
+      await _initializeVoice();
+      if (!_speechAvailable) {
+        if (mounted) setState(() => _voiceError = 'Speech recognition is not supported or permission was denied.');
+        return;
+      }
+    }
+    try {
+      await _tts.stop();
+      await _speech.listen(
+        listenFor: const Duration(seconds: 45),
+        pauseFor: const Duration(seconds: 4),
+        listenMode: stt.ListenMode.dictation,
+        partialResults: true,
+        onResult: (result) {
+          if (!mounted) return;
+          setState(() {
+            _controller.text = result.recognizedWords;
+            _controller.selection = TextSelection.collapsed(offset: _controller.text.length);
+            _voiceError = null;
+          });
+        },
+      );
+      if (mounted) setState(() => _listening = true);
+    } catch (_) {
+      if (mounted) {
+        setState(() {
+          _listening = false;
+          _voiceError = 'Could not start the microphone. Check app permissions.';
+        });
+      }
+    }
+  }
+
+  Future<void> _speak(String text) async {
+    if (!_speakReplies || !mounted) return;
+    try {
+      await _tts.stop();
+      if (!mounted) return;
+      setState(() => _speaking = true);
+      await _tts.speak(text);
+    } catch (_) {
+      if (mounted) setState(() => _voiceError = 'Rex could not play the spoken reply.');
+    } finally {
+      if (mounted) setState(() => _speaking = false);
+    }
+  }
+
+  Future<void> _stopSpeaking() async {
+    await _tts.stop();
+    if (mounted) setState(() => _speaking = false);
+  }
 
   @override
   void dispose() {
+    unawaited(_speech.stop());
+    unawaited(_tts.stop());
     _controller.dispose();
     _scroll.dispose();
     super.dispose();
@@ -32,10 +146,13 @@ class _RexAssistantScreenState extends State<RexAssistantScreen> {
   Future<void> _send() async {
     final text = _controller.text.trim();
     if (text.isEmpty || _sending) return;
+    if (_listening) await _speech.stop();
+    await _stopSpeaking();
     setState(() {
       _messages.add(_RexMessage(text: text, fromRex: false));
       _controller.clear();
       _sending = true;
+      _voiceError = null;
     });
     _jumpToBottom();
     try {
@@ -63,6 +180,8 @@ class _RexAssistantScreenState extends State<RexAssistantScreen> {
       }
       if (!mounted) return;
       setState(() => _messages.add(_RexMessage(text: answer, fromRex: true)));
+      _jumpToBottom();
+      if (_speakReplies) unawaited(_speak(answer));
     } catch (error) {
       if (!mounted) return;
       setState(() => _messages.add(_RexMessage(
@@ -105,13 +224,28 @@ class _RexAssistantScreenState extends State<RexAssistantScreen> {
             child: const Icon(Icons.auto_awesome, color: Color(0xFFC9A96E), size: 19),
           ),
           const SizedBox(width: 10),
-          const Column(
+          const Expanded(child: Column(
             crossAxisAlignment: CrossAxisAlignment.start,
             children: [
               Text('Rex', style: TextStyle(fontSize: 16, fontWeight: FontWeight.w800)),
               Text('NEXORA AI', style: TextStyle(fontSize: 10, letterSpacing: 1.5)),
             ],
+          )),
+          IconButton(
+            tooltip: _speakReplies ? 'Turn spoken replies off' : 'Turn spoken replies on',
+            onPressed: () {
+              final enabled = !_speakReplies;
+              setState(() => _speakReplies = enabled);
+              if (!enabled) _stopSpeaking();
+            },
+            icon: Icon(_speakReplies ? Icons.volume_up_outlined : Icons.volume_off_outlined),
           ),
+          if (_speaking)
+            IconButton(
+              tooltip: 'Stop Rex speaking',
+              onPressed: _stopSpeaking,
+              icon: const Icon(Icons.stop_circle_outlined),
+            ),
         ]),
       ),
       body: Column(children: [
@@ -138,13 +272,9 @@ class _RexAssistantScreenState extends State<RexAssistantScreen> {
                   margin: const EdgeInsets.only(bottom: 12),
                   padding: const EdgeInsets.symmetric(horizontal: 15, vertical: 12),
                   decoration: BoxDecoration(
-                    color: message.fromRex
-                      ? colors.surfaceContainerHighest
-                      : const Color(0xFFC9A96E),
+                    color: message.fromRex ? colors.surfaceContainerHighest : const Color(0xFFC9A96E),
                     borderRadius: BorderRadius.circular(18),
-                    border: message.isNotice
-                      ? Border.all(color: colors.outlineVariant)
-                      : null,
+                    border: message.isNotice ? Border.all(color: colors.outlineVariant) : null,
                   ),
                   child: Text(
                     message.text,
@@ -158,11 +288,36 @@ class _RexAssistantScreenState extends State<RexAssistantScreen> {
             },
           ),
         ),
+        if (_listening || _voiceError != null)
+          Padding(
+            padding: const EdgeInsets.fromLTRB(16, 0, 16, 8),
+            child: Row(children: [
+              if (_listening) const Icon(Icons.graphic_eq, size: 17, color: Color(0xFFC9A96E)),
+              if (_listening) const SizedBox(width: 8),
+              Expanded(child: Text(
+                _listening ? 'Listening… speak now, then tap the microphone to finish.' : _voiceError!,
+                style: TextStyle(color: _listening ? colors.primary : colors.error, fontSize: 12),
+              )),
+              if (_voiceError != null)
+                IconButton(
+                  tooltip: 'Dismiss voice message',
+                  visualDensity: VisualDensity.compact,
+                  onPressed: () => setState(() => _voiceError = null),
+                  icon: const Icon(Icons.close, size: 18),
+                ),
+            ]),
+          ),
         SafeArea(
           top: false,
           child: Padding(
             padding: const EdgeInsets.fromLTRB(12, 8, 12, 12),
             child: Row(crossAxisAlignment: CrossAxisAlignment.end, children: [
+              IconButton.filledTonal(
+                tooltip: _listening ? 'Stop listening' : 'Speak to Rex',
+                onPressed: _sending ? null : _toggleListening,
+                icon: Icon(_listening ? Icons.stop : Icons.mic_none),
+              ),
+              const SizedBox(width: 6),
               Expanded(
                 child: NexoraInputField(
                   controller: _controller,
@@ -172,7 +327,7 @@ class _RexAssistantScreenState extends State<RexAssistantScreen> {
                   textInputAction: TextInputAction.send,
                   onSubmitted: (_) => _send(),
                   decoration: InputDecoration(
-                    hintText: 'Message Rex…',
+                    hintText: _listening ? 'Listening…' : 'Message Rex…',
                     filled: true,
                     border: OutlineInputBorder(
                       borderRadius: BorderRadius.circular(24),
