@@ -91,10 +91,12 @@ class _RexAssistantScreenState extends State<RexAssistantScreen> {
     try {
       await _tts.stop();
       await _speech.listen(
-        listenFor: const Duration(seconds: 45),
-        pauseFor: const Duration(seconds: 4),
-        listenMode: stt.ListenMode.dictation,
-        partialResults: true,
+        options: stt.SpeechListenOptions(
+          listenFor: const Duration(seconds: 45),
+          pauseFor: const Duration(seconds: 4),
+          listenMode: stt.ListenMode.dictation,
+          partialResults: true,
+        ),
         onResult: (result) {
           if (!mounted) return;
           setState(() {
