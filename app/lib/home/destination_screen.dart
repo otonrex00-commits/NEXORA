@@ -2228,7 +2228,7 @@ class _ConversationScreenState extends State<ConversationScreen> {
           .select('id,username,display_name').inFilter('id', memberIds));
       if (profiles.isEmpty) throw Exception('Friend profiles are not available right now.');
       if (!mounted) return;
-      String friendId = friendIds.first;
+      String friendId = memberIds.first;
       String gameKey = 'nexora_match';
       final send = await showDialog<bool>(context: context, builder: (ctx) =>
         StatefulBuilder(builder: (ctx, refresh) => AlertDialog(
