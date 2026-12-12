@@ -1466,6 +1466,7 @@ class ConversationScreen extends StatefulWidget {
 
 class _ConversationScreenState extends State<ConversationScreen> {
   final message = TextEditingController();
+  final FocusNode messageFocusNode = FocusNode();
   bool sending = false;
   bool recording = false;
   bool _viewOnceAttachment = false;
@@ -2213,6 +2214,8 @@ class _ConversationScreenState extends State<ConversationScreen> {
 
   void _setReply(Map<String, dynamic> item) {
     setState(() => _replyTo = item);
+    message.selection = TextSelection.collapsed(offset: message.text.length);
+    messageFocusNode.requestFocus();
     NexoraKeyboardManager.show(NexoraKeyboardTarget(controller: message));
   }
 
@@ -2590,6 +2593,7 @@ class _ConversationScreenState extends State<ConversationScreen> {
                 icon: const Icon(Icons.add_circle_outline)),
               Expanded(child: NexoraInputField(
                 controller: message,
+                focusNode: messageFocusNode,
                 minLines: 1,
                 maxLines: 5,
                 enableNexoraKeyboard: true,
