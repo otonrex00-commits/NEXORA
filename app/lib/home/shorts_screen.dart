@@ -14,6 +14,8 @@ import '../services/video_edit_service.dart';
 import 'destination_screen.dart';
 import 'creator_verification_screen.dart';
 
+Future<void> Function()? nexoraCreateShortAction;
+
 class ShortsScreen extends StatefulWidget {
   const ShortsScreen({super.key, this.initialShortId});
   final String? initialShortId;
@@ -22,6 +24,7 @@ class ShortsScreen extends StatefulWidget {
 }
 
 class _ShortsScreenState extends State<ShortsScreen> {
+  static final Map<String, List<Map<String, dynamic>>> _shortsFeedCache = {};
   final db = Supabase.instance.client;
   final picker = ImagePicker();
   XFile? _selectedCover;
@@ -38,14 +41,19 @@ class _ShortsScreenState extends State<ShortsScreen> {
   PageController? pageController;
 
   @override
-  void initState() { super.initState(); load(); }
+  void initState() { super.initState(); nexoraCreateShortAction = uploadShort; load(); }
   @override
-  void dispose() { caption.dispose(); pageController?.dispose(); super.dispose(); }
+  void dispose() { nexoraCreateShortAction = null; caption.dispose(); pageController?.dispose(); super.dispose(); }
 
   Future<void> load() async {
-    if (mounted) setState(() { loading = true; error = null; });
+    final uid = db.auth.currentUser?.id;
+    final cached = uid == null ? null : _shortsFeedCache[uid];
+    if (mounted) setState(() {
+      loading = cached == null;
+      error = null;
+      if (cached != null) shorts = List<Map<String, dynamic>>.from(cached);
+    });
     try {
-      final uid = db.auth.currentUser?.id;
       final followingRows = uid == null
           ? <Map<String, dynamic>>[]
           : await db.from('follows')
@@ -86,6 +94,7 @@ class _ShortsScreenState extends State<ShortsScreen> {
       ]..sort((a, b) => DateTime.parse(b['created_at'].toString())
           .compareTo(DateTime.parse(a['created_at'].toString())));
 
+      if (uid != null) _shortsFeedCache[uid] = feed.take(60).toList();
       if (mounted) {
         shorts = feed.take(60).toList();
         myShorts = List<Map<String, dynamic>>.from(myRows);
@@ -495,11 +504,6 @@ class _ShortsScreenState extends State<ShortsScreen> {
             ),
           )),
     ]),
-    floatingActionButton: FloatingActionButton.extended(
-      onPressed: uploading ? null : uploadShort,
-      icon: uploading ? const SizedBox(width: 18,height:18,child:CircularProgressIndicator(strokeWidth:2)) : const Icon(Icons.add),
-      label: Text(uploading ? 'Uploading' : 'Create Short'),
-    ),
   );
 
   Widget _emptyState() => Center(child: Padding(

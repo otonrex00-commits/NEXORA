@@ -27,6 +27,12 @@ class _NexoraKeyboardState extends State<NexoraKeyboard> {
   bool shifted = true;
   bool symbols = false;
 
+  Future<void> _showEmojiPicker() async {
+    const emojis = ['😀','😂','🥹','😍','😘','😊','😭','😎','🤔','🙏','❤️','🔥','👍','👏','🎉','💯','🥰','😅','🤝','✨'];
+    final selected = await showModalBottomSheet<String>(context: context, showDragHandle: true, builder: (ctx) => SafeArea(child: Padding(padding: const EdgeInsets.all(16), child: Wrap(spacing: 12, runSpacing: 12, children: emojis.map((emoji) => InkWell(onTap: () => Navigator.pop(ctx, emoji), borderRadius: BorderRadius.circular(12), child: SizedBox(width: 42, height: 42, child: Center(child: Text(emoji, style: const TextStyle(fontSize: 27)))))).toList()))));
+    if (selected != null) _insert(selected);
+  }
+
   void _insert(String value) {
     final controller = widget.controller;
     final selection = controller.selection;
@@ -97,7 +103,7 @@ class _NexoraKeyboardState extends State<NexoraKeyboard> {
                   shifted && !symbols ? label.toUpperCase() : label,
                 ),
             child: Text(
-              label,
+              !symbols && shifted && label.length == 1 ? label.toUpperCase() : label,
               style: const TextStyle(
                 fontSize: 15,
                 fontWeight: FontWeight.w600,
@@ -178,6 +184,7 @@ class _NexoraKeyboardState extends State<NexoraKeyboard> {
                   accent: true,
                   onTap: () => setState(() => symbols = !symbols),
                 ),
+                _key('😀', flex: 1.1, onTap: _showEmojiPicker),
                 _key(',', flex: .8, onTap: () => _insert(',')),
                 _key('space', flex: 5, onTap: () => _insert(' ')),
                 _key('.', flex: .8, onTap: () => _insert('.')),
@@ -416,6 +423,7 @@ class _NexoraInputFieldState extends State<NexoraInputField> {
     maxLength: widget.maxLength,
     enabled: widget.enabled,
     readOnly: widget.readOnly || _usesNexoraKeyboard,
+    showCursor: _usesNexoraKeyboard,
     obscureText: widget.obscureText,
     autocorrect: widget.autocorrect,
     enableSuggestions: widget.enableSuggestions,

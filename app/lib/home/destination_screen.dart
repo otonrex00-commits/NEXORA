@@ -9,6 +9,7 @@ import 'package:record/record.dart';
 import 'package:share_plus/share_plus.dart';
 import 'package:supabase_flutter/supabase_flutter.dart';
 import 'package:video_player/video_player.dart';
+import 'package:shared_preferences/shared_preferences.dart';
 
 import 'arcade_screen.dart';
 import 'creator_analytics_screen.dart';
@@ -109,6 +110,7 @@ class DestinationScreen extends StatefulWidget {
 }
 
 class _DestinationScreenState extends State<DestinationScreen> {
+  static final Map<String, List<Map<String, dynamic>>> _homeFeedCache = {};
   bool loading = false;
   String? error;
   List<Map<String, dynamic>> rows = [];
@@ -154,7 +156,15 @@ class _DestinationScreenState extends State<DestinationScreen> {
 
   Future<void> load() async {
     if (!mounted) return;
-    setState(() { loading = true; error = null; });
+    final cacheUserId = db.auth.currentUser?.id;
+    final cachedFeed = widget.index == 0 && cacheUserId != null
+        ? _homeFeedCache[cacheUserId]
+        : null;
+    setState(() {
+      loading = cachedFeed == null;
+      error = null;
+      if (cachedFeed != null) rows = List<Map<String, dynamic>>.from(cachedFeed);
+    });
     try {
       switch (widget.index) {
         case 0:
@@ -279,6 +289,9 @@ class _DestinationScreenState extends State<DestinationScreen> {
           break;
         default:
           rows = [];
+      }
+      if (widget.index == 0 && cacheUserId != null) {
+        _homeFeedCache[cacheUserId] = List<Map<String, dynamic>>.from(rows);
       }
     } catch (e) {
       error = e.toString();
@@ -1453,6 +1466,7 @@ class ConversationScreen extends StatefulWidget {
 
 class _ConversationScreenState extends State<ConversationScreen> {
   final message = TextEditingController();
+  final FocusNode messageFocusNode = FocusNode();
   bool sending = false;
   bool recording = false;
   bool _viewOnceAttachment = false;
@@ -1467,19 +1481,89 @@ class _ConversationScreenState extends State<ConversationScreen> {
   Completer<void>? voiceStreamDone;
   final BytesBuilder voiceBuffer = BytesBuilder();
   late final Stream<List<Map<String, dynamic>>> _messageStream;
+  Uint8List? _chatWallpaperBytes;
+  String? _resolvedTitle;
 
   @override
   void initState() {
     super.initState();
+    unawaited(_loadChatWallpaper());
+    unawaited(_loadConversationTitle());
     _messageStream = db.from('messages').stream(primaryKey: ['id'])
       .eq('conversation_id', widget.conversationId)
       .order('created_at', ascending: false)
       .limit(100);
   }
 
+
+  String get _wallpaperKey => 'nexora_chat_wallpaper_${db.auth.currentUser?.id}_${widget.conversationId}';
+  String get _allChatsWallpaperKey => 'nexora_chat_wallpaper_all_${db.auth.currentUser?.id}';
+
+  Future<void> _loadChatWallpaper() async {
+    try {
+      final prefs = await SharedPreferences.getInstance();
+      final encoded = prefs.getString(_wallpaperKey) ?? prefs.getString(_allChatsWallpaperKey);
+      if (encoded == null || encoded.isEmpty) return;
+      final bytes = base64Decode(encoded);
+      if (mounted) setState(() => _chatWallpaperBytes = bytes);
+    } catch (_) {}
+  }
+
+  Future<void> _chooseChatWallpaper({required bool allChats}) async {
+    try {
+      final image = await ImagePicker().pickImage(source: ImageSource.gallery, imageQuality: 82, maxWidth: 1600);
+      if (image == null) return;
+      final bytes = await image.readAsBytes();
+      if (bytes.isEmpty || bytes.length > 3 * 1024 * 1024) {
+        throw Exception('Choose a chat wallpaper smaller than 3 MB.');
+      }
+      final prefs = await SharedPreferences.getInstance();
+      await prefs.setString(allChats ? _allChatsWallpaperKey : _wallpaperKey, base64Encode(bytes));
+      if (mounted) setState(() => _chatWallpaperBytes = bytes);
+    } catch (e) {
+      if (mounted) ScaffoldMessenger.of(context).showSnackBar(SnackBar(content: Text('Unable to set chat wallpaper: $e')));
+    }
+  }
+
+  Future<void> _clearChatWallpaper({required bool allChats}) async {
+    final prefs = await SharedPreferences.getInstance();
+    if (allChats) {
+      final prefix = 'nexora_chat_wallpaper_${db.auth.currentUser?.id}_';
+      for (final key in prefs.getKeys().where((key) => key.startsWith(prefix)).toList()) {
+        await prefs.remove(key);
+      }
+    } else {
+      await prefs.remove(_wallpaperKey);
+    }
+    if (mounted) {
+      final fallback = allChats ? null : prefs.getString(_allChatsWallpaperKey);
+      setState(() => _chatWallpaperBytes = fallback == null ? null : base64Decode(fallback));
+    }
+  }
+
+  Future<void> _loadConversationTitle() async {
+    try {
+      final me = db.auth.currentUser?.id;
+      if (me == null) return;
+      final conversation = await db.from('conversations').select('conversation_type')
+        .eq('id', widget.conversationId).maybeSingle();
+      if (conversation?['conversation_type'] != 'direct') return;
+      final members = await db.from('conversation_members').select('user_id')
+        .eq('conversation_id', widget.conversationId);
+      final others = List<Map<String, dynamic>>.from(members)
+        .map((row) => row['user_id'].toString()).where((id) => id != me).toList();
+      if (others.isEmpty) return;
+      final profile = await db.from('profiles').select('display_name')
+        .eq('id', others.first).maybeSingle();
+      final name = profile?['display_name']?.toString().trim();
+      if (mounted) setState(() => _resolvedTitle = name != null && name.isNotEmpty ? name : 'NEXORA member');
+    } catch (_) {}
+  }
+
   @override
   void dispose() {
     message.dispose();
+    messageFocusNode.dispose();
     unawaited(voiceSubscription?.cancel());
     unawaited(recorder.dispose());
     super.dispose();
@@ -2131,6 +2215,8 @@ class _ConversationScreenState extends State<ConversationScreen> {
 
   void _setReply(Map<String, dynamic> item) {
     setState(() => _replyTo = item);
+    message.selection = TextSelection.collapsed(offset: message.text.length);
+    messageFocusNode.requestFocus();
     NexoraKeyboardManager.show(NexoraKeyboardTarget(controller: message));
   }
 
@@ -2142,21 +2228,11 @@ class _ConversationScreenState extends State<ConversationScreen> {
       final memberIds = List<Map<String, dynamic>>.from(members)
           .map((r) => r['user_id'].toString()).where((id) => id != me).toSet().toList();
       if (memberIds.isEmpty) throw Exception('There are no other people in this chat.');
-      final outgoing = await db.from('follows').select('followed_user_id')
-          .eq('follower_user_id', me).inFilter('followed_user_id', memberIds);
-      final followed = List<Map<String, dynamic>>.from(outgoing)
-          .map((r) => r['followed_user_id'].toString()).toList();
-      if (followed.isEmpty) throw Exception('You can challenge mutual friends in this chat only.');
-      final incoming = await db.from('follows').select('follower_user_id')
-          .eq('followed_user_id', me).inFilter('follower_user_id', followed);
-      final friendIds = List<Map<String, dynamic>>.from(incoming)
-          .map((r) => r['follower_user_id'].toString()).toList();
-      if (friendIds.isEmpty) throw Exception('No mutual friends from this chat are available.');
       final profiles = List<Map<String, dynamic>>.from(await db.from('profiles')
-          .select('id,username,display_name').inFilter('id', friendIds));
+          .select('id,username,display_name').inFilter('id', memberIds));
       if (profiles.isEmpty) throw Exception('Friend profiles are not available right now.');
       if (!mounted) return;
-      String friendId = friendIds.first;
+      String friendId = memberIds.first;
       String gameKey = 'nexora_match';
       final send = await showDialog<bool>(context: context, builder: (ctx) =>
         StatefulBuilder(builder: (ctx, refresh) => AlertDialog(
@@ -2421,15 +2497,41 @@ class _ConversationScreenState extends State<ConversationScreen> {
   Widget build(BuildContext context) {
     return Scaffold(
       appBar: AppBar(
-        title: Text(widget.title),
+        title: Text(_resolvedTitle ?? widget.title),
         actions: [
+          PopupMenuButton<String>(
+            tooltip: 'Chat appearance',
+            icon: const Icon(Icons.wallpaper_outlined),
+            onSelected: (value) {
+              if (value == 'this') unawaited(_chooseChatWallpaper(allChats: false));
+              if (value == 'all') unawaited(_chooseChatWallpaper(allChats: true));
+              if (value == 'clear_this') unawaited(_clearChatWallpaper(allChats: false));
+              if (value == 'clear_all') unawaited(_clearChatWallpaper(allChats: true));
+            },
+            itemBuilder: (_) => [
+              const PopupMenuItem(value: 'this', child: Text('Set wallpaper for this chat')),
+              const PopupMenuItem(value: 'all', child: Text('Set wallpaper for all chats')),
+              const PopupMenuDivider(),
+              const PopupMenuItem(value: 'clear_this', child: Text('Reset this chat')),
+              const PopupMenuItem(value: 'clear_all', child: Text('Reset all chats')),
+            ],
+          ),
           IconButton(tooltip: 'Challenge a friend', onPressed: _startChatGameChallenge,
             icon: const Icon(Icons.sports_esports_outlined)),
           IconButton(tooltip: 'Conversation members', onPressed: showMembers,
             icon: const Icon(Icons.group_outlined)),
         ],
       ),
-      body: Column(children: [
+      body: DecoratedBox(
+        decoration: BoxDecoration(
+          color: Theme.of(context).scaffoldBackgroundColor,
+          image: _chatWallpaperBytes == null ? null : DecorationImage(
+            image: MemoryImage(_chatWallpaperBytes!),
+            fit: BoxFit.cover,
+            colorFilter: ColorFilter.mode(Colors.black.withValues(alpha: 0.42), BlendMode.darken),
+          ),
+        ),
+        child: Column(children: [
         if (error != null)
           MaterialBanner(
             content: Text(error!),
@@ -2492,6 +2594,7 @@ class _ConversationScreenState extends State<ConversationScreen> {
                 icon: const Icon(Icons.add_circle_outline)),
               Expanded(child: NexoraInputField(
                 controller: message,
+                focusNode: messageFocusNode,
                 minLines: 1,
                 maxLines: 5,
                 enableNexoraKeyboard: true,
@@ -2519,7 +2622,8 @@ class _ConversationScreenState extends State<ConversationScreen> {
             ]),
           ),
         ),
-      ]),
+        ]),
+      ),
     );
   }
 }
