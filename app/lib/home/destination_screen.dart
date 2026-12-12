@@ -1563,6 +1563,7 @@ class _ConversationScreenState extends State<ConversationScreen> {
   @override
   void dispose() {
     message.dispose();
+    messageFocusNode.dispose();
     unawaited(voiceSubscription?.cancel());
     unawaited(recorder.dispose());
     super.dispose();
