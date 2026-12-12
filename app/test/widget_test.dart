@@ -189,6 +189,61 @@ void main() {
     controller.dispose();
   });
 
+  testWidgets('NEXORA keyboard uses one-shot uppercase and emoji insertion',
+      (tester) async {
+    final controller = TextEditingController();
+    await tester.pumpWidget(MaterialApp(
+      home: Scaffold(body: NexoraKeyboard(controller: controller)),
+    ));
+
+    await tester.tap(find.text('Q'));
+    await tester.pump();
+    expect(controller.text, 'Q');
+
+    await tester.tap(find.text('w'));
+    await tester.pump();
+    expect(controller.text, 'Qw');
+
+    await tester.tap(find.text('😀'));
+    await tester.pumpAndSettle();
+    await tester.tap(find.text('❤️'));
+    await tester.pumpAndSettle();
+    expect(controller.text, 'Qw❤️');
+
+    await tester.pumpWidget(const SizedBox.shrink());
+    controller.dispose();
+  });
+
+  testWidgets('mobile Nexora input shows a caret and activates custom keyboard',
+      (tester) async {
+    debugDefaultTargetPlatformOverride = TargetPlatform.android;
+    addTearDown(() => debugDefaultTargetPlatformOverride = null);
+    final controller = TextEditingController();
+
+    await tester.pumpWidget(MaterialApp(
+      home: Scaffold(
+        body: NexoraInputField(
+          controller: controller,
+          enableNexoraKeyboard: true,
+          decoration: const InputDecoration(labelText: 'Chat message'),
+        ),
+      ),
+    ));
+
+    final fieldFinder = find.byType(TextField);
+    await tester.tap(fieldFinder);
+    await tester.pump();
+
+    final field = tester.widget<TextField>(fieldFinder);
+    expect(field.readOnly, isTrue);
+    expect(field.showCursor, isTrue);
+    expect(NexoraKeyboardManager.active.value?.controller, same(controller));
+
+    await tester.pumpWidget(const SizedBox.shrink());
+    controller.dispose();
+    NexoraKeyboardManager.hide();
+  });
+
   testWidgets('administrators use the same combined sign-in form', (tester) async {
     await tester.pumpWidget(const MaterialApp(home: PhoneAuthScreen()));
 
